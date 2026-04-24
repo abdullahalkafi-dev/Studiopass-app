@@ -13,13 +13,16 @@ class OtpScreen extends GetView<OtpController> {
   @override
   Widget build(BuildContext context) {
     final defaultPinTheme = PinTheme(
-      width: 60.w,
-      height: 60.h,
-      textStyle: AppTextStyles.h2.copyWith(color: Colors.white),
+      width: 72.w,
+      height: 72.h,
+      textStyle: TextStyle(
+        fontSize: 24.sp,
+        color: Colors.black,
+        fontWeight: FontWeight.bold,
+      ),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1D2E),
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: Colors.white12),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16.r),
       ),
     );
 
@@ -36,80 +39,71 @@ class OtpScreen extends GetView<OtpController> {
       body: Padding(
         padding: EdgeInsets.symmetric(horizontal: 24.w),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(height: 20.h),
             Text(
-              "Verification Code",
+              "Enter 4-digit code",
               style: AppTextStyles.h1.copyWith(
                 color: Colors.white,
-                fontSize: 28.sp,
+                fontSize: 32.sp,
                 fontWeight: FontWeight.bold,
               ),
-              textAlign: TextAlign.center,
             ),
-            SizedBox(height: 12.h),
-            Text(
-              "Please enter the verification code sent to your mobile number.",
-              style: AppTextStyles.bodyMedium.copyWith(color: Colors.white70),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: 48.h),
-
-            Pinput(
-              controller: controller.otpController,
-              length: 4,
-              defaultPinTheme: defaultPinTheme,
-              focusedPinTheme: defaultPinTheme.copyWith(
-                decoration: defaultPinTheme.decoration!.copyWith(
-                  border: Border.all(color: AppColors.primary),
-                ),
-              ),
-              onCompleted: (pin) => controller.verifyOtp(),
-            ),
-
-            SizedBox(height: 40.h),
-
-            Obx(
-              () => Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+            SizedBox(height: 16.h),
+            RichText(
+              text: TextSpan(
+                style: AppTextStyles.bodyLarge.copyWith(color: Colors.white70),
                 children: [
-                  Text(
-                    "Resend code in ",
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: Colors.white70,
-                    ),
-                  ),
-                  Text(
-                    "00:${controller.timerCount.value.toString().padLeft(2, '0')}",
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  const TextSpan(text: "We sent a verification code to your number "),
+                  TextSpan(
+                    text: "+880 123456789", // This should be dynamic later
+                    style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
             ),
-
-            SizedBox(height: 24.h),
-
-            Obx(
-              () => TextButton(
-                onPressed: controller.canResend.value
-                    ? controller.resendOtp
-                    : null,
-                child: Text(
-                  "Resend Code",
-                  style: AppTextStyles.button.copyWith(
-                    color: controller.canResend.value
-                        ? AppColors.primary
-                        : Colors.white24,
-                    decoration: TextDecoration.underline,
+            SizedBox(height: 48.h),
+            
+            Center(
+              child: Pinput(
+                controller: controller.otpController,
+                length: 4,
+                defaultPinTheme: defaultPinTheme,
+                focusedPinTheme: defaultPinTheme.copyWith(
+                  decoration: defaultPinTheme.decoration!.copyWith(
+                    border: Border.all(color: AppColors.primary, width: 2),
                   ),
                 ),
+                onCompleted: (pin) => controller.verifyOtp(),
               ),
             ),
-
+            
+            SizedBox(height: 40.h),
+            
+            Center(
+              child: Obx(() => RichText(
+                text: TextSpan(
+                  style: AppTextStyles.bodyMedium.copyWith(color: Colors.white70),
+                  children: [
+                    const TextSpan(text: "Didn't receive code? "),
+                    WidgetSpan(
+                      child: InkWell(
+                        onTap: controller.canResend.value ? controller.resendOtp : null,
+                        child: Text(
+                          controller.canResend.value ? "Resend" : "Resend in ${controller.timerCount.value}s",
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.bold,
+                            decoration: TextDecoration.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )),
+            ),
             const Spacer(),
             CustomButton(
               text: "Verify",

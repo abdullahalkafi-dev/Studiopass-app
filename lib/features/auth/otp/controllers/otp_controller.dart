@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
+import 'package:studiopass/core/widgets/custom_progress_dialog.dart';
 
 class OtpController extends GetxController {
   final otpController = TextEditingController();
@@ -18,18 +19,37 @@ class OtpController extends GetxController {
     canResend.value = false;
     Future.doWhile(() async {
       await Future.delayed(const Duration(seconds: 1));
-      timerCount.value--;
-      if (timerCount.value == 0) {
-        canResend.value = true;
-        return false;
+      if (timerCount.value > 0) {
+        timerCount.value--;
+        return true;
       }
-      return true;
+      canResend.value = true;
+      return false;
     });
   }
 
-  void verifyOtp() {
+  Future<void> verifyOtp() async {
     if (otpController.text.length == 4) {
-      // Assuming 4 digit OTP for now
+      // Show Loading Dialog
+      Get.dialog(
+        const CustomProgressDialog(isSuccess: false),
+        barrierDismissible: false,
+      );
+
+      // Simulate verification delay
+      await Future.delayed(const Duration(seconds: 2));
+
+      // Show Success State in same Dialog (via Get.replace or state management)
+      // For simplicity in this flow, we'll hide and show success
+      Get.back();
+      Get.dialog(
+        const CustomProgressDialog(isSuccess: true),
+        barrierDismissible: false,
+      );
+
+      await Future.delayed(const Duration(milliseconds: 1500));
+      
+      Get.back(); // Hide dialog
       Get.offAllNamed(AppRoutes.home);
     } else {
       Get.snackbar(
