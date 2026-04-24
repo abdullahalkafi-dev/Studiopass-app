@@ -1,0 +1,28 @@
+import 'package:get/get.dart';
+import 'app_routes.dart';
+import '../../features/home/screens/home_screen.dart';
+import '../../features/home/bindings/home_binding.dart';
+import '../../features/auth/splash/screens/splash_screen.dart';
+import '../../features/auth/splash/bindings/splash_binding.dart';
+import '../../features/auth/onboarding/screens/onboarding_screen.dart';
+import '../../features/auth/onboarding/bindings/onboarding_binding.dart';
+
+class AppPages {
+  static final List<GetPage> pages = [
+    GetPage(
+      name: AppRoutes.splash,
+      page: () => const SplashScreen(),
+      binding: SplashBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.onboarding,
+      page: () => const OnboardingScreen(),
+      binding: OnboardingBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.home,
+      page: () => const HomeScreen(),
+      binding: HomeBinding(),
+    ),
+  ];
+}

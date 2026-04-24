@@ -3,8 +3,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 
 import 'core/theme/app_theme.dart';
-import 'features/home/bindings/home_binding.dart';
-import 'features/home/screens/home_screen.dart';
+import 'core/routes/app_pages.dart';
+import 'core/routes/app_routes.dart';
 
 void main() {
   runApp(const MyApp());
@@ -24,21 +24,15 @@ class MyApp extends StatelessWidget {
         return GetMaterialApp(
           title: 'StudioPass',
           debugShowCheckedModeBanner: false,
-          
+
           // Theme configuration
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: ThemeMode.system,
-          
-          // Routing configuration
-          initialRoute: '/',
-          getPages: [
-            GetPage(
-              name: '/',
-              page: () => const HomeScreen(),
-              binding: HomeBinding(),
-            ),
-          ],
+
+          // Routing configuration using AppPages
+          initialRoute: AppRoutes.splash,
+          getPages: AppPages.pages,
         );
       },
     );
