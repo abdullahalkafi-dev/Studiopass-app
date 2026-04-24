@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/app_contents.dart';
 import '../controllers/splash_controller.dart';
 
 class SplashScreen extends GetView<SplashController> {
@@ -13,31 +14,30 @@ class SplashScreen extends GetView<SplashController> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Stack(
+        fit: StackFit.expand, // Ensure stack fills the entire screen
         children: [
-          // Background Overlay Image
-          Positioned.fill(
-            child: Image.asset(
-              'assets/images/bg.png',
-              fit: BoxFit.cover,
-              opacity: const AlwaysStoppedAnimation(0.5), // Subtle overlay
-            ),
+          // Background Image filling entire screen
+          Image.asset(
+            AppAssets.bgImage,
+            fit: BoxFit.fill, // Force fill both sides
+            width: double.infinity,
+            height: double.infinity,
           ),
-          // Centered Logo with Fade-in Animation
+          // Dark Overlay for readability
+          Container(color: Colors.black.withValues(alpha: 0.6)),
+          // Centered Logo with Animation
           Center(
             child: TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: 0.0, end: 1.0),
               duration: const Duration(seconds: 2),
               curve: Curves.easeIn,
               builder: (context, value, child) {
-                return Opacity(
-                  opacity: value,
-                  child: Transform.scale(
-                    scale: 0.8 + (0.2 * value),
-                    child: child,
-                  ),
-                );
+                return Opacity(opacity: value, child: child);
               },
-              child: SvgPicture.asset('assets/svgs/app_logo.svg', width: 200.w),
+              child: Image.asset(
+                AppAssets.appLogo,
+                width: 250.w,
+              ),
             ),
           ),
         ],

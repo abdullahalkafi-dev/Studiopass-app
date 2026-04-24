@@ -5,7 +5,9 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/utils/app_contents.dart';
 import '../../../../core/widgets/custom_button.dart';
+import '../../../../core/widgets/slide_up_animation.dart';
 import '../controllers/onboarding_controller.dart';
 
 class OnboardingScreen extends GetView<OnboardingController> {
@@ -15,76 +17,101 @@ class OnboardingScreen extends GetView<OnboardingController> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
+        fit: StackFit.expand,
         children: [
-          // Top Dark Section
-          Expanded(
-            flex: 6,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Positioned.fill(
-                  child: Image.asset(
-                    'assets/images/bg.png',
-                    fit: BoxFit.cover,
-                    opacity: const AlwaysStoppedAnimation(0.3),
-                  ),
-                ),
-                SvgPicture.asset('assets/svgs/app_logo.svg', width: 180.w),
-              ],
-            ),
+          // Background Image filling entire screen
+          Image.asset(
+            AppAssets.bgImage,
+            fit: BoxFit.fill,
+            width: double.infinity,
+            height: double.infinity,
           ),
-          // Bottom White Section with Curve
-          Expanded(
-            flex: 5,
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.elliptical(
-                    MediaQuery.of(context).size.width,
-                    100,
-                  ),
-                  topRight: Radius.elliptical(
-                    MediaQuery.of(context).size.width,
-                    100,
+          // Subtle Dark Overlay
+          Container(
+            color: Colors.black.withOpacity(0.4),
+          ),
+          // Content
+          Column(
+            children: [
+              // Top Section (Logo)
+              Expanded(
+                flex: 6,
+                child: Center(
+                  child: SlideUpAnimation(
+                    delay: const Duration(milliseconds: 200),
+                    child: Image.asset(
+                      AppAssets.appLogo,
+                      width: 220.w,
+                    ),
                   ),
                 ),
               ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 30.w, vertical: 40.h),
-                child: Column(
-                  children: [
-                    Text(
-                      'WELCOME',
-                      style: AppTextStyles.h1.copyWith(
-                        color: Colors.black,
-                        fontSize: 32.sp,
-                        letterSpacing: 1.2,
+              // Bottom White Section with Curve
+              Expanded(
+                flex: 4,
+                child: Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.only(
+                      topLeft: Radius.elliptical(
+                        MediaQuery.of(context).size.width,
+                        100.w,
+                      ),
+                      topRight: Radius.elliptical(
+                        MediaQuery.of(context).size.width,
+                        100.w,
                       ),
                     ),
-                    SizedBox(height: 16.h),
-                    Text(
-                      'Connect with your favorite radio and TV shows.',
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.bodyLarge.copyWith(
-                        color: Colors.black87,
-                        fontWeight: FontWeight.w500,
-                      ),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 30.w, vertical: 40.h),
+                    child: Column(
+                      children: [
+                        SlideUpAnimation(
+                          delay: const Duration(milliseconds: 400),
+                          child: Text(
+                            AppStrings.welcome,
+                            style: AppTextStyles.h1.copyWith(
+                              color: Colors.black,
+                              fontSize: 32.sp,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: 16.h),
+                        SlideUpAnimation(
+                          delay: const Duration(milliseconds: 600),
+                          child: Text(
+                            AppStrings.welcomeSubtitle,
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.bodyLarge.copyWith(
+                              color: Colors.black87,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        SlideUpAnimation(
+                          delay: const Duration(milliseconds: 800),
+                          child: CustomButton(
+                            text: AppStrings.next,
+                            onPressed: controller.onNext,
+                            backgroundColor: AppColors.primary,
+                          ),
+                        ),
+                        SizedBox(height: 24.h),
+                        SlideUpAnimation(
+                          delay: const Duration(milliseconds: 1000),
+                          child: _buildFooterText(),
+                        ),
+                      ],
                     ),
-                    const Spacer(),
-                    CustomButton(
-                      text: 'Next',
-                      onPressed: controller.onNext,
-                      backgroundColor: AppColors.primary,
-                    ),
-                    SizedBox(height: 24.h),
-                    _buildFooterText(),
-                  ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
         ],
       ),
@@ -101,7 +128,7 @@ class OnboardingScreen extends GetView<OnboardingController> {
             children: [
               const TextSpan(text: 'By using Studio pass you agree to the '),
               TextSpan(
-                text: 'Terms of use',
+                text: AppStrings.termsOfUse,
                 style: TextStyle(
                   color: AppColors.primary,
                   fontWeight: FontWeight.bold,
@@ -118,7 +145,7 @@ class OnboardingScreen extends GetView<OnboardingController> {
             children: [
               const TextSpan(text: 'You can check the '),
               TextSpan(
-                text: 'privacy Notice',
+                text: AppStrings.privacyNotice,
                 style: TextStyle(
                   color: AppColors.primary,
                   fontWeight: FontWeight.bold,
