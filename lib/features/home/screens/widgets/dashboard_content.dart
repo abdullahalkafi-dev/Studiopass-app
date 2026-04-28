@@ -67,37 +67,17 @@ class DashboardContent extends GetView<HomeController> {
         }
         if (controller.radioList.isEmpty) {
           return const Center(
-            child: Text(
-              "No Radios found",
-              style: TextStyle(color: Colors.white),
-            ),
+            child: Text("No Radios found", style: TextStyle(color: Colors.white)),
           );
         }
 
         return Column(
           children: [
-            FavouritesSection(
-              items: controller.radioList.take(3).map((e) {
-                return {'logoUrl': e['logo'], 'bgColor': 'white'};
-              }).toList(),
-            ),
-            SizedBox(height: 24.h),
+            FavouritesSection(items: controller.radioList.take(3).toList()),
+            SizedBox(height: 10.h),
             StationsSection(
               title: 'Radio Stations',
-              stations: controller.radioList.map((e) {
-                return {
-                  'title': e['name'],
-                  'subtitle':
-                      e['category'] != null &&
-                          (e['category'] as List).isNotEmpty
-                      ? (e['category'] as List).first
-                      : e['type'],
-                  'likes': '${e['followersCount']}',
-                  'logoBg': Colors.white,
-                  'logoUrl': e['logo'],
-                  'isVerified': e['isVerified'] ?? false,
-                };
-              }).toList(),
+              stations: controller.radioList,
             ),
           ],
         );
@@ -113,28 +93,11 @@ class DashboardContent extends GetView<HomeController> {
 
         return Column(
           children: [
-            FavouritesSection(
-              items: controller.tvList.take(3).map((e) {
-                return {'logoUrl': e['logo'], 'bgColor': 'white'};
-              }).toList(),
-            ),
+            FavouritesSection(items: controller.tvList.take(3).toList()),
             SizedBox(height: 10.h),
             StationsSection(
               title: 'TV Stations',
-              stations: controller.tvList.map((e) {
-                return {
-                  'title': e['name'],
-                  'subtitle':
-                      e['category'] != null &&
-                          (e['category'] as List).isNotEmpty
-                      ? (e['category'] as List).first
-                      : e['type'],
-                  'likes': '${e['followersCount']}',
-                  'logoBg': Colors.white,
-                  'logoUrl': e['logo'],
-                  'isVerified': e['isVerified'] ?? false,
-                };
-              }).toList(),
+              stations: controller.tvList,
             ),
           ],
         );
@@ -144,43 +107,17 @@ class DashboardContent extends GetView<HomeController> {
         }
         if (controller.channelsList.isEmpty) {
           return const Center(
-            child: Text(
-              "No channels found",
-              style: TextStyle(color: Colors.white),
-            ),
+            child: Text("No channels found", style: TextStyle(color: Colors.white)),
           );
         }
 
         return Column(
           children: [
-            FavouritesSection(
-              items: controller.channelsList.take(3).map((e) {
-                return {
-                  'logoUrl': e['logo'],
-                  'bgColor': 'white',
-                  'padding': 'none',
-                  'fit': 'cover',
-                };
-              }).toList(),
-            ),
-            SizedBox(height: 24.h),
+            FavouritesSection(items: controller.channelsList.take(3).toList()),
+            SizedBox(height: 10.h),
             StationsSection(
               title: 'Channels',
-              stations: controller.channelsList.map((e) {
-                return {
-                  'title': e['name'],
-                  'subtitle':
-                      e['category'] != null &&
-                          (e['category'] as List).isNotEmpty
-                      ? (e['category'] as List).first
-                      : e['type'],
-                  'likes': '${e['followersCount']}',
-                  'logoBg': Colors.white,
-                  'logoUrl': e['logo'],
-                  'isPerson': true,
-                  'isVerified': e['isVerified'] ?? false,
-                };
-              }).toList(),
+              stations: controller.channelsList,
             ),
           ],
         );

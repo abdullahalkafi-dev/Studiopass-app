@@ -2,21 +2,20 @@ import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/services/api_service.dart';
+import 'package:studiopass/core/models/broadcast_model.dart';
 
 class HomeController extends GetxController {
   var selectedCategoryIndex = 0.obs;
 
-  // Channels Data
-  var channelsList = <Map<String, dynamic>>[].obs;
-  var isLoadingChannels = false.obs;
+  // Broadcast Data
+  var radioList = <BroadcastModel>[].obs;
+  var isLoadingRadios = false.obs;
 
-  // TV Data
-  var tvList = <Map<String, dynamic>>[].obs;
+  var tvList = <BroadcastModel>[].obs;
   var isLoadingTVs = false.obs;
 
-  // Radio Data
-  var radioList = <Map<String, dynamic>>[].obs;
-  var isLoadingRadios = false.obs;
+  var channelsList = <BroadcastModel>[].obs;
+  var isLoadingChannels = false.obs;
 
   @override
   void onInit() {
@@ -38,13 +37,11 @@ class HomeController extends GetxController {
   Future<void> fetchRadios() async {
     isLoadingRadios.value = true;
     try {
-      final response = await ApiService.get(
-        '${ApiEndpoints.broadcasts}?type=radios',
-      );
+      final response = await ApiService.get('${ApiEndpoints.broadcasts}?type=radios');
       final result = ApiService.handleResponse(response);
       if (result['success'] == true) {
         final List data = result['data'];
-        radioList.value = data.map((e) => e as Map<String, dynamic>).toList();
+        radioList.value = data.map((e) => BroadcastModel.fromJson(e)).toList();
       }
     } catch (e) {
       debugPrint("Error fetching radios: $e");
@@ -56,13 +53,11 @@ class HomeController extends GetxController {
   Future<void> fetchTVs() async {
     isLoadingTVs.value = true;
     try {
-      final response = await ApiService.get(
-        '${ApiEndpoints.broadcasts}?type=tv',
-      );
+      final response = await ApiService.get('${ApiEndpoints.broadcasts}?type=tv');
       final result = ApiService.handleResponse(response);
       if (result['success'] == true) {
         final List data = result['data'];
-        tvList.value = data.map((e) => e as Map<String, dynamic>).toList();
+        tvList.value = data.map((e) => BroadcastModel.fromJson(e)).toList();
       }
     } catch (e) {
       debugPrint("Error fetching TVs: $e");
@@ -74,15 +69,11 @@ class HomeController extends GetxController {
   Future<void> fetchChannels() async {
     isLoadingChannels.value = true;
     try {
-      final response = await ApiService.get(
-        '${ApiEndpoints.broadcasts}?type=channel',
-      );
+      final response = await ApiService.get('${ApiEndpoints.broadcasts}?type=channel');
       final result = ApiService.handleResponse(response);
       if (result['success'] == true) {
         final List data = result['data'];
-        channelsList.value = data
-            .map((e) => e as Map<String, dynamic>)
-            .toList();
+        channelsList.value = data.map((e) => BroadcastModel.fromJson(e)).toList();
       }
     } catch (e) {
       debugPrint("Error fetching channels: $e");
