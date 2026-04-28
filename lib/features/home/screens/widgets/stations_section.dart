@@ -25,7 +25,7 @@ class StationsSection extends StatelessWidget {
             fontWeight: FontWeight.bold,
           ),
         ),
-        SizedBox(height: 16.h),
+        SizedBox(height: 8.h),
         ListView.separated(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -60,7 +60,7 @@ class StationsSection extends StatelessWidget {
     bool isVerified,
   ) {
     return Container(
-      padding: EdgeInsets.all(12.w),
+      padding: EdgeInsets.all(10.w),
       decoration: BoxDecoration(
         color: AppColors.cardBackground,
         borderRadius: BorderRadius.circular(20.r),
@@ -77,8 +77,10 @@ class StationsSection extends StatelessWidget {
             ),
             clipBehavior: Clip.antiAlias,
             padding: EdgeInsets.all(isPerson ? 0 : 10.w),
-            child: Image.network(logoUrl,
-                fit: isPerson ? BoxFit.cover : BoxFit.contain),
+            child: Image.network(
+              logoUrl,
+              fit: isPerson ? BoxFit.cover : BoxFit.contain,
+            ),
           ),
           SizedBox(width: 16.w),
           Expanded(
@@ -100,8 +102,11 @@ class StationsSection extends StatelessWidget {
                     ),
                     if (isVerified) ...[
                       SizedBox(width: 6.w),
-                      Icon(Icons.verified,
-                          color: const Color(0xFF00B2FF), size: 18.sp),
+                      Icon(
+                        Icons.verified,
+                        color: const Color(0xFF00B2FF),
+                        size: 18.sp,
+                      ),
                     ],
                   ],
                 ),
@@ -115,10 +120,16 @@ class StationsSection extends StatelessWidget {
                 ),
                 SizedBox(height: 12.h),
                 Container(
-                  padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 14.w,
+                    vertical: 8.h,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF003D5B).withOpacity(0.2),
-                    border: Border.all(color: const Color(0xFF00B2FF), width: 1.5),
+                    border: Border.all(
+                      color: const Color(0xFF00B2FF),
+                      width: 1.5,
+                    ),
                     borderRadius: BorderRadius.circular(10.r),
                   ),
                   child: Row(
@@ -134,7 +145,9 @@ class StationsSection extends StatelessWidget {
                       ),
                       SizedBox(width: 6.w),
                       Icon(
-                        actionText == 'Vote' ? Icons.how_to_vote_outlined : Icons.chat_bubble_outline,
+                        actionText == 'Vote'
+                            ? Icons.how_to_vote_outlined
+                            : Icons.chat_bubble_outline,
                         color: const Color(0xFF00B2FF),
                         size: 16.sp,
                       ),
@@ -147,7 +160,11 @@ class StationsSection extends StatelessWidget {
           Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.favorite_border, color: AppColors.unselectedTab.withOpacity(0.5), size: 32.sp),
+              Icon(
+                Icons.favorite_border,
+                color: AppColors.unselectedTab.withOpacity(0.5),
+                size: 32.sp,
+              ),
               SizedBox(height: 4.h),
               Text(
                 likes,

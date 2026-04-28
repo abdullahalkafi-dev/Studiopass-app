@@ -44,11 +44,11 @@ class DashboardContent extends GetView<HomeController> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(height: 20.h),
+                SizedBox(height: 10.h),
                 const HomeCategories(),
-                SizedBox(height: 20.h),
+                SizedBox(height: 10.h),
                 const HomeBanner(),
-                SizedBox(height: 24.h),
+                SizedBox(height: 10.h),
                 Obx(() => _buildTabContent()),
                 SizedBox(height: 100.h), // Extra space for bottom nav
               ],
@@ -67,8 +67,10 @@ class DashboardContent extends GetView<HomeController> {
         }
         if (controller.radioList.isEmpty) {
           return const Center(
-            child: Text("No Radios found",
-                style: TextStyle(color: Colors.white)),
+            child: Text(
+              "No Radios found",
+              style: TextStyle(color: Colors.white),
+            ),
           );
         }
 
@@ -76,10 +78,7 @@ class DashboardContent extends GetView<HomeController> {
           children: [
             FavouritesSection(
               items: controller.radioList.take(3).map((e) {
-                return {
-                  'logoUrl': e['logo'],
-                  'bgColor': 'white',
-                };
+                return {'logoUrl': e['logo'], 'bgColor': 'white'};
               }).toList(),
             ),
             SizedBox(height: 24.h),
@@ -88,7 +87,8 @@ class DashboardContent extends GetView<HomeController> {
               stations: controller.radioList.map((e) {
                 return {
                   'title': e['name'],
-                  'subtitle': e['category'] != null &&
+                  'subtitle':
+                      e['category'] != null &&
                           (e['category'] as List).isNotEmpty
                       ? (e['category'] as List).first
                       : e['type'],
@@ -115,19 +115,17 @@ class DashboardContent extends GetView<HomeController> {
           children: [
             FavouritesSection(
               items: controller.tvList.take(3).map((e) {
-                return {
-                  'logoUrl': e['logo'],
-                  'bgColor': 'white',
-                };
+                return {'logoUrl': e['logo'], 'bgColor': 'white'};
               }).toList(),
             ),
-            SizedBox(height: 24.h),
+            SizedBox(height: 10.h),
             StationsSection(
               title: 'TV Stations',
               stations: controller.tvList.map((e) {
                 return {
                   'title': e['name'],
-                  'subtitle': e['category'] != null &&
+                  'subtitle':
+                      e['category'] != null &&
                           (e['category'] as List).isNotEmpty
                       ? (e['category'] as List).first
                       : e['type'],
@@ -146,7 +144,10 @@ class DashboardContent extends GetView<HomeController> {
         }
         if (controller.channelsList.isEmpty) {
           return const Center(
-            child: Text("No channels found", style: TextStyle(color: Colors.white)),
+            child: Text(
+              "No channels found",
+              style: TextStyle(color: Colors.white),
+            ),
           );
         }
 
@@ -168,7 +169,8 @@ class DashboardContent extends GetView<HomeController> {
               stations: controller.channelsList.map((e) {
                 return {
                   'title': e['name'],
-                  'subtitle': e['category'] != null &&
+                  'subtitle':
+                      e['category'] != null &&
                           (e['category'] as List).isNotEmpty
                       ? (e['category'] as List).first
                       : e['type'],

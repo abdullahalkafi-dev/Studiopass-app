@@ -18,7 +18,7 @@ class FavouritesSection extends StatelessWidget {
             fontWeight: FontWeight.bold,
           ),
         ),
-        SizedBox(height: 16.h),
+        SizedBox(height: 8.h),
         SizedBox(
           height: 100.h,
           child: ListView.separated(
