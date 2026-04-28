@@ -41,6 +41,7 @@ class StationsSection extends StatelessWidget {
               station['logoUrl'],
               station['actionText'] ?? 'Message',
               station['isPerson'] ?? false,
+              station['isVerified'] ?? false,
             );
           },
         ),
@@ -56,6 +57,7 @@ class StationsSection extends StatelessWidget {
     String logoUrl,
     String actionText,
     bool isPerson,
+    bool isVerified,
   ) {
     return Container(
       padding: EdgeInsets.all(12.w),
@@ -75,7 +77,8 @@ class StationsSection extends StatelessWidget {
             ),
             clipBehavior: Clip.antiAlias,
             padding: EdgeInsets.all(isPerson ? 0 : 10.w),
-            child: Image.network(logoUrl, fit: isPerson ? BoxFit.cover : BoxFit.contain),
+            child: Image.network(logoUrl,
+                fit: isPerson ? BoxFit.cover : BoxFit.contain),
           ),
           SizedBox(width: 16.w),
           Expanded(
@@ -84,16 +87,22 @@ class StationsSection extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18.sp,
-                        fontWeight: FontWeight.bold,
+                    Flexible(
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18.sp,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    SizedBox(width: 6.w),
-                    Icon(Icons.verified, color: const Color(0xFF00B2FF), size: 18.sp),
+                    if (isVerified) ...[
+                      SizedBox(width: 6.w),
+                      Icon(Icons.verified,
+                          color: const Color(0xFF00B2FF), size: 18.sp),
+                    ],
                   ],
                 ),
                 SizedBox(height: 4.h),

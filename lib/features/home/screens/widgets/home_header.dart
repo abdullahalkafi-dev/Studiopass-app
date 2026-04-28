@@ -17,7 +17,9 @@ class HomeHeader extends StatelessWidget {
           child: CircleAvatar(
             radius: 26.r,
             backgroundColor: Colors.grey[300],
-            backgroundImage: const NetworkImage('https://i.pravatar.cc/150?u=hope'),
+            backgroundImage: const NetworkImage(
+              'https://i.pravatar.cc/150?u=hope',
+            ),
           ),
         ),
         SizedBox(width: 12.w),
@@ -31,16 +33,20 @@ class HomeHeader extends StatelessWidget {
         ),
         const Spacer(),
         Container(
-          height: 54.h,
-          padding: EdgeInsets.symmetric(horizontal: 16.w),
+          height: 40.h,
+          padding: EdgeInsets.symmetric(horizontal: 8.w),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.25),
-            borderRadius: BorderRadius.circular(15.r),
+            color: Colors.white.withValues(alpha: 0.25),
+            borderRadius: BorderRadius.circular(10.r),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.account_balance_wallet_outlined, color: Colors.white, size: 24.sp),
+              Icon(
+                Icons.account_balance_wallet_outlined,
+                color: Colors.white,
+                size: 24.sp,
+              ),
               SizedBox(width: 10.w),
               Text(
                 'My Wallet',

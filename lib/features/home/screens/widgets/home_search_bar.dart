@@ -11,7 +11,7 @@ class HomeSearchBar extends StatelessWidget {
       children: [
         Expanded(
           child: Container(
-            height: 54.h,
+            height: 45.h,
             padding: EdgeInsets.symmetric(horizontal: 16.w),
             decoration: BoxDecoration(
               color: Colors.white.withOpacity(0.25),
@@ -41,8 +41,8 @@ class HomeSearchBar extends StatelessWidget {
         ),
         SizedBox(width: 12.w),
         Container(
-          width: 54.h,
-          height: 54.h,
+          width: 45.h,
+          height: 45.h,
           decoration: BoxDecoration(
             color: Colors.white.withOpacity(0.4),
             borderRadius: BorderRadius.circular(15.r),

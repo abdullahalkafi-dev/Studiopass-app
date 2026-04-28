@@ -16,9 +16,11 @@ class HomeBanner extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(20.r),
+        borderRadius: BorderRadius.circular(10.r),
         image: const DecorationImage(
-          image: NetworkImage('https://i.ibb.co/L5Q2X7L/banner-bg.png'), // Placeholder or custom asset
+          image: NetworkImage(
+            'https://media.licdn.com/dms/image/v2/D563DAQGoVsnXnyHqJQ/image-scale_191_1128/B56Zc5YI_AH8Ac-/0/1749014319829/toffeelive_cover?e=2147483647&v=beta&t=AaogC377WyYjP62I0tLN4qvNQhKTvIizOFCcLvt-FVs',
+          ), // Placeholder or custom asset
           fit: BoxFit.cover,
           opacity: 0.3,
         ),
@@ -26,7 +28,7 @@ class HomeBanner extends StatelessWidget {
       child: Stack(
         children: [
           Padding(
-            padding: EdgeInsets.all(20.w),
+            padding: EdgeInsets.all(10.w),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
@@ -49,7 +51,10 @@ class HomeBanner extends StatelessWidget {
                 ),
                 SizedBox(height: 12.h),
                 Container(
-                  padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 16.w,
+                    vertical: 8.h,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFFF4081),
                     borderRadius: BorderRadius.circular(20.r),
@@ -66,14 +71,14 @@ class HomeBanner extends StatelessWidget {
               ],
             ),
           ),
-          Positioned(
-            right: 10,
-            bottom: 10,
-            child: Image.network(
-              'https://i.ibb.co/3W6qWqf/phone-mockup.png', // Placeholder phone mockup
-              height: 120.h,
-            ),
-          ),
+          // Positioned(
+          //   right: 10,
+          //   bottom: 10,
+          //   child: Image.network(
+          //     'https://i.ibb.co/3W6qWqf/phone-mockup.png', // Placeholder phone mockup
+          //     height: 120.h,
+          //   ),
+          // ),
           Positioned(
             bottom: 12.h,
             left: 0,
@@ -86,7 +91,9 @@ class HomeBanner extends StatelessWidget {
                   height: 6.w,
                   margin: EdgeInsets.symmetric(horizontal: 2.w),
                   decoration: BoxDecoration(
-                    color: index == 0 ? AppColors.primary : Colors.white.withOpacity(0.5),
+                    color: index == 0
+                        ? AppColors.primary
+                        : Colors.white.withOpacity(0.5),
                     borderRadius: BorderRadius.circular(3.r),
                   ),
                 );

@@ -41,19 +41,17 @@ class DashboardContent extends GetView<HomeController> {
 
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 20.w),
-            child: Obx(
-              () => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(height: 20.h),
-                  HomeCategories(),
-                  SizedBox(height: 20.h),
-                  const HomeBanner(),
-                  SizedBox(height: 24.h),
-                  _buildTabContent(),
-                  SizedBox(height: 100.h), // Extra space for bottom nav
-                ],
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(height: 20.h),
+                const HomeCategories(),
+                SizedBox(height: 20.h),
+                const HomeBanner(),
+                SizedBox(height: 24.h),
+                Obx(() => _buildTabContent()),
+                SizedBox(height: 100.h), // Extra space for bottom nav
+              ],
             ),
           ),
         ],
@@ -64,133 +62,123 @@ class DashboardContent extends GetView<HomeController> {
   Widget _buildTabContent() {
     switch (controller.selectedCategoryIndex.value) {
       case 0: // Radios
+        if (controller.isLoadingRadios.value) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (controller.radioList.isEmpty) {
+          return const Center(
+            child: Text("No Radios found",
+                style: TextStyle(color: Colors.white)),
+          );
+        }
+
         return Column(
           children: [
-            const FavouritesSection(
-              items: [
-                {
-                  'logoUrl': 'https://i.ibb.co/hM0JpP9/simba-logo.png',
-                  'bgColor': 'yellow',
-                },
-                {
-                  'logoUrl': 'https://i.ibb.co/6P0S9N7/cbs-logo.png',
+            FavouritesSection(
+              items: controller.radioList.take(3).map((e) {
+                return {
+                  'logoUrl': e['logo'],
                   'bgColor': 'white',
-                },
-                {
-                  'logoUrl': 'https://i.ibb.co/9v8X8kL/90-6-logo.png',
-                  'bgColor': 'white',
-                },
-              ],
+                };
+              }).toList(),
             ),
             SizedBox(height: 24.h),
-            const StationsSection(
+            StationsSection(
               title: 'Radio Stations',
-              stations: [
-                {
-                  'title': 'RADIO SIMBA',
-                  'subtitle': 'Morning Breakfast',
-                  'likes': '54k',
-                  'logoBg': Color(0xFFFFEB3B),
-                  'logoUrl': 'https://i.ibb.co/hM0JpP9/simba-logo.png',
-                },
-                {
-                  'title': 'CBS',
-                  'subtitle': 'CBS Mix',
-                  'likes': '40.1k',
+              stations: controller.radioList.map((e) {
+                return {
+                  'title': e['name'],
+                  'subtitle': e['category'] != null &&
+                          (e['category'] as List).isNotEmpty
+                      ? (e['category'] as List).first
+                      : e['type'],
+                  'likes': '${e['followersCount']}',
                   'logoBg': Colors.white,
-                  'logoUrl': 'https://i.ibb.co/6P0S9N7/cbs-logo.png',
-                },
-              ],
+                  'logoUrl': e['logo'],
+                  'isVerified': e['isVerified'] ?? false,
+                };
+              }).toList(),
             ),
           ],
         );
       case 1: // TVs
+        if (controller.isLoadingTVs.value) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (controller.tvList.isEmpty) {
+          return const Center(
+            child: Text("No TVs found", style: TextStyle(color: Colors.white)),
+          );
+        }
+
         return Column(
           children: [
-            const FavouritesSection(
-              items: [
-                {
-                  'logoUrl': 'https://i.ibb.co/LkhM8wX/ntv-logo.png',
+            FavouritesSection(
+              items: controller.tvList.take(3).map((e) {
+                return {
+                  'logoUrl': e['logo'],
                   'bgColor': 'white',
-                },
-                {
-                  'logoUrl': 'https://i.ibb.co/6P0S9N7/cbs-logo.png',
-                  'bgColor': 'white',
-                },
-                {
-                  'logoUrl': 'https://i.ibb.co/nC1R7S7/44-logo.png',
-                  'bgColor': 'white',
-                },
-              ],
+                };
+              }).toList(),
             ),
             SizedBox(height: 24.h),
-            const StationsSection(
+            StationsSection(
               title: 'TV Stations',
-              stations: [
-                {
-                  'title': 'NTV',
-                  'subtitle': 'News at 1',
-                  'likes': '24k',
+              stations: controller.tvList.map((e) {
+                return {
+                  'title': e['name'],
+                  'subtitle': e['category'] != null &&
+                          (e['category'] as List).isNotEmpty
+                      ? (e['category'] as List).first
+                      : e['type'],
+                  'likes': '${e['followersCount']}',
                   'logoBg': Colors.white,
-                  'logoUrl': 'https://i.ibb.co/LkhM8wX/ntv-logo.png',
-                },
-                {
-                  'title': 'KBS',
-                  'subtitle': 'Movies',
-                  'likes': '67k',
-                  'logoBg': Colors.white,
-                  'logoUrl': 'https://i.ibb.co/6P0S9N7/cbs-logo.png',
-                },
-              ],
+                  'logoUrl': e['logo'],
+                  'isVerified': e['isVerified'] ?? false,
+                };
+              }).toList(),
             ),
           ],
         );
       case 2: // Channels
+        if (controller.isLoadingChannels.value) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (controller.channelsList.isEmpty) {
+          return const Center(
+            child: Text("No channels found", style: TextStyle(color: Colors.white)),
+          );
+        }
+
         return Column(
           children: [
-            const FavouritesSection(
-              items: [
-                {
-                  'logoUrl': 'https://i.pravatar.cc/150?u=1',
+            FavouritesSection(
+              items: controller.channelsList.take(3).map((e) {
+                return {
+                  'logoUrl': e['logo'],
                   'bgColor': 'white',
                   'padding': 'none',
                   'fit': 'cover',
-                },
-                {
-                  'logoUrl': 'https://i.pravatar.cc/150?u=2',
-                  'bgColor': 'white',
-                  'padding': 'none',
-                  'fit': 'cover',
-                },
-                {
-                  'logoUrl': 'https://i.pravatar.cc/150?u=3',
-                  'bgColor': 'white',
-                  'padding': 'none',
-                  'fit': 'cover',
-                },
-              ],
+                };
+              }).toList(),
             ),
             SizedBox(height: 24.h),
-            const StationsSection(
+            StationsSection(
               title: 'Channels',
-              stations: [
-                {
-                  'title': 'Mc Kuswewe',
-                  'subtitle': 'Life of the party',
-                  'likes': '22.9k',
+              stations: controller.channelsList.map((e) {
+                return {
+                  'title': e['name'],
+                  'subtitle': e['category'] != null &&
+                          (e['category'] as List).isNotEmpty
+                      ? (e['category'] as List).first
+                      : e['type'],
+                  'likes': '${e['followersCount']}',
                   'logoBg': Colors.white,
-                  'logoUrl': 'https://i.pravatar.cc/150?u=1',
+                  'logoUrl': e['logo'],
                   'isPerson': true,
-                },
-                {
-                  'title': 'JK Awards',
-                  'subtitle': 'poll/vote',
-                  'likes': '33.8k',
-                  'logoBg': Colors.white,
-                  'logoUrl': 'https://i.ibb.co/mF8Zq9m/best-award.png',
-                  'actionText': 'Vote',
-                },
-              ],
+                  'isVerified': e['isVerified'] ?? false,
+                };
+              }).toList(),
             ),
           ],
         );
