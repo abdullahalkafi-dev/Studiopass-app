@@ -40,7 +40,7 @@ class DashboardContent extends GetView<HomeController> {
           ),
 
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20.w),
+            padding: EdgeInsets.symmetric(horizontal: 16.w),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -67,7 +67,10 @@ class DashboardContent extends GetView<HomeController> {
         }
         if (controller.radioList.isEmpty) {
           return const Center(
-            child: Text("No Radios found", style: TextStyle(color: Colors.white)),
+            child: Text(
+              "No Radios found",
+              style: TextStyle(color: Colors.white),
+            ),
           );
         }
 
@@ -94,11 +97,8 @@ class DashboardContent extends GetView<HomeController> {
         return Column(
           children: [
             FavouritesSection(items: controller.tvList.take(3).toList()),
-            SizedBox(height: 10.h),
-            StationsSection(
-              title: 'TV Stations',
-              stations: controller.tvList,
-            ),
+            SizedBox(height: 20.h),
+            StationsSection(title: 'TV Stations', stations: controller.tvList),
           ],
         );
       case 2: // Channels
@@ -107,7 +107,10 @@ class DashboardContent extends GetView<HomeController> {
         }
         if (controller.channelsList.isEmpty) {
           return const Center(
-            child: Text("No channels found", style: TextStyle(color: Colors.white)),
+            child: Text(
+              "No channels found",
+              style: TextStyle(color: Colors.white),
+            ),
           );
         }
 

@@ -20,15 +20,16 @@ class BroadcastItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     bool isStation = broadcast.type == 'radio' || broadcast.type == 'tv';
-    bool useCover = forceCover || broadcast.type == 'tv' || broadcast.type == 'channel';
+    bool useCover =
+        forceCover || broadcast.type == 'tv' || broadcast.type == 'channel';
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: EdgeInsets.all(10.w),
+        padding: EdgeInsets.all(8.w),
         decoration: BoxDecoration(
           color: AppColors.cardBackground,
-          borderRadius: BorderRadius.circular(20.r),
+          borderRadius: BorderRadius.circular(15.r),
           border: Border.all(color: Colors.white.withOpacity(0.05)),
         ),
         child: Row(
@@ -46,7 +47,8 @@ class BroadcastItemCard extends StatelessWidget {
               child: Image.network(
                 broadcast.logo,
                 fit: useCover ? BoxFit.cover : BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => const Icon(Icons.broken_image, color: Colors.grey),
+                errorBuilder: (context, error, stackTrace) =>
+                    const Icon(Icons.broken_image, color: Colors.grey),
               ),
             ),
             SizedBox(width: 16.w),
@@ -70,7 +72,11 @@ class BroadcastItemCard extends StatelessWidget {
                       ),
                       if (broadcast.isVerified) ...[
                         SizedBox(width: 6.w),
-                        Icon(Icons.verified, color: const Color(0xFF00B2FF), size: 18.sp),
+                        Icon(
+                          Icons.verified,
+                          color: const Color(0xFF00B2FF),
+                          size: 18.sp,
+                        ),
                       ],
                     ],
                   ),
@@ -78,7 +84,9 @@ class BroadcastItemCard extends StatelessWidget {
                   Text(
                     isStation && broadcast.type == 'radio'
                         ? 'ON AIR: ${broadcast.category.isNotEmpty ? broadcast.category.first : broadcast.type}'
-                        : broadcast.category.isNotEmpty ? broadcast.category.first : broadcast.type,
+                        : broadcast.category.isNotEmpty
+                        ? broadcast.category.first
+                        : broadcast.type,
                     style: TextStyle(
                       color: AppColors.unselectedTab,
                       fontSize: 12.sp,
@@ -87,10 +95,16 @@ class BroadcastItemCard extends StatelessWidget {
                   SizedBox(height: 12.h),
                   // Action Button
                   Container(
-                    padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 14.w,
+                      vertical: 8.h,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFF003D5B).withOpacity(0.2),
-                      border: Border.all(color: const Color(0xFF00B2FF), width: 1.5),
+                      border: Border.all(
+                        color: const Color(0xFF00B2FF),
+                        width: 1.5,
+                      ),
                       borderRadius: BorderRadius.circular(10.r),
                     ),
                     child: Row(
@@ -106,7 +120,9 @@ class BroadcastItemCard extends StatelessWidget {
                         ),
                         SizedBox(width: 6.w),
                         Icon(
-                          actionText == 'Vote' ? Icons.how_to_vote_outlined : Icons.chat_bubble_outline,
+                          actionText == 'Vote'
+                              ? Icons.how_to_vote_outlined
+                              : Icons.chat_bubble_outline,
                           color: const Color(0xFF00B2FF),
                           size: 16.sp,
                         ),
@@ -120,7 +136,11 @@ class BroadcastItemCard extends StatelessWidget {
             Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.favorite_border, color: AppColors.unselectedTab.withOpacity(0.5), size: 32.sp),
+                Icon(
+                  Icons.favorite_border,
+                  color: AppColors.unselectedTab.withOpacity(0.5),
+                  size: 32.sp,
+                ),
                 SizedBox(height: 4.h),
                 Text(
                   _formatCount(broadcast.followersCount),
