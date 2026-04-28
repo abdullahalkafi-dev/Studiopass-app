@@ -2,15 +2,23 @@ import 'package:get/get.dart';
 import 'package:flutter/material.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/core/widgets/custom_progress_dialog.dart';
+import 'package:studiopass/core/services/api_service.dart';
+import 'package:studiopass/core/constants/api_endpoints.dart';
+import 'package:studiopass/core/services/shared_prefs.dart';
 
 class OtpController extends GetxController {
   final otpController = TextEditingController();
   var timerCount = 30.obs;
   var canResend = false.obs;
 
+  late String phone;
+  late String countryCode;
+
   @override
   void onInit() {
     super.onInit();
+    phone = Get.arguments['phone'] ?? '';
+    countryCode = Get.arguments['countryCode'] ?? '';
     startTimer();
   }
 
@@ -29,43 +37,90 @@ class OtpController extends GetxController {
   }
 
   Future<void> verifyOtp() async {
-    if (otpController.text.length == 4) {
-      // Show Loading Dialog
+    final otp = otpController.text.trim();
+    if (otp.length == 4) {
       Get.dialog(
         const CustomProgressDialog(isSuccess: false),
         barrierDismissible: false,
       );
 
-      // Simulate verification delay
-      await Future.delayed(const Duration(seconds: 2));
+      try {
+        final body = {
+          "phone": phone,
+          "countryCode": countryCode,
+          "otp": otp,
+        };
 
-      // Show Success State in same Dialog (via Get.replace or state management)
-      // For simplicity in this flow, we'll hide and show success
-      Get.back();
-      Get.dialog(
-        const CustomProgressDialog(isSuccess: true),
-        barrierDismissible: false,
-      );
+        final response = await ApiService.post(ApiEndpoints.verifyOtp, body);
+        final data = ApiService.handleResponse(response);
 
-      await Future.delayed(const Duration(milliseconds: 1500));
-      
-      Get.back(); // Hide dialog
-      Get.offAllNamed(AppRoutes.home);
+        if (data['success'] == true) {
+          // Save Session
+          final authData = data['data'];
+          await SharedPrefs.saveSession(
+            accessToken: authData['accessToken'],
+            refreshToken: authData['refreshToken'],
+            userData: authData['user'],
+          );
+
+          Get.back(); // Hide loading
+          Get.dialog(
+            const CustomProgressDialog(isSuccess: true),
+            barrierDismissible: false,
+          );
+
+          await Future.delayed(const Duration(milliseconds: 1500));
+          Get.back(); // Hide success
+          Get.offAllNamed(AppRoutes.main);
+        } else {
+          Get.back();
+          _showError(data['message'] ?? "Verification failed");
+        }
+      } catch (e) {
+        Get.back();
+        _showError("Invalid OTP or something went wrong.");
+        debugPrint("Verification Error: $e");
+      }
     } else {
-      Get.snackbar(
-        "Error",
-        "Please enter a valid 4-digit code",
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.redAccent,
-        colorText: Colors.white,
-      );
+      _showError("Please enter a valid 4-digit code");
     }
   }
 
-  void resendOtp() {
+  void resendOtp() async {
     if (canResend.value) {
-      startTimer();
-      // Logic to resend OTP
+      try {
+        final body = {
+          "phone": phone,
+          "countryCode": countryCode,
+        };
+        final response = await ApiService.post(ApiEndpoints.resendOtp, body);
+        final data = ApiService.handleResponse(response);
+
+        if (data['success'] == true) {
+          startTimer();
+          Get.snackbar(
+            "Success",
+            "OTP resent successfully",
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.green,
+            colorText: Colors.white,
+          );
+        } else {
+          _showError(data['message'] ?? "Failed to resend OTP");
+        }
+      } catch (e) {
+        _showError("Failed to resend OTP. Please try again.");
+      }
     }
+  }
+
+  void _showError(String message) {
+    Get.snackbar(
+      "Error",
+      message,
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: Colors.redAccent,
+      colorText: Colors.white,
+    );
   }
 }

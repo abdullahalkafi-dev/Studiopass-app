@@ -40,14 +40,24 @@ class CustomButton extends StatelessWidget {
           ),
           elevation: 0,
         ),
-        child: isLoading
-            ? const CircularProgressIndicator(color: Colors.white)
-            : Text(
-                text,
-                style: AppTextStyles.button.copyWith(
-                  color: textColor ?? Colors.white,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          child: isLoading
+              ? SizedBox(
+                  width: 20.w,
+                  height: 20.w,
+                  child: const CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 2,
+                  ),
+                )
+              : Text(
+                  text,
+                  style: AppTextStyles.button.copyWith(
+                    color: textColor ?? Colors.white,
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }

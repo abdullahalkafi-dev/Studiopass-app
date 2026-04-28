@@ -26,6 +26,13 @@ class AppColors {
   static const Color warning = Color(0xFFFF9800);
   static const Color info = Color(0xFF2196F3);
 
+  // Bottom Nav & UI
+  static const Color navUnselected = Color(0xFFB5B5B5);
+  static const Color navSelectedBg = Color(0xFF0D1F2D); // Dark teal/blue background for selected item
+  static const Color cardBackground = Color(0xFF121212);
+  static const Color searchBackground = Color(0xFF43B7F1);
+  static const Color unselectedTab = Color(0xFF717171);
+
   // Greyscale
   static const Color grey100 = Color(0xFFF5F5F5);
   static const Color grey200 = Color(0xFFEEEEEE);

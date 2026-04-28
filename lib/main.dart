@@ -6,10 +6,14 @@ import 'core/services/location_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/routes/app_pages.dart';
 import 'core/routes/app_routes.dart';
+import 'core/services/shared_prefs.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Get.putAsync(() async => LocationService());
+  await dotenv.load(fileName: ".env");
+  await SharedPrefs.init();
+  Get.put(LocationService());
   runApp(const MyApp());
 }
 

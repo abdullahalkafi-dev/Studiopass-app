@@ -24,7 +24,7 @@ class SplashScreen extends GetView<SplashController> {
             height: double.infinity,
           ),
           // Dark Overlay for readability
-          Container(color: Colors.black.withValues(alpha: 0.6)),
+          Container(color: Colors.black.withOpacity(0.6)),
           // Centered Logo with Animation
           Center(
             child: TweenAnimationBuilder<double>(

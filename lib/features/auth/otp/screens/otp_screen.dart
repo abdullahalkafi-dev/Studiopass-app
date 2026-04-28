@@ -57,8 +57,11 @@ class OtpScreen extends GetView<OtpController> {
                 children: [
                   const TextSpan(text: "We sent a verification code to your number "),
                   TextSpan(
-                    text: "+880 123456789", // This should be dynamic later
-                    style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
+                    text: "${controller.countryCode} ${controller.phone}",
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ],
               ),

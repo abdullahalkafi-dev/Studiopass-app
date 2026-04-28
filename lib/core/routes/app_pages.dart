@@ -10,6 +10,8 @@ import '../../features/auth/login/screens/login_screen.dart';
 import '../../features/auth/login/bindings/login_binding.dart';
 import '../../features/auth/otp/screens/otp_screen.dart';
 import '../../features/auth/otp/bindings/otp_binding.dart';
+import '../../features/main/screens/main_screen.dart';
+import '../../features/main/bindings/main_binding.dart';
 
 class AppPages {
   static final List<GetPage> pages = [
@@ -32,6 +34,11 @@ class AppPages {
       name: AppRoutes.otp,
       page: () => const OtpScreen(),
       binding: OtpBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.main,
+      page: () => const MainScreen(),
+      binding: MainBinding(),
     ),
     GetPage(
       name: AppRoutes.home,

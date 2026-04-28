@@ -160,10 +160,13 @@ class LoginScreen extends GetView<LoginController> {
             ),
 
             const Spacer(),
-            CustomButton(
-              text: "Next",
-              onPressed: controller.onNext,
-              backgroundColor: AppColors.primary,
+            Obx(
+              () => CustomButton(
+                text: "Next",
+                onPressed: controller.onNext,
+                isLoading: controller.isLoading.value,
+                backgroundColor: AppColors.primary,
+              ),
             ),
             SizedBox(height: 40.h),
           ],

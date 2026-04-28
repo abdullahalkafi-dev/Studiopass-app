@@ -4,6 +4,8 @@ import 'package:get/get.dart';
 import 'package:country_picker/country_picker.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/core/services/location_service.dart';
+import 'package:studiopass/core/services/api_service.dart';
+import 'package:studiopass/core/constants/api_endpoints.dart';
 
 class LoginController extends GetxController {
   final phoneController = TextEditingController();
@@ -63,17 +65,58 @@ class LoginController extends GetxController {
     );
   }
 
-  void onNext() {
-    if (phoneController.text.isNotEmpty) {
-      Get.toNamed(AppRoutes.otp);
-    } else {
-      Get.snackbar(
-        "Error",
-        "Please enter your mobile number",
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.redAccent,
-        colorText: Colors.white,
-      );
+  var isLoading = false.obs;
+
+  void onNext() async {
+    final phone = phoneController.text.trim();
+    if (phone.isEmpty) {
+      _showError("Please enter your mobile number");
+      return;
     }
+
+    final country = selectedCountry.value;
+    if (country == null) {
+      _showError("Please select a country");
+      return;
+    }
+
+    isLoading.value = true;
+    try {
+      final body = {
+        "phone": phone,
+        "countryCode": "+${country.phoneCode}",
+        "countryName": country.name,
+      };
+
+      final response = await ApiService.post(ApiEndpoints.register, body);
+      final data = ApiService.handleResponse(response);
+
+      if (data['success'] == true) {
+        Get.toNamed(
+          AppRoutes.otp,
+          arguments: {
+            "phone": phone,
+            "countryCode": "+${country.phoneCode}",
+          },
+        );
+      } else {
+        _showError(data['message'] ?? "Registration failed");
+      }
+    } catch (e) {
+      _showError("Something went wrong. Please try again.");
+      debugPrint("Registration Error: $e");
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  void _showError(String message) {
+    Get.snackbar(
+      "Error",
+      message,
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: Colors.redAccent,
+      colorText: Colors.white,
+    );
   }
 }
