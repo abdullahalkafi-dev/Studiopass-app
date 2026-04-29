@@ -12,6 +12,8 @@ import '../../features/auth/otp/screens/otp_screen.dart';
 import '../../features/auth/otp/bindings/otp_binding.dart';
 import '../../features/main/screens/main_screen.dart';
 import '../../features/main/bindings/main_binding.dart';
+import '../../features/search/screens/search_screen.dart';
+import '../../features/search/bindings/search_binding.dart';
 
 class AppPages {
   static final List<GetPage> pages = [
@@ -44,6 +46,11 @@ class AppPages {
       name: AppRoutes.home,
       page: () => const HomeScreen(),
       binding: HomeBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.search,
+      page: () => const SearchScreen(),
+      binding: SearchBinding(),
     ),
   ];
 }

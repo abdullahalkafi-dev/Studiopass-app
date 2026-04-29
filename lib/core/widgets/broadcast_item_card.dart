@@ -8,6 +8,7 @@ class BroadcastItemCard extends StatelessWidget {
   final VoidCallback? onTap;
   final String? actionText;
   final bool forceCover;
+  final bool showTypeBadge;
 
   const BroadcastItemCard({
     super.key,
@@ -15,6 +16,7 @@ class BroadcastItemCard extends StatelessWidget {
     this.onTap,
     this.actionText,
     this.forceCover = false,
+    this.showTypeBadge = false,
   });
 
   @override
@@ -79,6 +81,31 @@ class BroadcastItemCard extends StatelessWidget {
                           Icons.verified,
                           color: const Color(0xFF00B2FF),
                           size: 18.sp,
+                        ),
+                      ],
+                      if (showTypeBadge) ...[
+                        const Spacer(),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 8.w,
+                            vertical: 2.h,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(8.r),
+                            border: Border.all(
+                              color: AppColors.primary.withOpacity(0.5),
+                              width: 1,
+                            ),
+                          ),
+                          child: Text(
+                            broadcast.type.toUpperCase(),
+                            style: TextStyle(
+                              color: AppColors.primary,
+                              fontSize: 10.sp,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
                       ],
                     ],

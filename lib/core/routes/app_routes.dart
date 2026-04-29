@@ -5,4 +5,5 @@ abstract class AppRoutes {
   static const String main = '/main';
   static const String login = '/login';
   static const String otp = '/otp';
+  static const String search = '/search';
 }
