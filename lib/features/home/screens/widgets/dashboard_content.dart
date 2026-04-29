@@ -97,7 +97,7 @@ class DashboardContent extends GetView<HomeController> {
         return Column(
           children: [
             FavouritesSection(items: controller.tvList.take(3).toList()),
-            SizedBox(height: 20.h),
+            SizedBox(height: 10.h),
             StationsSection(title: 'TV Stations', stations: controller.tvList),
           ],
         );

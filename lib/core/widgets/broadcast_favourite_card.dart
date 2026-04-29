@@ -27,11 +27,12 @@ class BroadcastFavouriteCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(20.r),
         ),
         clipBehavior: Clip.antiAlias,
-        padding: EdgeInsets.all(useCover ? 0 : 12.w),
+        // padding: EdgeInsets.all(useCover ? 0 : 12.w),
         child: Image.network(
           broadcast.logo,
-          fit: useCover ? BoxFit.cover : BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) => const Icon(Icons.broken_image, color: Colors.grey),
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) =>
+              const Icon(Icons.broken_image, color: Colors.grey),
         ),
       ),
     );

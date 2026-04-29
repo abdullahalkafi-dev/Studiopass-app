@@ -21,7 +21,10 @@ class BroadcastItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     bool isStation = broadcast.type == 'radio' || broadcast.type == 'tv';
     bool useCover =
-        forceCover || broadcast.type == 'tv' || broadcast.type == 'channel';
+        forceCover ||
+        broadcast.type == 'tv' ||
+        broadcast.type == 'channel' ||
+        broadcast.type == 'radio';
 
     return GestureDetector(
       onTap: onTap,
