@@ -13,12 +13,14 @@ class OtpController extends GetxController {
 
   late String phone;
   late String countryCode;
+  late String countryName;
 
   @override
   void onInit() {
     super.onInit();
     phone = Get.arguments['phone'] ?? '';
     countryCode = Get.arguments['countryCode'] ?? '';
+    countryName = Get.arguments['countryName'] ?? '';
     startTimer();
   }
 
@@ -49,6 +51,7 @@ class OtpController extends GetxController {
           "phone": phone,
           "countryCode": countryCode,
           "otp": otp,
+          "countryName": countryName,
         };
 
         final response = await ApiService.post(ApiEndpoints.verifyOtp, body);

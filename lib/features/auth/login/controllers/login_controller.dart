@@ -44,8 +44,8 @@ class LoginController extends GetxController {
       showPhoneCode: true,
       countryListTheme: CountryListThemeData(
         backgroundColor: const Color(0xFF1A1D2E),
-        textStyle: const TextStyle(color: Colors.white),
-        searchTextStyle: const TextStyle(color: Colors.white),
+        textStyle: const TextStyle(color: Colors.white, fontSize: 16),
+        searchTextStyle: const TextStyle(color: Colors.white, fontSize: 16),
         borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
         inputDecoration: InputDecoration(
           hintText: 'Search country',
@@ -97,6 +97,7 @@ class LoginController extends GetxController {
           arguments: {
             "phone": phone,
             "countryCode": "+${country.phoneCode}",
+            "countryName": country.name,
           },
         );
       } else {

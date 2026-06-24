@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../../../../core/models/broadcast_model.dart';
+import '../../../../core/models/station_model.dart';
 import '../../../../core/widgets/broadcast_favourite_card.dart';
 
 class FavouritesSection extends StatelessWidget {
-  final List<BroadcastModel> items;
+  final List<StationModel> items;
   const FavouritesSection({super.key, required this.items});
 
   @override
@@ -30,7 +30,7 @@ class FavouritesSection extends StatelessWidget {
             itemCount: items.length,
             separatorBuilder: (context, index) => SizedBox(width: 16.w),
             itemBuilder: (context, index) {
-              return BroadcastFavouriteCard(broadcast: items[index]);
+              return BroadcastFavouriteCard(station: items[index]);
             },
           ),
         ),

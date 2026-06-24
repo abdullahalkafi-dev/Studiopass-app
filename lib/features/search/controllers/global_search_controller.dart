@@ -1,5 +1,5 @@
 import 'package:get/get.dart';
-import '../../../core/models/broadcast_model.dart';
+import '../../../core/models/station_model.dart';
 import '../../home/controllers/home_controller.dart';
 
 class GlobalSearchController extends GetxController {
@@ -8,25 +8,25 @@ class GlobalSearchController extends GetxController {
   var searchQuery = ''.obs;
   var selectedCategory = 'All'.obs;
   
-  // Combined list of all broadcasts
-  List<BroadcastModel> get allBroadcasts => [
+  // Combined list of all stations
+  List<StationModel> get allStations => [
     ...homeController.radioList,
     ...homeController.tvList,
     ...homeController.channelsList,
   ];
 
   // Filtered results based on query and category
-  List<BroadcastModel> get filteredResults {
+  List<StationModel> get filteredResults {
     String query = searchQuery.value.toLowerCase();
     
-    return allBroadcasts.where((item) {
+    return allStations.where((item) {
       bool matchesQuery = item.name.toLowerCase().contains(query) || 
-                          item.description.toLowerCase().contains(query);
+                          item.stationCode.toLowerCase().contains(query);
       
       bool matchesCategory = selectedCategory.value == 'All' || 
-                             (selectedCategory.value == 'Radios' && item.type == 'radio') ||
-                             (selectedCategory.value == 'TVs' && item.type == 'tv') ||
-                             (selectedCategory.value == 'Channels' && item.type == 'channel');
+                             (selectedCategory.value == 'Radios' && item.category == 'radio') ||
+                             (selectedCategory.value == 'TVs' && item.category == 'tv') ||
+                             (selectedCategory.value == 'Channels' && item.category == 'channel');
       
       return matchesQuery && matchesCategory;
     }).toList();

@@ -20,7 +20,6 @@ class _SlideUpAnimationState extends State<SlideUpAnimation> with SingleTickerPr
   late AnimationController _controller;
   late Animation<double> _opacityAnimation;
   late Animation<Offset> _offsetAnimation;
-  bool _started = false;
 
   @override
   void initState() {
@@ -44,7 +43,6 @@ class _SlideUpAnimationState extends State<SlideUpAnimation> with SingleTickerPr
   void _startAnimation() async {
     await Future.delayed(widget.delay);
     if (mounted) {
-      setState(() => _started = true);
       _controller.forward();
     }
   }
@@ -57,10 +55,6 @@ class _SlideUpAnimationState extends State<SlideUpAnimation> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
-    if (!_started) {
-      return Opacity(opacity: 0, child: widget.child);
-    }
-
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {

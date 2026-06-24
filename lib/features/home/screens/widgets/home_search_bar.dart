@@ -28,7 +28,7 @@ class HomeSearchBar extends StatelessWidget {
                   Expanded(
                     child: TextField(
                       enabled: false,
-                      style: const TextStyle(color: Colors.white),
+                      style: TextStyle(color: Colors.white, fontSize: 16.sp),
                       decoration: InputDecoration(
                         hintText: 'Search..',
                         hintStyle: TextStyle(
