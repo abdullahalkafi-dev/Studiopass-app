@@ -75,13 +75,13 @@ class AboutScreen extends StatelessWidget {
                         SizedBox(height: 12.h),
                         Row(
                           children: [
-                            _buildSocialIcon(Icons.close, Colors.white), // Twitter/X placeholder
-                            SizedBox(width: 8.w),
+                            _buildSocialIcon(Icons.close, Colors.white),
+                            SizedBox(width: 6.w),
                             _buildSocialIcon(Icons.facebook, const Color(0xFF1877F2)),
-                            SizedBox(width: 8.w),
-                            _buildSocialIcon(Icons.business, const Color(0xFF0A66C2)), // LinkedIn
-                            SizedBox(width: 8.w),
-                            _buildSocialIcon(Icons.camera_alt, const Color(0xFFE4405F)), // Instagram
+                            SizedBox(width: 6.w),
+                            _buildSocialIcon(Icons.business, const Color(0xFF0A66C2)),
+                            SizedBox(width: 6.w),
+                            _buildSocialIcon(Icons.camera_alt, const Color(0xFFE4405F)),
                           ],
                         ),
                       ],
@@ -119,13 +119,13 @@ class AboutScreen extends StatelessWidget {
 
   Widget _buildSocialIcon(IconData icon, Color color) {
     return Container(
-      width: 36.w,
-      height: 36.w,
+      width: 32.w,
+      height: 32.w,
       decoration: BoxDecoration(
         color: color.withOpacity(0.2),
         shape: BoxShape.circle,
       ),
-      child: Icon(icon, color: color, size: 18.w),
+      child: Icon(icon, color: color, size: 16.w),
     );
   }
 

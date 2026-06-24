@@ -6,21 +6,49 @@ import 'package:image_picker/image_picker.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 
-class AccountInformationScreen extends GetView<ProfileController> {
+class AccountInformationScreen extends StatefulWidget {
   const AccountInformationScreen({super.key});
+
+  @override
+  State<AccountInformationScreen> createState() => _AccountInformationScreenState();
+}
+
+class _AccountInformationScreenState extends State<AccountInformationScreen> {
+  final ProfileController controller = Get.find<ProfileController>();
+  late TextEditingController nameController;
+  bool _hasChanges = false;
+  String _initialName = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _initialName = controller.userProfile.value?.fullName ?? '';
+    nameController = TextEditingController(text: _initialName);
+    nameController.addListener(_checkChanges);
+    controller.userProfile.listen((_) => _checkChanges());
+  }
+
+  @override
+  void dispose() {
+    nameController.removeListener(_checkChanges);
+    nameController.dispose();
+    super.dispose();
+  }
+
+  void _checkChanges() {
+    final nameChanged = nameController.text != _initialName;
+    final imageChanged = controller.selectedImageFile.value != null;
+    final hasNewChanges = nameChanged || imageChanged;
+    if (hasNewChanges != _hasChanges) {
+      setState(() => _hasChanges = hasNewChanges);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColorScheme.of(context);
-    final nameController = TextEditingController(
-      text: controller.userProfile.value?.fullName ?? '',
-    );
-    final phoneController = TextEditingController(
-      text: controller.userProfile.value?.phone ?? '',
-    );
-    final countryController = TextEditingController(
-      text: controller.userProfile.value?.countryName ?? '',
-    );
+    final phone = controller.userProfile.value?.phone ?? '';
+    final country = controller.userProfile.value?.countryName ?? '';
 
     return Scaffold(
       appBar: AppBar(
@@ -46,41 +74,49 @@ class AccountInformationScreen extends GetView<ProfileController> {
               SizedBox(height: 32.h),
               // Form fields
               _buildInfoCard(context, [
+                // Name (editable)
                 _buildEditableField(
                   context,
                   label: 'Name',
-                  value: nameController.text,
+                  controller: nameController,
                   editable: true,
                 ),
                 _buildDivider(context),
-                _buildEditableField(
+                // Phone (read-only)
+                _buildReadonlyField(
                   context,
                   label: 'Phone Number',
-                  value: phoneController.text,
-                  editable: false,
+                  value: phone,
                 ),
                 _buildDivider(context),
-                _buildEditableField(
+                // Country (read-only, no edit icon)
+                _buildReadonlyField(
                   context,
-                  label: 'Change Country',
-                  value: countryController.text,
-                  editable: true,
+                  label: 'Country',
+                  value: country,
                 ),
               ]),
               SizedBox(height: 40.h),
-              // Next Button
+              // Save Button (disabled until changes)
               SizedBox(
                 width: double.infinity,
                 height: 56.h,
                 child: ElevatedButton(
-                  onPressed: () async {
+                  onPressed: _hasChanges ? () async {
                     await controller.updateProfile(
                       fullName: nameController.text.isNotEmpty ? nameController.text : null,
                       avatarFile: controller.selectedImageFile.value,
                     );
-                  },
+                    if (mounted) {
+                      setState(() {
+                        _initialName = nameController.text;
+                        _hasChanges = false;
+                      });
+                    }
+                  } : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
+                    disabledBackgroundColor: AppColors.primary.withOpacity(0.4),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16.r),
                     ),
@@ -92,7 +128,7 @@ class AccountInformationScreen extends GetView<ProfileController> {
                           child: CircularProgressIndicator(color: colors.textOnPrimary, strokeWidth: 2),
                         )
                       : Text(
-                          'Next',
+                          'Save',
                           style: TextStyle(
                             color: colors.textOnPrimary,
                             fontSize: 18.sp,
@@ -125,6 +161,7 @@ class AccountInformationScreen extends GetView<ProfileController> {
               final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
               if (picked != null) {
                 controller.selectedImageFile.value = File(picked.path);
+                _checkChanges();
               }
             },
             child: Container(
@@ -189,40 +226,70 @@ class AccountInformationScreen extends GetView<ProfileController> {
   Widget _buildEditableField(
     BuildContext context, {
     required String label,
-    required String value,
+    required TextEditingController controller,
     required bool editable,
   }) {
     final colors = AppColorScheme.of(context);
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
-      child: Row(
+      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: colors.textSecondary,
-                    fontSize: 14.sp,
-                  ),
-                ),
-                SizedBox(height: 4.h),
-                Text(
-                  value,
-                  style: TextStyle(
-                    color: colors.textPrimary,
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
+          Text(
+            label,
+            style: TextStyle(
+              color: colors.textSecondary,
+              fontSize: 14.sp,
             ),
           ),
-          if (editable)
-            Icon(Icons.edit_outlined, color: AppColors.grey500, size: 20.w),
+          SizedBox(height: 4.h),
+          TextField(
+            controller: controller,
+            style: TextStyle(
+              color: colors.textPrimary,
+              fontSize: 16.sp,
+              fontWeight: FontWeight.w500,
+            ),
+            decoration: const InputDecoration(
+              border: InputBorder.none,
+              isDense: true,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReadonlyField(
+    BuildContext context, {
+    required String label,
+    required String value,
+  }) {
+    final colors = AppColorScheme.of(context);
+
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: colors.textSecondary,
+              fontSize: 14.sp,
+            ),
+          ),
+          SizedBox(height: 4.h),
+          Text(
+            value,
+            style: TextStyle(
+              color: colors.textPrimary,
+              fontSize: 16.sp,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ],
       ),
     );
