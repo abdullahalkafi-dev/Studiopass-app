@@ -190,8 +190,7 @@ class StationDetailScreen extends StatelessWidget {
                     ),
                   ),
 
-                  // Shift content up to account for logo overlap
-                  SizedBox(height: -28.w),
+                  SizedBox(height: 16.h),
 
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 20.w),
