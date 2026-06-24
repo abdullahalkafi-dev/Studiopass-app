@@ -5,6 +5,7 @@ import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/models/station_model.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 import 'package:studiopass/features/home/controllers/home_controller.dart';
+import 'package:studiopass/features/chat/controllers/chat_controller.dart';
 
 class StationDetailScreen extends StatelessWidget {
   const StationDetailScreen({super.key});
@@ -330,7 +331,13 @@ class StationDetailScreen extends StatelessWidget {
                               Expanded(
                                 child: GestureDetector(
                                   onTap: () {
-                                    // TODO: Navigate to messaging
+                                    final chatController = Get.find<ChatController>();
+                                    chatController.openStationChat(
+                                      station.id,
+                                      station.name,
+                                      station.logo,
+                                      station.isVerified,
+                                    );
                                   },
                                   child: Padding(
                                     padding:

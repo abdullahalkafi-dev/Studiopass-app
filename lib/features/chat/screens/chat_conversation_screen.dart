@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/core/models/station_model.dart';
+import 'package:studiopass/features/profile/controllers/profile_controller.dart';
+import 'package:studiopass/features/home/controllers/home_controller.dart';
 import '../controllers/chat_controller.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/chat_input_bar.dart';
@@ -23,8 +26,9 @@ class ChatConversationScreen extends GetView<ChatController> {
       body: SafeArea(
         child: Column(
           children: [
-            _buildHeader(context, colors, conversation),
+            _buildHeader(context, colors, conversation, conversationId),
             Expanded(child: _buildMessageList(colors)),
+            _buildBalanceBar(colors),
             ChatInputBar(),
           ],
         ),
@@ -36,7 +40,13 @@ class ChatConversationScreen extends GetView<ChatController> {
     BuildContext context,
     dynamic colors,
     dynamic conversation,
+    String stationId,
   ) {
+    final stationName = conversation?.stationName ?? controller.activeStationName.value;
+    final rawLogo = conversation?.stationLogo ?? (controller.activeStationLogo.value.isNotEmpty ? controller.activeStationLogo.value : null);
+    final stationLogo = rawLogo != null ? ProfileController.resolveAvatarUrl(rawLogo) : null;
+    final isVerified = conversation?.isVerified ?? controller.activeStationVerified.value;
+
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 10.h),
       decoration: BoxDecoration(
@@ -55,46 +65,40 @@ class ChatConversationScreen extends GetView<ChatController> {
               size: 22.r,
             ),
           ),
-          _buildStationAvatar(colors, conversation),
-          SizedBox(width: 10.w),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        conversation?.stationName ?? '',
-                        style: TextStyle(
-                          color: colors.textPrimary,
-                          fontSize: 16.sp,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        overflow: TextOverflow.ellipsis,
+            child: GestureDetector(
+              onTap: () {
+                final station = _findStation(stationId);
+                if (station != null) Get.toNamed('/station/$stationId', arguments: station);
+              },
+              child: Row(
+                children: [
+                  _buildStationAvatar(colors, stationLogo),
+                  SizedBox(width: 10.w),
+                  Expanded(
+                    child: Text(
+                      stationName,
+                      style: TextStyle(
+                        color: colors.textPrimary,
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w600,
                       ),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    if (conversation?.isVerified == true) ...[
-                      SizedBox(width: 4.w),
-                      Icon(
-                        Icons.verified,
-                        color: AppColors.primary,
-                        size: 18.r,
-                      ),
-                    ],
-                  ],
-                ),
-                SizedBox(height: 2.h),
-                Text(
-                  'Tap to call',
-                  style: TextStyle(
-                    color: colors.textSecondary,
-                    fontSize: 12.sp,
                   ),
-                ),
-              ],
+                  if (isVerified) ...[
+                    SizedBox(width: 4.w),
+                    Icon(
+                      Icons.verified,
+                      color: AppColors.primary,
+                      size: 18.r,
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
+          const Spacer(),
           Icon(
             Icons.phone,
             color: colors.textPrimary,
@@ -106,17 +110,66 @@ class ChatConversationScreen extends GetView<ChatController> {
     );
   }
 
-  Widget _buildStationAvatar(dynamic colors, dynamic conversation) {
+  Widget _buildStationAvatar(dynamic colors, String? logoUrl) {
     return CircleAvatar(
       radius: 22.r,
       backgroundColor: colors.border,
-      backgroundImage: conversation?.stationLogo != null
-          ? NetworkImage(conversation!.stationLogo!)
+      backgroundImage: logoUrl != null && logoUrl.isNotEmpty
+          ? NetworkImage(logoUrl)
           : null,
-      child: conversation?.stationLogo == null
+      child: (logoUrl == null || logoUrl.isEmpty)
           ? Icon(Icons.radio, size: 22.r, color: colors.textSecondary)
           : null,
     );
+  }
+
+  StationModel? _findStation(String stationId) {
+    try {
+      final homeController = Get.find<HomeController>();
+      for (final list in [
+        homeController.radioList,
+        homeController.tvList,
+        homeController.channelsList,
+      ]) {
+        final idx = list.indexWhere((s) => s.id == stationId);
+        if (idx != -1) return list[idx];
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Widget _buildBalanceBar(dynamic colors) {
+    return Obx(() => Padding(
+      padding: EdgeInsets.only(left: 16.w, right: 16.w, top: 4.h, bottom: 2.h),
+      child: Row(
+        children: [
+          Icon(
+            Icons.monetization_on_outlined,
+            size: 14.r,
+            color: colors.textSecondary,
+          ),
+          SizedBox(width: 4.w),
+          Text(
+            'Balance:',
+            style: TextStyle(
+              color: colors.textSecondary,
+              fontSize: 12.sp,
+            ),
+          ),
+          SizedBox(width: 4.w),
+          Text(
+            '${controller.remainingMessages.value}',
+            style: TextStyle(
+              color: controller.remainingMessages.value > 0
+                  ? AppColors.primary
+                  : AppColors.error,
+              fontSize: 12.sp,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    ));
   }
 
   Widget _buildMessageList(dynamic colors) {

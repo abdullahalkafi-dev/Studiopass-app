@@ -8,6 +8,7 @@ class BroadcastItemCard extends StatelessWidget {
   final StationModel station;
   final VoidCallback? onTap;
   final VoidCallback? onFollowTap;
+  final VoidCallback? onMessageTap;
   final String? actionText;
   final bool showTypeBadge;
 
@@ -16,6 +17,7 @@ class BroadcastItemCard extends StatelessWidget {
     required this.station,
     this.onTap,
     this.onFollowTap,
+    this.onMessageTap,
     this.actionText,
     this.showTypeBadge = false,
   });
@@ -121,39 +123,44 @@ class BroadcastItemCard extends StatelessWidget {
                   ),
                   SizedBox(height: 12.h),
                   // Action Button
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 14.w,
-                      vertical: 8.h,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.1),
-                      border: Border.all(
-                        color: AppColors.primary,
-                        width: 1.5,
-                      ),
-                      borderRadius: BorderRadius.circular(10.r),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          actionText ?? 'Message',
-                          style: TextStyle(
+                  GestureDetector(
+                    onTap: onMessageTap,
+                    child: AbsorbPointer(
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 14.w,
+                          vertical: 8.h,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withOpacity(0.1),
+                          border: Border.all(
                             color: AppColors.primary,
-                            fontSize: 13.sp,
-                            fontWeight: FontWeight.bold,
+                            width: 1.5,
                           ),
+                          borderRadius: BorderRadius.circular(10.r),
                         ),
-                        SizedBox(width: 6.w),
-                        Icon(
-                          actionText == 'Vote'
-                              ? Icons.how_to_vote_outlined
-                              : Icons.chat_bubble_outline,
-                          color: AppColors.primary,
-                          size: 16.sp,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              actionText ?? 'Message',
+                              style: TextStyle(
+                                color: AppColors.primary,
+                                fontSize: 13.sp,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            SizedBox(width: 6.w),
+                            Icon(
+                              actionText == 'Vote'
+                                  ? Icons.how_to_vote_outlined
+                                  : Icons.chat_bubble_outline,
+                              color: AppColors.primary,
+                              size: 16.sp,
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ],

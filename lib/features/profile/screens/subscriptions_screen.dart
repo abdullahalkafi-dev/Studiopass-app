@@ -101,7 +101,7 @@ class SubscriptionsScreen extends StatelessWidget {
         crossAxisCount: 2,
         crossAxisSpacing: 12.w,
         mainAxisSpacing: 12.h,
-        childAspectRatio: 0.9,
+        childAspectRatio: 0.72,
       ),
       itemCount: packages.length,
       itemBuilder: (context, index) {

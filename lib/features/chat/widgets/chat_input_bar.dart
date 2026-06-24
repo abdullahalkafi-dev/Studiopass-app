@@ -31,38 +31,10 @@ class ChatInputBar extends GetView<ChatController> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _buildRemainingBar(colors),
-          SizedBox(height: 8.h),
           _buildInputRow(context, colors),
         ],
       ),
     );
-  }
-
-  Widget _buildRemainingBar(dynamic colors) {
-    return Obx(() {
-      final remaining = controller.remainingMessages.value;
-      return Row(
-        children: [
-          Text(
-            'Remaining messages : ',
-            style: TextStyle(
-              color: colors.textPrimary,
-              fontSize: 14.sp,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          Text(
-            '$remaining',
-            style: TextStyle(
-              color: remaining > 0 ? AppColors.primary : AppColors.error,
-              fontSize: 14.sp,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-      );
-    });
   }
 
   Widget _buildInputRow(BuildContext context, dynamic colors) {
@@ -99,36 +71,32 @@ class ChatInputBar extends GetView<ChatController> {
   }
 
   Widget _buildTextField(dynamic colors) {
-    return Obx(() {
-      final hasMessages = controller.remainingMessages.value > 0;
-      return Container(
-        decoration: BoxDecoration(
-          color: colors.inputBackground,
-          borderRadius: BorderRadius.circular(24.r),
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.inputBackground,
+        borderRadius: BorderRadius.circular(24.r),
+      ),
+      child: TextField(
+        controller: controller.messageController,
+        style: TextStyle(
+          color: colors.textPrimary,
+          fontSize: 14.sp,
         ),
-        child: TextField(
-          controller: controller.messageController,
-          enabled: hasMessages,
-          style: TextStyle(
-            color: colors.textPrimary,
+        decoration: InputDecoration(
+          hintText: 'Type a message...',
+          hintStyle: TextStyle(
+            color: colors.textSecondary,
             fontSize: 14.sp,
           ),
-          decoration: InputDecoration(
-            hintText: hasMessages ? 'Type a message...' : 'No messages remaining',
-            hintStyle: TextStyle(
-              color: colors.textSecondary,
-              fontSize: 14.sp,
-            ),
-            border: InputBorder.none,
-            contentPadding: EdgeInsets.symmetric(
-              horizontal: 16.w,
-              vertical: 10.h,
-            ),
+          border: InputBorder.none,
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: 16.w,
+            vertical: 10.h,
           ),
-          onSubmitted: (_) => controller.sendMessage(),
         ),
-      );
-    });
+        onSubmitted: (_) => controller.sendMessage(),
+      ),
+    );
   }
 
   Widget _buildSendButton() {

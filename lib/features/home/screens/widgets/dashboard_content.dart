@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/features/home/controllers/home_controller.dart';
+import 'package:studiopass/features/chat/controllers/chat_controller.dart';
 import 'home_header.dart';
 import 'home_search_bar.dart';
 import 'home_categories.dart';
@@ -12,6 +13,16 @@ import 'stations_section.dart';
 
 class DashboardContent extends GetView<HomeController> {
   const DashboardContent({super.key});
+
+  void _openStationChat(dynamic station) {
+    final chatController = Get.find<ChatController>();
+    chatController.openStationChat(
+      station.id,
+      station.name,
+      station.logo,
+      station.isVerified,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -97,6 +108,7 @@ class DashboardContent extends GetView<HomeController> {
               title: 'Radio Stations',
               stations: controller.radioList,
               onFollowTap: (id) => controller.toggleFollow(id),
+              onMessageTap: _openStationChat,
             ),
           ],
         );
@@ -121,6 +133,7 @@ class DashboardContent extends GetView<HomeController> {
               title: 'TV Stations',
               stations: controller.tvList,
               onFollowTap: (id) => controller.toggleFollow(id),
+              onMessageTap: _openStationChat,
             ),
           ],
         );
@@ -148,6 +161,7 @@ class DashboardContent extends GetView<HomeController> {
               title: 'Channels',
               stations: controller.channelsList,
               onFollowTap: (id) => controller.toggleFollow(id),
+              onMessageTap: _openStationChat,
             ),
           ],
         );

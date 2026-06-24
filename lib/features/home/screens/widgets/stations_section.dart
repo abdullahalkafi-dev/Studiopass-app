@@ -10,12 +10,14 @@ class StationsSection extends StatelessWidget {
   final String title;
   final List<StationModel> stations;
   final Function(String stationId)? onFollowTap;
+  final Function(StationModel station)? onMessageTap;
 
   const StationsSection({
     super.key,
     required this.title,
     required this.stations,
     this.onFollowTap,
+    this.onMessageTap,
   });
 
   @override
@@ -52,6 +54,9 @@ class StationsSection extends StatelessWidget {
               ),
               onFollowTap: onFollowTap != null
                   ? () => onFollowTap!(station.id)
+                  : null,
+              onMessageTap: onMessageTap != null
+                  ? () => onMessageTap!(station)
                   : null,
             );
           },

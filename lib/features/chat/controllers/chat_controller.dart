@@ -13,6 +13,9 @@ class ChatController extends GetxController {
   var selectedTab = 0.obs;
   var activeStationId = ''.obs;
   var activeMsisdn = ''.obs;
+  var activeStationName = ''.obs;
+  var activeStationLogo = ''.obs;
+  var activeStationVerified = false.obs;
   var remainingMessages = 0.obs;
   var isLoading = false.obs;
   var isSending = false.obs;
@@ -97,6 +100,11 @@ class ChatController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error fetching credit balance: $e');
+      Get.snackbar(
+        'Balance Error',
+        'Could not fetch credit balance. Please check your connection.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
   }
 
@@ -145,9 +153,32 @@ class ChatController extends GetxController {
   void openConversation(String stationId, String msisdn, String stationName) {
     activeStationId.value = stationId;
     activeMsisdn.value = msisdn;
+    activeStationName.value = stationName;
     messages.clear();
     SocketService.joinStation(stationId);
-    fetchMessages(stationId, msisdn);
+    if (msisdn.isNotEmpty) {
+      fetchMessages(stationId, msisdn);
+    }
+    Get.toNamed('/chat/$stationId');
+  }
+
+  void openStationChat(String stationId, String stationName, String? stationLogo, bool isVerified) {
+    activeStationId.value = stationId;
+    activeStationName.value = stationName;
+    activeStationLogo.value = stationLogo ?? '';
+    activeStationVerified.value = isVerified;
+    messages.clear();
+    SocketService.joinStation(stationId);
+
+    final existing = conversations.firstWhereOrNull(
+      (c) => c.stationId == stationId,
+    );
+    if (existing != null) {
+      activeMsisdn.value = existing.msisdn ?? '';
+      fetchMessages(stationId, existing.msisdn ?? '');
+    } else {
+      activeMsisdn.value = '';
+    }
     Get.toNamed('/chat/$stationId');
   }
 
@@ -185,7 +216,16 @@ class ChatController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error sending message: $e');
-      Get.snackbar('Error', 'Failed to send message. Please try again.',
+      final errorMsg = e.toString();
+      String userMessage;
+      if (errorMsg.contains('No active show')) {
+        userMessage = 'No active show right now. Please try again during show hours.';
+      } else if (errorMsg.contains('Insufficient credits')) {
+        userMessage = 'You don\'t have enough credits. Top up to keep messaging.';
+      } else {
+        userMessage = 'Failed to send message. Please try again.';
+      }
+      Get.snackbar('Error', userMessage,
           snackPosition: SnackPosition.BOTTOM);
     } finally {
       isSending.value = false;
@@ -231,38 +271,44 @@ class ChatController extends GetxController {
         backgroundColor: Colors.transparent,
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 32),
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
           decoration: BoxDecoration(
             color: const Color(0xFF1A1D2E),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF00B2FF).withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.account_balance_wallet_outlined,
+                  color: Color(0xFF00B2FF),
+                  size: 28,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'No Credits Left',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
               Text(
-                'Remaining messages: ${remainingMessages.value}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Remaining Calls: 0',
+                'You\'ve used all your message credits.\nTop-up to keep messaging.',
+                textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Top-up Subscription?',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                  color: Colors.white.withValues(alpha: 0.6),
+                  fontSize: 13,
+                  height: 1.4,
                 ),
               ),
               const SizedBox(height: 24),
@@ -276,16 +322,31 @@ class ChatController extends GetxController {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF00B2FF),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(12),
                     ),
+                    elevation: 0,
                   ),
                   child: const Text(
-                    'Top-up',
+                    'Top-up Now',
                     style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              GestureDetector(
+                onTap: () => Get.back(),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Text(
+                    'Cancel',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.5),
+                      fontSize: 13,
                     ),
                   ),
                 ),
