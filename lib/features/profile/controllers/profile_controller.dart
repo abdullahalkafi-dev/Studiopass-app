@@ -15,6 +15,7 @@ class ProfileController extends GetxController {
   var isLoading = false.obs;
   var isSaving = false.obs;
   var selectedImageFile = Rxn<File>();
+  bool _modalShown = false;
 
   /// Resolves relative avatar URLs to full URLs
   static String resolveAvatarUrl(String? avatar) {
@@ -35,7 +36,8 @@ class ProfileController extends GetxController {
     if (local != null) {
       userProfile.value = local;
       // Check if profile is incomplete and show modal
-      if (!local.profileCompleted) {
+      if (!local.profileCompleted && !_modalShown) {
+        _modalShown = true;
         Future.delayed(const Duration(milliseconds: 500), () {
           ProfileCompletionModal.show();
         });
@@ -54,7 +56,8 @@ class ProfileController extends GetxController {
         // Update local storage
         await SharedPrefs.updateUserData(result['data']);
         // Show completion modal if needed
-        if (!user.profileCompleted) {
+        if (!user.profileCompleted && !_modalShown) {
+          _modalShown = true;
           Future.delayed(const Duration(milliseconds: 500), () {
             ProfileCompletionModal.show();
           });
