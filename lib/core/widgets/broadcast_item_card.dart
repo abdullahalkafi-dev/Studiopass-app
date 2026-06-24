@@ -28,7 +28,7 @@ class BroadcastItemCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.cardBackground,
           borderRadius: BorderRadius.circular(15.r),
-          border: Border.all(color: Colors.white.withOpacity(0.05)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
         ),
         child: Row(
           children: [
@@ -158,16 +158,8 @@ class BroadcastItemCard extends StatelessWidget {
             // Follow/Stats Section with Animation
             GestureDetector(
               onTap: onFollowTap,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeInOut,
+              child: Padding(
                 padding: EdgeInsets.all(8.w),
-                decoration: BoxDecoration(
-                  color: station.isFollowing
-                      ? Colors.redAccent.withOpacity(0.1)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/core/controllers/theme_controller.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 
 class PreferencesScreen extends GetView<ProfileController> {
@@ -9,6 +10,8 @@ class PreferencesScreen extends GetView<ProfileController> {
 
   @override
   Widget build(BuildContext context) {
+    final themeController = Get.find<ThemeController>();
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -31,7 +34,7 @@ class PreferencesScreen extends GetView<ProfileController> {
             children: [
               SizedBox(height: 32.h),
               // Preferences Card
-              _buildPreferencesCard(),
+              _buildPreferencesCard(themeController),
               SizedBox(height: 40.h),
               // Next Button
               SizedBox(
@@ -62,11 +65,11 @@ class PreferencesScreen extends GetView<ProfileController> {
     );
   }
 
-  Widget _buildPreferencesCard() {
+  Widget _buildPreferencesCard(ThemeController themeController) {
     return Obx(() {
       final prefs = controller.userProfile.value?.preferences;
-      final isDarkMode = prefs?.theme == 'dark' || prefs?.theme == 'default';
       final currentLanguage = prefs?.language ?? 'english';
+      final isDark = themeController.isDark;
 
       return Container(
         decoration: BoxDecoration(
@@ -90,9 +93,11 @@ class PreferencesScreen extends GetView<ProfileController> {
                     ),
                   ),
                   Switch(
-                    value: isDarkMode,
+                    value: isDark,
                     onChanged: (value) {
-                      controller.updatePreferences(theme: value ? 'dark' : 'light');
+                      final newTheme = value ? 'dark' : 'light';
+                      themeController.setThemeMode(newTheme);
+                      controller.updatePreferences(theme: newTheme);
                     },
                     activeColor: AppColors.primary,
                     activeTrackColor: AppColors.primary.withOpacity(0.3),

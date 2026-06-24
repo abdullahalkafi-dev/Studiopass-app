@@ -6,7 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 
-class ProfileCompletionModal extends StatelessWidget {
+class ProfileCompletionModal extends GetView<ProfileController> {
   const ProfileCompletionModal({super.key});
 
   static void show() {
@@ -22,8 +22,6 @@ class ProfileCompletionModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nameController = TextEditingController();
-    File? selectedImage;
-    final imageObs = Rxn<File>();
 
     return PopScope(
       canPop: false,
@@ -74,8 +72,7 @@ class ProfileCompletionModal extends StatelessWidget {
                 final picker = ImagePicker();
                 final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
                 if (picked != null) {
-                  selectedImage = File(picked.path);
-                  imageObs.value = selectedImage;
+                  controller.selectedImageFile.value = File(picked.path);
                 }
               },
               child: Obx(() => Stack(
@@ -88,8 +85,8 @@ class ProfileCompletionModal extends StatelessWidget {
                       color: AppColors.primary.withOpacity(0.2),
                     ),
                     clipBehavior: Clip.antiAlias,
-                    child: imageObs.value != null
-                        ? Image.file(imageObs.value!, fit: BoxFit.cover)
+                    child: controller.selectedImageFile.value != null
+                        ? Image.file(controller.selectedImageFile.value!, fit: BoxFit.cover)
                         : Icon(Icons.person, color: Colors.white, size: 48.w),
                   ),
                   Positioned(
@@ -150,12 +147,11 @@ class ProfileCompletionModal extends StatelessWidget {
                           snackPosition: SnackPosition.BOTTOM);
                       return;
                     }
-                    final profileController = Get.find<ProfileController>();
-                    await profileController.updateProfile(
+                    await controller.updateProfile(
                       fullName: nameController.text.trim(),
-                      avatarFile: selectedImage,
+                      avatarFile: controller.selectedImageFile.value,
                     );
-                    if (profileController.userProfile.value?.profileCompleted == true) {
+                    if (controller.userProfile.value?.profileCompleted == true) {
                       Get.back();
                     }
                   },
@@ -165,14 +161,20 @@ class ProfileCompletionModal extends StatelessWidget {
                       borderRadius: BorderRadius.circular(16.r),
                     ),
                   ),
-                  child: Text(
-                    'Save & Continue',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  child: Obx(() => controller.isSaving.value
+                      ? SizedBox(
+                          width: 24.w,
+                          height: 24.w,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        )
+                      : Text(
+                          'Save & Continue',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18.sp,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        )),
                 ),
               ),
             ),

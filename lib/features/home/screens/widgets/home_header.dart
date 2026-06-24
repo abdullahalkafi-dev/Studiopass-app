@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/services/shared_prefs.dart';
+import '../../../profile/controllers/profile_controller.dart';
 
 class HomeHeader extends StatelessWidget {
   const HomeHeader({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final userData = SharedPrefs.getUserData();
+    final fullName = userData?['fullName'] ?? 'there';
+    final greetingName = fullName.split(' ').first;
+    final avatar = userData?['avatar'];
+    final avatarUrl = ProfileController.resolveAvatarUrl(avatar);
+
     return Row(
       children: [
         Container(
@@ -17,14 +25,14 @@ class HomeHeader extends StatelessWidget {
           child: CircleAvatar(
             radius: 26.r,
             backgroundColor: Colors.grey[300],
-            backgroundImage: const NetworkImage(
-              'https://i.pravatar.cc/150?u=hope',
-            ),
+            backgroundImage: avatarUrl.isNotEmpty
+                ? NetworkImage(avatarUrl)
+                : NetworkImage('https://i.pravatar.cc/150?u=$greetingName'),
           ),
         ),
         SizedBox(width: 12.w),
         Text(
-          'Hi, Hope',
+          'Hi, $greetingName',
           style: TextStyle(
             color: Colors.white,
             fontSize: 20.sp,

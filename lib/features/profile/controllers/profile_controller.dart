@@ -7,12 +7,21 @@ import 'package:studiopass/core/services/api_service.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
 import 'package:studiopass/core/models/user_model.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
+import 'package:studiopass/core/controllers/theme_controller.dart';
 import 'package:studiopass/features/profile/screens/profile_completion_modal.dart';
 
 class ProfileController extends GetxController {
   var userProfile = Rxn<UserModel>();
   var isLoading = false.obs;
   var isSaving = false.obs;
+  var selectedImageFile = Rxn<File>();
+
+  /// Resolves relative avatar URLs to full URLs
+  static String resolveAvatarUrl(String? avatar) {
+    if (avatar == null || avatar.isEmpty) return '';
+    if (avatar.startsWith('http')) return avatar;
+    return '${ApiService.baseUrl}$avatar';
+  }
 
   @override
   void onInit() {
@@ -71,17 +80,27 @@ class ProfileController extends GetxController {
       final body = <String, dynamic>{};
       if (fullName != null) body['fullName'] = fullName;
       if (countryId != null) body['countryId'] = countryId;
-      if (avatarPath != null) body['avatar'] = avatarPath;
 
-      final response = await ApiService.patch(ApiEndpoints.userProfile, body);
-      final result = ApiService.handleResponse(response);
-      if (result['success'] == true) {
-        final user = UserModel.fromJson(result['data']);
-        userProfile.value = user;
-        await SharedPrefs.updateUserData(result['data']);
+      if (body.isNotEmpty) {
+        final response = await ApiService.patch(ApiEndpoints.userProfile, body);
+        final result = ApiService.handleResponse(response);
+        if (result['success'] == true) {
+          // Re-fetch profile to get full updated data including avatar URL
+          selectedImageFile.value = null;
+          await fetchProfile();
+          Get.back();
+          Get.snackbar('Success', 'Profile updated successfully',
+              snackPosition: SnackPosition.BOTTOM);
+          return;
+        }
+      } else if (avatarPath != null) {
+        // Avatar was uploaded separately, just re-fetch
+        selectedImageFile.value = null;
+        await fetchProfile();
         Get.back();
         Get.snackbar('Success', 'Profile updated successfully',
             snackPosition: SnackPosition.BOTTOM);
+        return;
       }
     } catch (e) {
       debugPrint("Error updating profile: $e");
@@ -129,6 +148,11 @@ class ProfileController extends GetxController {
             preferences: UserPreferences.fromJson(updatedPrefs),
           );
           await SharedPrefs.updateUserData({'preferences': updatedPrefs});
+          // Sync ThemeController
+          if (theme != null) {
+            final themeController = Get.find<ThemeController>();
+            themeController.setThemeMode(theme);
+          }
         }
       }
     } catch (e) {

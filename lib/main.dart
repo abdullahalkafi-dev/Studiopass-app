@@ -7,6 +7,7 @@ import 'core/theme/app_theme.dart';
 import 'core/routes/app_pages.dart';
 import 'core/routes/app_routes.dart';
 import 'core/services/shared_prefs.dart';
+import 'core/controllers/theme_controller.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 void main() async {
@@ -14,6 +15,7 @@ void main() async {
   await dotenv.load(fileName: ".env");
   await SharedPrefs.init();
   Get.put(LocationService());
+  Get.put(ThemeController());
   runApp(const MyApp());
 }
 
@@ -28,19 +30,20 @@ class MyApp extends StatelessWidget {
       minTextAdapt: true,
       splitScreenMode: true,
       builder: (context, child) {
-        return GetMaterialApp(
+        final themeController = Get.find<ThemeController>();
+        return Obx(() => GetMaterialApp(
           title: 'StudioPass',
           debugShowCheckedModeBanner: false,
 
           // Theme configuration
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
-          themeMode: ThemeMode.system,
+          themeMode: themeController.themeMode.value,
 
           // Routing configuration using AppPages
           initialRoute: AppRoutes.splash,
           getPages: AppPages.pages,
-        );
+        ));
       },
     );
   }

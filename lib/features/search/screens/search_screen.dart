@@ -21,11 +21,11 @@ class SearchScreen extends GetView<GlobalSearchController> {
         ),
         title: TextField(
           autofocus: true,
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(color: Colors.white, fontSize: 16.sp),
           onChanged: controller.updateQuery,
           decoration: InputDecoration(
             hintText: 'Search radios, tvs, channels...',
-            hintStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
+            hintStyle: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 16.sp),
             border: InputBorder.none,
           ),
         ),
@@ -49,7 +49,7 @@ class SearchScreen extends GetView<GlobalSearchController> {
                 separatorBuilder: (context, index) => SizedBox(height: 16.h),
                 itemBuilder: (context, index) {
                   return BroadcastItemCard(
-                    broadcast: results[index],
+                    station: results[index],
                     showTypeBadge: true,
                   );
                 },

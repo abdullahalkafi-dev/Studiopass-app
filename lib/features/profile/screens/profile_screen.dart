@@ -13,24 +13,30 @@ class ProfileScreen extends GetView<ProfileController> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              _buildHeader(),
-              SizedBox(height: 24.h),
-              // My Account Section
-              _buildSectionTitle('My Account'),
-              SizedBox(height: 12.h),
-              _buildAccountSection(),
-              SizedBox(height: 24.h),
-              // Settings Section
-              _buildSectionTitle('Settings'),
-              SizedBox(height: 12.h),
-              _buildSettingsSection(),
-              SizedBox(height: 40.h),
-            ],
+        child: RefreshIndicator(
+          onRefresh: () => controller.fetchProfile(),
+          color: AppColors.primary,
+          backgroundColor: AppColors.cardBackground,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header
+                _buildHeader(),
+                SizedBox(height: 24.h),
+                // My Account Section
+                _buildSectionTitle('My Account'),
+                SizedBox(height: 12.h),
+                _buildAccountSection(),
+                SizedBox(height: 24.h),
+                // Settings Section
+                _buildSectionTitle('Settings'),
+                SizedBox(height: 12.h),
+                _buildSettingsSection(),
+                SizedBox(height: 40.h),
+              ],
+            ),
           ),
         ),
       ),
@@ -61,7 +67,7 @@ class ProfileScreen extends GetView<ProfileController> {
               clipBehavior: Clip.antiAlias,
               child: user?.avatar != null && user!.avatar!.isNotEmpty
                   ? Image.network(
-                      user.avatar!,
+                      ProfileController.resolveAvatarUrl(user.avatar),
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => _buildDefaultAvatar(),
                     )
@@ -226,25 +232,29 @@ class ProfileScreen extends GetView<ProfileController> {
       middleTextStyle: TextStyle(color: AppColors.grey500, fontSize: 14.sp),
       backgroundColor: AppColors.cardBackground,
       radius: 16.r,
-      confirm: ElevatedButton(
-        onPressed: () {
-          Get.back();
-          controller.logout();
-        },
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.redAccent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
+      actions: [
+        OutlinedButton(
+          onPressed: () => Get.back(),
+          style: OutlinedButton.styleFrom(
+            side: BorderSide(color: AppColors.grey500),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
+            padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 12.h),
+          ),
+          child: Text('Cancel', style: TextStyle(color: Colors.white)),
         ),
-        child: Text('Logout', style: TextStyle(color: Colors.white)),
-      ),
-      cancel: OutlinedButton(
-        onPressed: () => Get.back(),
-        style: OutlinedButton.styleFrom(
-          side: BorderSide(color: AppColors.grey500),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
+        ElevatedButton(
+          onPressed: () {
+            Get.back();
+            controller.logout();
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.redAccent,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
+            padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 12.h),
+          ),
+          child: Text('Logout', style: TextStyle(color: Colors.white)),
         ),
-        child: Text('Cancel', style: TextStyle(color: Colors.white)),
-      ),
+      ],
     );
   }
 }

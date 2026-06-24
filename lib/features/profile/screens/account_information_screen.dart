@@ -20,7 +20,6 @@ class AccountInformationScreen extends GetView<ProfileController> {
     final countryController = TextEditingController(
       text: controller.userProfile.value?.countryName ?? '',
     );
-    File? selectedImage;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -44,27 +43,25 @@ class AccountInformationScreen extends GetView<ProfileController> {
             children: [
               SizedBox(height: 32.h),
               // Avatar with camera icon
-              _buildAvatarSection(context, selectedImage, (File img) {
-                selectedImage = img;
-              }),
+              _buildAvatarSection(context),
               SizedBox(height: 32.h),
               // Form fields
               _buildInfoCard([
                 _buildEditableField(
                   label: 'Name',
-                  controller: nameController,
+                  value: nameController.text,
                   editable: true,
                 ),
                 _buildDivider(),
                 _buildEditableField(
                   label: 'Phone Number',
-                  controller: phoneController,
+                  value: phoneController.text,
                   editable: false,
                 ),
                 _buildDivider(),
                 _buildEditableField(
                   label: 'Change Country',
-                  controller: countryController,
+                  value: countryController.text,
                   editable: true,
                 ),
               ]),
@@ -77,7 +74,7 @@ class AccountInformationScreen extends GetView<ProfileController> {
                   onPressed: () async {
                     await controller.updateProfile(
                       fullName: nameController.text.isNotEmpty ? nameController.text : null,
-                      avatarFile: selectedImage,
+                      avatarFile: controller.selectedImageFile.value,
                     );
                   },
                   style: ElevatedButton.styleFrom(
@@ -110,9 +107,12 @@ class AccountInformationScreen extends GetView<ProfileController> {
     );
   }
 
-  Widget _buildAvatarSection(BuildContext context, File? selectedImage, Function(File) onImageSelected) {
+  Widget _buildAvatarSection(BuildContext context) {
     return Obx(() {
       final user = controller.userProfile.value;
+      final localFile = controller.selectedImageFile.value;
+      final avatarUrl = ProfileController.resolveAvatarUrl(user?.avatar);
+
       return Stack(
         children: [
           GestureDetector(
@@ -120,7 +120,7 @@ class AccountInformationScreen extends GetView<ProfileController> {
               final picker = ImagePicker();
               final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
               if (picked != null) {
-                onImageSelected(File(picked.path));
+                controller.selectedImageFile.value = File(picked.path);
               }
             },
             child: Container(
@@ -131,11 +131,14 @@ class AccountInformationScreen extends GetView<ProfileController> {
                 color: AppColors.primary.withOpacity(0.2),
               ),
               clipBehavior: Clip.antiAlias,
-              child: selectedImage != null
-                  ? Image.file(selectedImage, fit: BoxFit.cover)
-                  : user?.avatar != null && user!.avatar!.isNotEmpty
-                      ? Image.network(user.avatar!, fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _buildDefaultAvatar())
+              child: localFile != null
+                  ? Image.file(localFile, fit: BoxFit.cover)
+                  : avatarUrl.isNotEmpty
+                      ? Image.network(
+                          avatarUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => _buildDefaultAvatar(),
+                        )
                       : _buildDefaultAvatar(),
             ),
           ),
@@ -177,7 +180,7 @@ class AccountInformationScreen extends GetView<ProfileController> {
 
   Widget _buildEditableField({
     required String label,
-    required TextEditingController controller,
+    required String value,
     required bool editable,
   }) {
     return Padding(
@@ -197,7 +200,7 @@ class AccountInformationScreen extends GetView<ProfileController> {
                 ),
                 SizedBox(height: 4.h),
                 Text(
-                  controller.text,
+                  value,
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 16.sp,
