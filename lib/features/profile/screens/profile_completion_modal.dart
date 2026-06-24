@@ -21,7 +21,9 @@ class ProfileCompletionModal extends GetView<ProfileController> {
 
   @override
   Widget build(BuildContext context) {
-    final nameController = TextEditingController();
+    final nameController = TextEditingController(
+      text: controller.userProfile.value?.fullName ?? '',
+    );
 
     return PopScope(
       canPop: false,
@@ -75,20 +77,26 @@ class ProfileCompletionModal extends GetView<ProfileController> {
                   controller.selectedImageFile.value = File(picked.path);
                 }
               },
-              child: Obx(() => Stack(
-                children: [
-                  Container(
-                    width: 100.w,
-                    height: 100.w,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.primary.withOpacity(0.2),
+              child: Obx(() {
+                final localFile = controller.selectedImageFile.value;
+                final avatarUrl = ProfileController.resolveAvatarUrl(controller.userProfile.value?.avatar);
+                return Stack(
+                  children: [
+                    Container(
+                      width: 100.w,
+                      height: 100.w,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.primary.withOpacity(0.2),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: localFile != null
+                          ? Image.file(localFile, fit: BoxFit.cover)
+                          : avatarUrl.isNotEmpty
+                              ? Image.network(avatarUrl, fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Icon(Icons.person, color: Colors.white, size: 48.w))
+                              : Icon(Icons.person, color: Colors.white, size: 48.w),
                     ),
-                    clipBehavior: Clip.antiAlias,
-                    child: controller.selectedImageFile.value != null
-                        ? Image.file(controller.selectedImageFile.value!, fit: BoxFit.cover)
-                        : Icon(Icons.person, color: Colors.white, size: 48.w),
-                  ),
                   Positioned(
                     bottom: 0,
                     right: 0,
@@ -104,7 +112,8 @@ class ProfileCompletionModal extends GetView<ProfileController> {
                     ),
                   ),
                 ],
-              )),
+              );
+              }),
             ),
             SizedBox(height: 24.h),
             // Name field
