@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:studiopass/core/constants/api_endpoints.dart';
@@ -17,11 +18,13 @@ class ProfileController extends GetxController {
   var selectedImageFile = Rxn<File>();
   bool _modalShown = false;
 
-  /// Resolves relative avatar URLs to full URLs
+  /// Resolves avatar URLs — handles MinIO paths, relative paths, and full URLs
   static String resolveAvatarUrl(String? avatar) {
     if (avatar == null || avatar.isEmpty) return '';
     if (avatar.startsWith('http')) return avatar;
-    return '${ApiService.baseUrl}$avatar';
+    // MinIO paths are stored as "bucket/filename" (e.g. "studiopass/xxx.webp")
+    final minioUrl = dotenv.get('MINIO_URL', fallback: 'http://localhost:9000');
+    return '$minioUrl/$avatar';
   }
 
   @override
