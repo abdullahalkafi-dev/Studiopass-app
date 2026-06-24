@@ -92,9 +92,9 @@ class ChatConversationScreen extends GetView<ChatController> {
                 ),
                 SizedBox(height: 2.h),
                 Text(
-                  conversation?.isOnline == true ? 'Active now' : 'Offline',
+                  'Tap to call',
                   style: TextStyle(
-                    color: const Color(0xFF00E676),
+                    color: colors.textSecondary,
                     fontSize: 12.sp,
                   ),
                 ),
@@ -113,36 +113,15 @@ class ChatConversationScreen extends GetView<ChatController> {
   }
 
   Widget _buildStationAvatar(dynamic colors, dynamic conversation) {
-    return Stack(
-      children: [
-        CircleAvatar(
-          radius: 22.r,
-          backgroundColor: colors.border,
-          backgroundImage: conversation?.stationLogo != null
-              ? NetworkImage(conversation!.stationLogo!)
-              : null,
-          child: conversation?.stationLogo == null
-              ? Icon(Icons.radio, size: 22.r, color: colors.textSecondary)
-              : null,
-        ),
-        if (conversation?.isOnline == true)
-          Positioned(
-            right: 0,
-            bottom: 0,
-            child: Container(
-              width: 12.r,
-              height: 12.r,
-              decoration: BoxDecoration(
-                color: const Color(0xFF00E676),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: colors.cardBackground,
-                  width: 2,
-                ),
-              ),
-            ),
-          ),
-      ],
+    return CircleAvatar(
+      radius: 22.r,
+      backgroundColor: colors.border,
+      backgroundImage: conversation?.stationLogo != null
+          ? NetworkImage(conversation!.stationLogo!)
+          : null,
+      child: conversation?.stationLogo == null
+          ? Icon(Icons.radio, size: 22.r, color: colors.textSecondary)
+          : null,
     );
   }
 

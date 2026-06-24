@@ -11,8 +11,11 @@ class ChatController extends GetxController {
   var remainingMessages = 5.obs;
   var isLoading = false.obs;
   var isSending = false.obs;
+  var isSearchOpen = false.obs;
+  var searchQuery = ''.obs;
 
   final messageController = TextEditingController();
+  final searchController = TextEditingController();
 
   @override
   void onInit() {
@@ -23,17 +26,37 @@ class ChatController extends GetxController {
   @override
   void onClose() {
     messageController.dispose();
+    searchController.dispose();
     super.onClose();
   }
 
   List<ConversationModel> get filteredConversations {
+    List<ConversationModel> result;
     switch (selectedTab.value) {
       case 1:
-        return conversations.where((c) => c.unreadCount > 0).toList();
+        result = conversations.where((c) => c.unreadCount > 0).toList();
+        break;
       case 2:
-        return conversations.where((c) => c.isFavourite).toList();
+        result = conversations.where((c) => c.isFavourite).toList();
+        break;
       default:
-        return conversations;
+        result = conversations;
+    }
+    final query = searchQuery.value.toLowerCase().trim();
+    if (query.isNotEmpty) {
+      result = result.where((c) =>
+        c.stationName.toLowerCase().contains(query) ||
+        c.lastMessage.toLowerCase().contains(query)
+      ).toList();
+    }
+    return result;
+  }
+
+  void toggleSearch() {
+    isSearchOpen.value = !isSearchOpen.value;
+    if (!isSearchOpen.value) {
+      searchQuery.value = '';
+      searchController.clear();
     }
   }
 

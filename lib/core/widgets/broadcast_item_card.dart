@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../theme/app_colors.dart';
 import '../models/station_model.dart';
+import '../../features/profile/controllers/profile_controller.dart';
 
 class BroadcastItemCard extends StatelessWidget {
   final StationModel station;
@@ -22,6 +23,7 @@ class BroadcastItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColorScheme.of(context);
+    final logoUrl = ProfileController.resolveAvatarUrl(station.logo);
 
     return GestureDetector(
       onTap: onTap,
@@ -44,9 +46,9 @@ class BroadcastItemCard extends StatelessWidget {
               ),
               clipBehavior: Clip.antiAlias,
               padding: EdgeInsets.all(10.w),
-              child: station.logo != null && station.logo!.isNotEmpty
+              child: logoUrl.isNotEmpty
                   ? Image.network(
-                      station.logo!,
+                      logoUrl,
                       fit: BoxFit.contain,
                       errorBuilder: (context, error, stackTrace) =>
                           Icon(Icons.broken_image, color: colors.textSecondary),

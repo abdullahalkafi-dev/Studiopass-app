@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 import '../controllers/chat_controller.dart';
 import '../widgets/chat_list_item.dart';
 
@@ -18,6 +19,9 @@ class ChatListScreen extends GetView<ChatController> {
         child: Column(
           children: [
             _buildHeader(context, colors),
+            Obx(() => controller.isSearchOpen.value
+                ? _buildSearchField(colors)
+                : const SizedBox.shrink()),
             _buildTabs(colors),
             SizedBox(height: 8.h),
             Expanded(child: _buildChatList(colors)),
@@ -28,6 +32,10 @@ class ChatListScreen extends GetView<ChatController> {
   }
 
   Widget _buildHeader(BuildContext context, dynamic colors) {
+    final profileController = Get.find<ProfileController>();
+    final avatar = profileController.userProfile.value?.avatar;
+    final avatarUrl = ProfileController.resolveAvatarUrl(avatar);
+
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
       child: Row(
@@ -35,7 +43,10 @@ class ChatListScreen extends GetView<ChatController> {
           CircleAvatar(
             radius: 22.r,
             backgroundColor: colors.border,
-            child: Icon(Icons.person, size: 22.r, color: colors.textSecondary),
+            backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
+            child: avatarUrl.isEmpty
+                ? Icon(Icons.person, size: 22.r, color: colors.textSecondary)
+                : null,
           ),
           SizedBox(width: 12.w),
           Text(
@@ -47,12 +58,45 @@ class ChatListScreen extends GetView<ChatController> {
             ),
           ),
           const Spacer(),
-          Icon(
-            Icons.menu,
-            color: colors.textPrimary,
-            size: 26.r,
+          GestureDetector(
+            onTap: () => controller.toggleSearch(),
+            child: Obx(() => Icon(
+              controller.isSearchOpen.value ? Icons.close : Icons.search,
+              color: colors.textPrimary,
+              size: 26.r,
+            )),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSearchField(dynamic colors) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 4.h),
+      child: TextField(
+        controller: controller.searchController,
+        autofocus: true,
+        style: TextStyle(
+          color: colors.textPrimary,
+          fontSize: 14.sp,
+        ),
+        decoration: InputDecoration(
+          hintText: 'Search conversations...',
+          hintStyle: TextStyle(
+            color: colors.textSecondary,
+            fontSize: 14.sp,
+          ),
+          prefixIcon: Icon(Icons.search, color: colors.textSecondary, size: 20.r),
+          filled: true,
+          fillColor: colors.inputBackground,
+          contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12.r),
+            borderSide: BorderSide.none,
+          ),
+        ),
+        onChanged: (value) => controller.searchQuery.value = value,
       ),
     );
   }
@@ -101,7 +145,9 @@ class ChatListScreen extends GetView<ChatController> {
       if (filtered.isEmpty) {
         return Center(
           child: Text(
-            'No conversations yet',
+            controller.searchQuery.value.isNotEmpty
+                ? 'No matching conversations'
+                : 'No conversations yet',
             style: TextStyle(
               color: colors.textSecondary,
               fontSize: 16.sp,
