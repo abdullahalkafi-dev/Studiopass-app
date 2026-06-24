@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:studiopass/core/models/broadcast_model.dart';
+import 'package:studiopass/core/models/station_model.dart';
 import 'package:studiopass/core/widgets/broadcast_item_card.dart';
 
 class StationsSection extends StatelessWidget {
   final String title;
-  final List<BroadcastModel> stations;
+  final List<StationModel> stations;
+  final Function(String stationId)? onFollowTap;
 
   const StationsSection({
     super.key,
     required this.title,
     required this.stations,
+    this.onFollowTap,
   });
 
   @override
@@ -38,12 +40,11 @@ class StationsSection extends StatelessWidget {
           itemBuilder: (context, index) {
             final station = stations[index];
             return BroadcastItemCard(
-              broadcast: station,
-              actionText:
-                  station.type == 'channel' &&
-                      station.name.toUpperCase().contains('AWARD')
-                  ? 'Vote'
-                  : 'Message',
+              station: station,
+              actionText: 'Message',
+              onFollowTap: onFollowTap != null
+                  ? () => onFollowTap!(station.id)
+                  : null,
             );
           },
         ),

@@ -1,33 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../theme/app_colors.dart';
-import '../models/broadcast_model.dart';
+import '../models/station_model.dart';
 
 class BroadcastItemCard extends StatelessWidget {
-  final BroadcastModel broadcast;
+  final StationModel station;
   final VoidCallback? onTap;
+  final VoidCallback? onFollowTap;
   final String? actionText;
-  final bool forceCover;
   final bool showTypeBadge;
 
   const BroadcastItemCard({
     super.key,
-    required this.broadcast,
+    required this.station,
     this.onTap,
+    this.onFollowTap,
     this.actionText,
-    this.forceCover = false,
     this.showTypeBadge = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    bool isStation = broadcast.type == 'radio' || broadcast.type == 'tv';
-    bool useCover =
-        forceCover ||
-        broadcast.type == 'tv' ||
-        broadcast.type == 'channel' ||
-        broadcast.type == 'radio';
-
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -39,7 +32,7 @@ class BroadcastItemCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // Logo/Image Container
+            // Logo Container
             Container(
               width: 84.w,
               height: 84.w,
@@ -48,13 +41,15 @@ class BroadcastItemCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(15.r),
               ),
               clipBehavior: Clip.antiAlias,
-              padding: EdgeInsets.all(useCover ? 0 : 10.w),
-              child: Image.network(
-                broadcast.logo,
-                fit: useCover ? BoxFit.cover : BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) =>
-                    const Icon(Icons.broken_image, color: Colors.grey),
-              ),
+              padding: EdgeInsets.all(10.w),
+              child: station.logo != null && station.logo!.isNotEmpty
+                  ? Image.network(
+                      station.logo!,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const Icon(Icons.broken_image, color: Colors.grey),
+                    )
+                  : Icon(Icons.radio, color: Colors.grey[400], size: 40.w),
             ),
             SizedBox(width: 16.w),
             // Info Section
@@ -66,7 +61,7 @@ class BroadcastItemCard extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          broadcast.name,
+                          station.name,
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 18.sp,
@@ -75,7 +70,7 @@ class BroadcastItemCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (broadcast.isVerified) ...[
+                      if (station.isVerified) ...[
                         SizedBox(width: 6.w),
                         Icon(
                           Icons.verified,
@@ -99,7 +94,7 @@ class BroadcastItemCard extends StatelessWidget {
                             ),
                           ),
                           child: Text(
-                            broadcast.type.toUpperCase(),
+                            station.category.toUpperCase(),
                             style: TextStyle(
                               color: AppColors.primary,
                               fontSize: 10.sp,
@@ -112,11 +107,9 @@ class BroadcastItemCard extends StatelessWidget {
                   ),
                   SizedBox(height: 4.h),
                   Text(
-                    isStation && broadcast.type == 'radio'
-                        ? 'ON AIR: ${broadcast.category.isNotEmpty ? broadcast.category.first : broadcast.type}'
-                        : broadcast.category.isNotEmpty
-                        ? broadcast.category.first
-                        : broadcast.type,
+                    station.category == 'radio'
+                        ? 'ON AIR: ${station.category}'
+                        : station.category,
                     style: TextStyle(
                       color: AppColors.unselectedTab,
                       fontSize: 12.sp,
@@ -162,24 +155,58 @@ class BroadcastItemCard extends StatelessWidget {
                 ],
               ),
             ),
-            // Favorites/Stats Section
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.favorite_border,
-                  color: AppColors.unselectedTab.withOpacity(0.5),
-                  size: 32.sp,
+            // Follow/Stats Section with Animation
+            GestureDetector(
+              onTap: onFollowTap,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
+                padding: EdgeInsets.all(8.w),
+                decoration: BoxDecoration(
+                  color: station.isFollowing
+                      ? Colors.redAccent.withOpacity(0.1)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12.r),
                 ),
-                SizedBox(height: 4.h),
-                Text(
-                  _formatCount(broadcast.followersCount),
-                  style: TextStyle(
-                    color: AppColors.unselectedTab,
-                    fontSize: 13.sp,
-                  ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 250),
+                      transitionBuilder: (child, animation) {
+                        return ScaleTransition(
+                          scale: animation,
+                          child: child,
+                        );
+                      },
+                      child: Icon(
+                        station.isFollowing
+                            ? Icons.favorite
+                            : Icons.favorite_border,
+                        key: ValueKey<bool>(station.isFollowing),
+                        color: station.isFollowing
+                            ? Colors.redAccent
+                            : AppColors.unselectedTab.withOpacity(0.5),
+                        size: 32.sp,
+                      ),
+                    ),
+                    SizedBox(height: 4.h),
+                    AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 250),
+                      style: TextStyle(
+                        color: station.isFollowing
+                            ? Colors.redAccent
+                            : AppColors.unselectedTab,
+                        fontSize: 13.sp,
+                        fontWeight: station.isFollowing
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                      child: Text(_formatCount(station.followersCount)),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ],
         ),

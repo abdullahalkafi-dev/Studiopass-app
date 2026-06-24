@@ -74,13 +74,17 @@ class DashboardContent extends GetView<HomeController> {
           );
         }
 
+        final followedRadios = controller.followedStations;
         return Column(
           children: [
-            FavouritesSection(items: controller.radioList.take(3).toList()),
-            SizedBox(height: 10.h),
+            if (followedRadios.isNotEmpty) ...[
+              FavouritesSection(items: followedRadios),
+              SizedBox(height: 10.h),
+            ],
             StationsSection(
               title: 'Radio Stations',
               stations: controller.radioList,
+              onFollowTap: (id) => controller.toggleFollow(id),
             ),
           ],
         );
@@ -94,11 +98,18 @@ class DashboardContent extends GetView<HomeController> {
           );
         }
 
+        final followedTVs = controller.followedStations;
         return Column(
           children: [
-            FavouritesSection(items: controller.tvList.take(3).toList()),
-            SizedBox(height: 10.h),
-            StationsSection(title: 'TV Stations', stations: controller.tvList),
+            if (followedTVs.isNotEmpty) ...[
+              FavouritesSection(items: followedTVs),
+              SizedBox(height: 10.h),
+            ],
+            StationsSection(
+              title: 'TV Stations',
+              stations: controller.tvList,
+              onFollowTap: (id) => controller.toggleFollow(id),
+            ),
           ],
         );
       case 2: // Channels
@@ -114,13 +125,17 @@ class DashboardContent extends GetView<HomeController> {
           );
         }
 
+        final followedChannels = controller.followedStations;
         return Column(
           children: [
-            FavouritesSection(items: controller.channelsList.take(3).toList()),
-            SizedBox(height: 10.h),
+            if (followedChannels.isNotEmpty) ...[
+              FavouritesSection(items: followedChannels),
+              SizedBox(height: 10.h),
+            ],
             StationsSection(
               title: 'Channels',
               stations: controller.channelsList,
+              onFollowTap: (id) => controller.toggleFollow(id),
             ),
           ],
         );

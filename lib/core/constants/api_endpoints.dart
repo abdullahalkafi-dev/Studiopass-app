@@ -1,10 +1,16 @@
 class ApiEndpoints {
   // Auth Endpoints
   static const String register = '/auth/initiate';
-  static const String verifyOtp = '/auth/verify';
-  static const String resendOtp = '/auth/resend-otp';
-  static const String refreshAccessToken = '/auth/refresh-access-token';
-  static const String broadcasts = '/broadcast';
+  static const String verifyOtp = '/auth/verify-otp';
+  static const String resendOtp = '/auth/initiate';
+  static const String refreshAccessToken = '/auth/refresh';
 
-  // Other endpoints can be added here
+  // Stations
+  static const String stations = '/station/public';
+
+  // Follow
+  static String followStation(String stationId) => '/follow/$stationId/toggle';
+
+  // Country
+  static const String countries = '/country';
 }
