@@ -1,18 +1,25 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/models/conversation_model.dart';
 import 'package:studiopass/core/models/message_model.dart';
+import 'package:studiopass/core/services/api_service.dart';
+import 'package:studiopass/core/services/socket_service.dart';
 
 class ChatController extends GetxController {
   var conversations = <ConversationModel>[].obs;
   var messages = <MessageModel>[].obs;
-  var selectedTab = 0.obs; // 0=All, 1=Unread, 2=Favourites
-  var activeConversationId = ''.obs;
-  var remainingMessages = 5.obs;
+  var selectedTab = 0.obs;
+  var activeStationId = ''.obs;
+  var activeMsisdn = ''.obs;
+  var remainingMessages = 0.obs;
   var isLoading = false.obs;
   var isSending = false.obs;
   var isSearchOpen = false.obs;
   var searchQuery = ''.obs;
+  var currentPage = 1;
+  var hasMore = true.obs;
 
   final messageController = TextEditingController();
   final searchController = TextEditingController();
@@ -20,14 +27,31 @@ class ChatController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    loadDemoConversations();
+    _connectSocket();
+    fetchCreditBalance();
+    fetchConversations();
   }
 
   @override
   void onClose() {
     messageController.dispose();
     searchController.dispose();
+    SocketService.disconnect();
     super.onClose();
+  }
+
+  void _connectSocket() {
+    SocketService.connect();
+    SocketService.onNewMessage.listen((data) {
+      final messageData = data['message'];
+      if (messageData != null) {
+        final newMessage = MessageModel.fromJson(messageData);
+        if (newMessage.conversationId == activeStationId.value) {
+          messages.add(newMessage);
+        }
+        _updateConversationLastMessage(newMessage);
+      }
+    });
   }
 
   List<ConversationModel> get filteredConversations {
@@ -60,179 +84,144 @@ class ChatController extends GetxController {
     }
   }
 
-  void loadDemoConversations() {
-    final now = DateTime.now();
-    conversations.value = [
-      ConversationModel(
-        id: '1',
-        stationId: 's1',
-        stationName: 'RADIO SIMBA',
-        isVerified: true,
-        isOnline: true,
-        lastMessage: 'Hello Simba crew i am a big fan of your content and i want to comme...',
-        lastMessageTime: now.subtract(const Duration(minutes: 30)),
-        unreadCount: 246,
-        isFavourite: true,
-        remainingMessages: 5,
-      ),
-      ConversationModel(
-        id: '2',
-        stationId: 's2',
-        stationName: 'CBS',
-        isVerified: true,
-        isOnline: false,
-        lastMessage: 'Hello Simba crew i am a big fan of your content and i want to comme...',
-        lastMessageTime: now.subtract(const Duration(hours: 1)),
-        unreadCount: 246,
-        isFavourite: true,
-        remainingMessages: 3,
-      ),
-      ConversationModel(
-        id: '3',
-        stationId: 's3',
-        stationName: 'RADIO SIMBA',
-        isVerified: true,
-        isOnline: true,
-        lastMessage: 'Hello Simba crew i am a big fan of your content and i want to comme...',
-        lastMessageTime: now.subtract(const Duration(hours: 2)),
-        unreadCount: 246,
-        isFavourite: false,
-        remainingMessages: 5,
-      ),
-      ConversationModel(
-        id: '4',
-        stationId: 's4',
-        stationName: 'RADIO SIMBA',
-        isVerified: true,
-        isOnline: false,
-        lastMessage: 'Hello Simba crew i am a big fan of your content and i want to comme...',
-        lastMessageTime: now.subtract(const Duration(hours: 3)),
-        unreadCount: 246,
-        isFavourite: false,
-        remainingMessages: 2,
-      ),
-      ConversationModel(
-        id: '5',
-        stationId: 's5',
-        stationName: 'CBS',
-        isVerified: true,
-        isOnline: true,
-        lastMessage: 'Hello Simba crew i am a big fan of your content and i want to comme...',
-        lastMessageTime: now.subtract(const Duration(hours: 4)),
-        unreadCount: 246,
-        isFavourite: true,
-        remainingMessages: 5,
-      ),
-      ConversationModel(
-        id: '6',
-        stationId: 's6',
-        stationName: 'RADIO SIMBA',
-        isVerified: true,
-        isOnline: false,
-        lastMessage: 'Hello Simba crew i am a big fan of your content and i want to comme...',
-        lastMessageTime: now.subtract(const Duration(hours: 5)),
-        unreadCount: 246,
-        isFavourite: false,
-        remainingMessages: 0,
-      ),
-    ];
-  }
-
-  void loadDemoMessages(String conversationId) {
-    final now = DateTime.now();
-    messages.value = [
-      MessageModel(
-        id: 'm1',
-        conversationId: conversationId,
-        senderId: 'station',
-        text: 'Hi! I saw your job posting. I have 5 years of experience in kitchen repairs.',
-        timestamp: now.subtract(const Duration(minutes: 50)),
-        isSentByMe: false,
-      ),
-      MessageModel(
-        id: 'm2',
-        conversationId: conversationId,
-        senderId: 'me',
-        text: 'That sounds great! Can you come by tomorrow to take a look?',
-        timestamp: now.subtract(const Duration(minutes: 48)),
-        isRead: true,
-        isSentByMe: true,
-      ),
-      MessageModel(
-        id: 'm3',
-        conversationId: conversationId,
-        senderId: 'station',
-        text: 'Yes, I can be there around 2 PM. What\'s the address?',
-        timestamp: now.subtract(const Duration(minutes: 45)),
-        isSentByMe: false,
-      ),
-      MessageModel(
-        id: 'm4',
-        conversationId: conversationId,
-        senderId: 'me',
-        text: '123 Main Street, Apartment 4B. Looking forward to seeing you!',
-        timestamp: now.subtract(const Duration(minutes: 44)),
-        isRead: true,
-        isSentByMe: true,
-      ),
-      MessageModel(
-        id: 'm5',
-        conversationId: conversationId,
-        senderId: 'station',
-        text: 'Perfect! See you tomorrow at 2 PM 👍',
-        timestamp: now.subtract(const Duration(minutes: 42)),
-        isSentByMe: false,
-      ),
-    ];
-
-    final conv = conversations.firstWhereOrNull((c) => c.id == conversationId);
-    remainingMessages.value = conv?.remainingMessages ?? 5;
-  }
-
   void changeTab(int index) {
     selectedTab.value = index;
   }
 
-  void openConversation(String conversationId) {
-    activeConversationId.value = conversationId;
-    loadDemoMessages(conversationId);
-    Get.toNamed('/chat/$conversationId');
+  Future<void> fetchCreditBalance() async {
+    try {
+      final response = await ApiService.get(ApiEndpoints.creditBalance);
+      final result = ApiService.handleResponse(response);
+      if (result['success'] == true) {
+        remainingMessages.value = result['data']['balance'] ?? 0;
+      }
+    } catch (e) {
+      debugPrint('Error fetching credit balance: $e');
+    }
   }
 
-  void sendMessage({String? imageUrl}) {
+  Future<void> fetchConversations() async {
+    isLoading.value = true;
+    try {
+      final response = await ApiService.get('${ApiEndpoints.messageThreads}?page=1&limit=50');
+      final result = ApiService.handleResponse(response);
+      if (result['success'] == true) {
+        final data = result['data'];
+        if (data is List) {
+          conversations.value = data
+              .map((e) => ConversationModel.fromJson(e as Map<String, dynamic>))
+              .toList();
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching conversations: $e');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> fetchMessages(String stationId, String msisdn) async {
+    isLoading.value = true;
+    try {
+      final response = await ApiService.get(
+        '${ApiEndpoints.messageThread}?stationId=$stationId&msisdn=$msisdn&page=1&limit=50',
+      );
+      final result = ApiService.handleResponse(response);
+      if (result['success'] == true) {
+        final data = result['data'];
+        if (data is List) {
+          messages.value = data
+              .map((e) => MessageModel.fromJson(e as Map<String, dynamic>))
+              .toList();
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching messages: $e');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  void openConversation(String stationId, String msisdn, String stationName) {
+    activeStationId.value = stationId;
+    activeMsisdn.value = msisdn;
+    messages.clear();
+    SocketService.joinStation(stationId);
+    fetchMessages(stationId, msisdn);
+    Get.toNamed('/chat/$stationId');
+  }
+
+  Future<void> sendMessage({String? imageUrl}) async {
     final text = messageController.text.trim();
     if (text.isEmpty && imageUrl == null) return;
+
     if (remainingMessages.value <= 0) {
       _showQuotaModal();
       return;
     }
 
-    final now = DateTime.now();
-    final newMessage = MessageModel(
-      id: 'm${messages.length + 1}',
-      conversationId: activeConversationId.value,
-      senderId: 'me',
-      text: text.isNotEmpty ? text : null,
-      imageUrl: imageUrl,
-      timestamp: now,
-      isRead: false,
-      isSentByMe: true,
-    );
+    isSending.value = true;
+    try {
+      final body = <String, dynamic>{
+        'stationId': activeStationId.value,
+      };
+      if (text.isNotEmpty) body['content'] = text;
+      if (imageUrl != null) body['imageUrl'] = imageUrl;
 
-    messages.add(newMessage);
-    remainingMessages.value--;
-    messageController.clear();
+      final response = await ApiService.post(ApiEndpoints.messageSend, body);
+      final result = ApiService.handleResponse(response);
+      if (result['success'] == true) {
+        final messageData = result['data']['message'];
+        final newBalance = result['data']['remainingBalance'];
+        if (messageData != null) {
+          final newMessage = MessageModel.fromJson(messageData);
+          messages.add(newMessage);
+          _updateConversationLastMessage(newMessage);
+        }
+        if (newBalance != null) {
+          remainingMessages.value = newBalance;
+        }
+        messageController.clear();
+      }
+    } catch (e) {
+      debugPrint('Error sending message: $e');
+      Get.snackbar('Error', 'Failed to send message. Please try again.',
+          snackPosition: SnackPosition.BOTTOM);
+    } finally {
+      isSending.value = false;
+    }
+  }
 
-    // Update conversation last message
+  Future<String?> uploadImage(File file) async {
+    try {
+      final response = await ApiService.uploadFile(
+        ApiEndpoints.messageUploadImage,
+        file,
+      );
+      final result = ApiService.handleResponse(response);
+      if (result['success'] == true) {
+        return result['data']['imageUrl'] as String?;
+      }
+    } catch (e) {
+      debugPrint('Error uploading image: $e');
+      Get.snackbar('Error', 'Failed to upload image.',
+          snackPosition: SnackPosition.BOTTOM);
+    }
+    return null;
+  }
+
+  void _updateConversationLastMessage(MessageModel message) {
     final convIndex = conversations.indexWhere(
-      (c) => c.id == activeConversationId.value,
+      (c) => c.stationId == message.conversationId,
     );
     if (convIndex != -1) {
       conversations[convIndex] = conversations[convIndex].copyWith(
-        lastMessage: text.isNotEmpty ? text : '[Image]',
-        lastMessageTime: now,
-        remainingMessages: remainingMessages.value,
+        lastMessage: message.text ?? '[Image]',
+        lastMessageTime: message.timestamp,
       );
+      // Move to top
+      final conv = conversations.removeAt(convIndex);
+      conversations.insert(0, conv);
     }
   }
 

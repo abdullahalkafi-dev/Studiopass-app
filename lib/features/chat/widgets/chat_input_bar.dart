@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
@@ -195,10 +196,18 @@ class ChatInputBar extends GetView<ChatController> {
   Future<void> _pickFromSource(ImageSource source) async {
     try {
       final picker = ImagePicker();
-      final image = await picker.pickImage(source: source);
+      final image = await picker.pickImage(source: source, imageQuality: 80);
       if (image != null) {
-        // For now, send a placeholder — real upload will be added later
-        controller.sendMessage(imageUrl: 'https://picsum.photos/200/300');
+        final file = File(image.path);
+        controller.isSending.value = true;
+        try {
+          final imageUrl = await controller.uploadImage(file);
+          if (imageUrl != null) {
+            await controller.sendMessage(imageUrl: imageUrl);
+          }
+        } finally {
+          controller.isSending.value = false;
+        }
       }
     } catch (e) {
       debugPrint('Error picking image: $e');

@@ -4,12 +4,12 @@ class ConversationModel {
   final String stationName;
   final String? stationLogo;
   final bool isVerified;
-  final bool isOnline;
   final String lastMessage;
   final DateTime lastMessageTime;
   final int unreadCount;
   final bool isFavourite;
-  final int remainingMessages;
+  final String? showName;
+  final String? msisdn;
 
   ConversationModel({
     required this.id,
@@ -17,12 +17,12 @@ class ConversationModel {
     required this.stationName,
     this.stationLogo,
     this.isVerified = false,
-    this.isOnline = false,
     this.lastMessage = '',
     required this.lastMessageTime,
     this.unreadCount = 0,
     this.isFavourite = false,
-    this.remainingMessages = 5,
+    this.showName,
+    this.msisdn,
   });
 
   ConversationModel copyWith({
@@ -31,12 +31,12 @@ class ConversationModel {
     String? stationName,
     String? stationLogo,
     bool? isVerified,
-    bool? isOnline,
     String? lastMessage,
     DateTime? lastMessageTime,
     int? unreadCount,
     bool? isFavourite,
-    int? remainingMessages,
+    String? showName,
+    String? msisdn,
   }) {
     return ConversationModel(
       id: id ?? this.id,
@@ -44,30 +44,32 @@ class ConversationModel {
       stationName: stationName ?? this.stationName,
       stationLogo: stationLogo ?? this.stationLogo,
       isVerified: isVerified ?? this.isVerified,
-      isOnline: isOnline ?? this.isOnline,
       lastMessage: lastMessage ?? this.lastMessage,
       lastMessageTime: lastMessageTime ?? this.lastMessageTime,
       unreadCount: unreadCount ?? this.unreadCount,
       isFavourite: isFavourite ?? this.isFavourite,
-      remainingMessages: remainingMessages ?? this.remainingMessages,
+      showName: showName ?? this.showName,
+      msisdn: msisdn ?? this.msisdn,
     );
   }
 
   factory ConversationModel.fromJson(Map<String, dynamic> json) {
     return ConversationModel(
-      id: json['id'] ?? '',
-      stationId: json['stationId'] ?? '',
-      stationName: json['stationName'] ?? '',
-      stationLogo: json['stationLogo'],
+      id: json['id'] ?? json['_id'] ?? '',
+      stationId: json['stationId'] ?? json['station'] ?? '',
+      stationName: json['stationName'] ?? json['name'] ?? '',
+      stationLogo: json['stationLogo'] ?? json['logo'],
       isVerified: json['isVerified'] ?? false,
-      isOnline: json['isOnline'] ?? false,
-      lastMessage: json['lastMessage'] ?? '',
+      lastMessage: json['lastMessage'] ?? json['content'] ?? '',
       lastMessageTime: json['lastMessageTime'] != null
           ? DateTime.parse(json['lastMessageTime'])
-          : DateTime.now(),
-      unreadCount: json['unreadCount'] ?? 0,
+          : (json['createdAt'] != null
+              ? DateTime.parse(json['createdAt'])
+              : DateTime.now()),
+      unreadCount: json['unreadCount'] ?? json['unrepliedCount'] ?? 0,
       isFavourite: json['isFavourite'] ?? false,
-      remainingMessages: json['remainingMessages'] ?? 5,
+      showName: json['showName'],
+      msisdn: json['msisdn'],
     );
   }
 }

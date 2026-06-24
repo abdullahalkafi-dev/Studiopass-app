@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/core/widgets/custom_progress_dialog.dart';
 import 'package:studiopass/core/services/api_service.dart';
+import 'package:studiopass/core/services/notification_service.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
 
@@ -65,6 +66,9 @@ class OtpController extends GetxController {
             refreshToken: authData['refreshToken'],
             userData: authData['user'],
           );
+
+          // Send FCM token to backend after login
+          NotificationService.sendTokenAfterLogin();
 
           Get.back(); // Hide loading
           Get.dialog(

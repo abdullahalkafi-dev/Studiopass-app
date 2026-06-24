@@ -14,14 +14,8 @@ class ChatConversationScreen extends GetView<ChatController> {
     final colors = AppColorScheme.of(context);
     final conversationId = Get.parameters['id'] ?? '';
 
-    // Load messages when screen opens
-    if (controller.activeConversationId.value != conversationId) {
-      controller.activeConversationId.value = conversationId;
-      controller.loadDemoMessages(conversationId);
-    }
-
     final conversation = controller.conversations.firstWhereOrNull(
-      (c) => c.id == conversationId,
+      (c) => c.stationId == conversationId,
     );
 
     return Scaffold(

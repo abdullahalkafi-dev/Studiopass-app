@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -50,6 +51,19 @@ class ApiService {
   static Future<http.Response> patch(String endpoint, dynamic body) async {
     final url = Uri.parse('$baseUrl$endpoint');
     return await http.patch(url, headers: _getHeaders(), body: jsonEncode(body));
+  }
+
+  // Multipart file upload
+  static Future<http.Response> uploadFile(String endpoint, File file, {String fieldName = 'image'}) async {
+    final url = Uri.parse('$baseUrl$endpoint');
+    final token = SharedPrefs.getToken();
+    final request = http.MultipartRequest('POST', url);
+    if (token != null) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+    request.files.add(await http.MultipartFile.fromPath(fieldName, file.path));
+    final streamedResponse = await request.send();
+    return await http.Response.fromStream(streamedResponse);
   }
 
   // Error Handling Helper (Optional but recommended)

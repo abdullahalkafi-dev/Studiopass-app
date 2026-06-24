@@ -167,7 +167,11 @@ class ChatListScreen extends GetView<ChatController> {
           final conversation = filtered[index];
           return ChatListItem(
             conversation: conversation,
-            onTap: () => controller.openConversation(conversation.id),
+            onTap: () => controller.openConversation(
+              conversation.stationId,
+              conversation.msisdn ?? '',
+              conversation.stationName,
+            ),
           );
         },
       );

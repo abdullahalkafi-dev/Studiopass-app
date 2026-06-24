@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:studiopass/core/models/message_model.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 
 class ChatBubble extends StatelessWidget {
   final MessageModel message;
@@ -47,9 +48,18 @@ class ChatBubble extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(8.r),
                 child: Image.network(
-                  message.imageUrl!,
+                  ProfileController.resolveAvatarUrl(message.imageUrl),
                   width: 200.w,
                   fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    width: 200.w,
+                    height: 150.h,
+                    decoration: BoxDecoration(
+                      color: Colors.white12,
+                      borderRadius: BorderRadius.circular(8.r),
+                    ),
+                    child: Icon(Icons.image, color: Colors.white54, size: 40.r),
+                  ),
                 ),
               ),
             ],
@@ -117,9 +127,18 @@ class ChatBubble extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(8.r),
                 child: Image.network(
-                  message.imageUrl!,
+                  ProfileController.resolveAvatarUrl(message.imageUrl),
                   width: 200.w,
                   fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    width: 200.w,
+                    height: 150.h,
+                    decoration: BoxDecoration(
+                      color: Colors.white12,
+                      borderRadius: BorderRadius.circular(8.r),
+                    ),
+                    child: Icon(Icons.image, color: Colors.white54, size: 40.r),
+                  ),
                 ),
               ),
             ],

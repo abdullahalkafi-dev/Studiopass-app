@@ -7,6 +7,8 @@ class MessageModel {
   final DateTime timestamp;
   final bool isRead;
   final bool isSentByMe;
+  final String? showName;
+  final String? senderName;
 
   MessageModel({
     required this.id,
@@ -17,6 +19,8 @@ class MessageModel {
     required this.timestamp,
     this.isRead = false,
     required this.isSentByMe,
+    this.showName,
+    this.senderName,
   });
 
   MessageModel copyWith({
@@ -28,6 +32,8 @@ class MessageModel {
     DateTime? timestamp,
     bool? isRead,
     bool? isSentByMe,
+    String? showName,
+    String? senderName,
   }) {
     return MessageModel(
       id: id ?? this.id,
@@ -38,21 +44,27 @@ class MessageModel {
       timestamp: timestamp ?? this.timestamp,
       isRead: isRead ?? this.isRead,
       isSentByMe: isSentByMe ?? this.isSentByMe,
+      showName: showName ?? this.showName,
+      senderName: senderName ?? this.senderName,
     );
   }
 
   factory MessageModel.fromJson(Map<String, dynamic> json) {
     return MessageModel(
-      id: json['id'] ?? '',
-      conversationId: json['conversationId'] ?? '',
-      senderId: json['senderId'] ?? '',
-      text: json['text'],
+      id: json['id'] ?? json['_id'] ?? '',
+      conversationId: json['conversationId'] ?? json['stationId'] ?? '',
+      senderId: json['senderId'] ?? json['senderType'] ?? '',
+      text: json['text'] ?? json['content'],
       imageUrl: json['imageUrl'],
       timestamp: json['timestamp'] != null
           ? DateTime.parse(json['timestamp'])
-          : DateTime.now(),
-      isRead: json['isRead'] ?? false,
-      isSentByMe: json['isSentByMe'] ?? false,
+          : (json['createdAt'] != null
+              ? DateTime.parse(json['createdAt'])
+              : DateTime.now()),
+      isRead: json['isRead'] ?? json['isReplied'] ?? false,
+      isSentByMe: json['isSentByMe'] ?? (json['senderType'] == 'user'),
+      showName: json['showName'],
+      senderName: json['senderName'],
     );
   }
 }
