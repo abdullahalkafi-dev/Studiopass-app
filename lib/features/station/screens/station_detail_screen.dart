@@ -17,6 +17,23 @@ class StationDetailScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: colors.background,
+      appBar: AppBar(
+        backgroundColor: colors.background,
+        elevation: 0,
+        leading: GestureDetector(
+          onTap: () => Get.back(),
+          child: Icon(Icons.arrow_back, color: colors.textPrimary, size: 22.sp),
+        ),
+        centerTitle: true,
+        title: Text(
+          'Station Profile',
+          style: TextStyle(
+            color: colors.textPrimary,
+            fontSize: 18.sp,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
       body: Obx(() {
         // Find live version from controller lists
         StationModel station = initialStation;
@@ -35,7 +52,8 @@ class StationDetailScreen extends StatelessWidget {
         final logoUrl = ProfileController.resolveAvatarUrl(station.logo);
         final coverUrl = ProfileController.resolveAvatarUrl(station.coverImage);
         final categoryLabel =
-            station.category[0].toUpperCase() + station.category.substring(1);
+            station.category[0].toUpperCase() +
+            station.category.substring(1);
 
         return RefreshIndicator(
           onRefresh: () async {
@@ -45,423 +63,383 @@ class StationDetailScreen extends StatelessWidget {
           },
           color: AppColors.primary,
           backgroundColor: colors.surface,
-          child: CustomScrollView(
-            slivers: [
-              // ─── Cover Image + Back Button ───
-              SliverAppBar(
-                expandedHeight: 240.h,
-                pinned: false,
-                backgroundColor: colors.background,
-                leading: GestureDetector(
-                  onTap: () => Get.back(),
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ─── Cover Image ───
+                GestureDetector(
+                  onTap: coverUrl.isNotEmpty
+                      ? () => _showFullscreenImage(context, coverUrl)
+                      : null,
                   child: Container(
-                    margin: EdgeInsets.all(8.w),
+                    height: 180.h,
+                    width: double.infinity,
+                    margin: EdgeInsets.symmetric(horizontal: 16.w),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.4),
-                      shape: BoxShape.circle,
+                      borderRadius: BorderRadius.circular(12.r),
+                      color: colors.surface,
                     ),
-                    child: Icon(
-                      Icons.arrow_back,
-                      color: Colors.white,
-                      size: 20.sp,
-                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: coverUrl.isNotEmpty
+                        ? Image.network(
+                            coverUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                _buildCoverPlaceholder(colors),
+                          )
+                        : _buildCoverPlaceholder(colors),
                   ),
                 ),
-                flexibleSpace: FlexibleSpaceBar(
-                  background: GestureDetector(
-                    onTap: coverUrl.isNotEmpty
-                        ? () => _showFullscreenImage(context, coverUrl)
-                        : null,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        // Cover image
-                        coverUrl.isNotEmpty
-                            ? Image.network(
-                                coverUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    _buildCoverPlaceholder(colors),
-                              )
-                            : _buildCoverPlaceholder(colors),
-                        // Gradient overlay at bottom
-                        Positioned(
-                          bottom: 0,
-                          left: 0,
-                          right: 0,
-                          height: 80.h,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Colors.transparent,
-                                  colors.background,
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
 
-              // ─── Station Info ───
-              SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Logo + Name + Description
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 20.w),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Logo (with negative margin to overlap cover)
-                          Transform.translate(
-                            offset: Offset(0, -40.w),
-                            child: Container(
-                              width: 80.w,
-                              height: 80.w,
-                              decoration: BoxDecoration(
-                                color: colors.surface,
-                                borderRadius: BorderRadius.circular(16.r),
-                                border: Border.all(
-                                  color: colors.border,
-                                  width: 1.5,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.4),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: logoUrl.isNotEmpty
-                                  ? Image.network(
-                                      logoUrl,
-                                      fit: BoxFit.contain,
-                                      errorBuilder:
-                                          (context, error, stackTrace) =>
-                                              Icon(
-                                                Icons.radio,
-                                                color: colors.textSecondary,
-                                                size: 36.sp,
-                                              ),
-                                    )
-                                  : Icon(
-                                      Icons.radio,
-                                      color: colors.textSecondary,
-                                      size: 36.sp,
-                                    ),
+                SizedBox(height: 12.h),
+
+                // ─── Logo + Name + Description ───
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20.w),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Logo (overlapping cover bottom)
+                      Transform.translate(
+                        offset: Offset(0, -30.w),
+                        child: Container(
+                          width: 80.w,
+                          height: 80.w,
+                          decoration: BoxDecoration(
+                            color: colors.surface,
+                            borderRadius: BorderRadius.circular(16.r),
+                            border: Border.all(
+                              color: colors.border,
+                              width: 1.5,
                             ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.4),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
-                          SizedBox(width: 14.w),
-                          // Name + Description
-                          Expanded(
-                            child: Padding(
-                              padding: EdgeInsets.only(top: 20.w),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          station.name,
-                                          style: TextStyle(
-                                            color: colors.textPrimary,
-                                            fontSize: 20.sp,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      if (station.isVerified) ...[
-                                        SizedBox(width: 6.w),
-                                        Icon(
-                                          Icons.verified,
-                                          color: AppColors.primary,
-                                          size: 18.sp,
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                  if (station.description != null &&
-                                      station.description!.isNotEmpty) ...[
-                                    SizedBox(height: 4.h),
-                                    Text(
-                                      station.description!,
-                                      style: TextStyle(
+                          clipBehavior: Clip.antiAlias,
+                          child: logoUrl.isNotEmpty
+                              ? Image.network(
+                                  logoUrl,
+                                  fit: BoxFit.contain,
+                                  errorBuilder:
+                                      (context, error, stackTrace) => Icon(
+                                        Icons.radio,
                                         color: colors.textSecondary,
-                                        fontSize: 13.sp,
+                                        size: 36.sp,
                                       ),
-                                      maxLines: 2,
+                                )
+                              : Icon(
+                                  Icons.radio,
+                                  color: colors.textSecondary,
+                                  size: 36.sp,
+                                ),
+                        ),
+                      ),
+                      SizedBox(width: 14.w),
+                      // Name + Description
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(top: 12.w),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      station.name,
+                                      style: TextStyle(
+                                        color: colors.textPrimary,
+                                        fontSize: 20.sp,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                       overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (station.isVerified) ...[
+                                    SizedBox(width: 6.w),
+                                    Icon(
+                                      Icons.verified,
+                                      color: AppColors.primary,
+                                      size: 18.sp,
                                     ),
                                   ],
                                 ],
+                              ),
+                              if (station.description != null &&
+                                  station.description!.isNotEmpty) ...[
+                                SizedBox(height: 4.h),
+                                Text(
+                                  station.description!,
+                                  style: TextStyle(
+                                    color: colors.textSecondary,
+                                    fontSize: 13.sp,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                SizedBox(height: 8.h),
+
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20.w),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Country + Category + Follow button
+                      if (station.countryName != null) ...[
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.location_on_outlined,
+                              color: colors.textSecondary,
+                              size: 16.sp,
+                            ),
+                            SizedBox(width: 4.w),
+                            Text(
+                              station.countryName!,
+                              style: TextStyle(
+                                color: colors.textSecondary,
+                                fontSize: 13.sp,
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: 4.h),
+                      ],
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.person_outline,
+                            color: colors.textSecondary,
+                            size: 16.sp,
+                          ),
+                          SizedBox(width: 4.w),
+                          Text(
+                            '$categoryLabel Station',
+                            style: TextStyle(
+                              color: colors.textSecondary,
+                              fontSize: 13.sp,
+                            ),
+                          ),
+                          const Spacer(),
+                          // Follow button
+                          GestureDetector(
+                            onTap: () =>
+                                homeController.toggleFollow(station.id),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 250),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 24.w,
+                                vertical: 8.h,
+                              ),
+                              decoration: BoxDecoration(
+                                color: station.isFollowing
+                                    ? AppColors.primary
+                                    : Colors.transparent,
+                                border: Border.all(
+                                  color: station.isFollowing
+                                      ? AppColors.primary
+                                      : colors.textSecondary,
+                                  width: 1.5,
+                                ),
+                                borderRadius: BorderRadius.circular(8.r),
+                              ),
+                              child: AnimatedDefaultTextStyle(
+                                duration: const Duration(milliseconds: 250),
+                                style: TextStyle(
+                                  color: station.isFollowing
+                                      ? Colors.white
+                                      : colors.textPrimary,
+                                  fontSize: 14.sp,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                child: Text(
+                                  station.isFollowing
+                                      ? 'Followed'
+                                      : 'Follow',
+                                ),
                               ),
                             ),
                           ),
                         ],
                       ),
-                    ),
 
-                    SizedBox(height: 12.h),
+                      SizedBox(height: 20.h),
 
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 20.w),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Country + Category + Follow button
-                          if (station.countryName != null) ...[
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.location_on_outlined,
-                                  color: colors.textSecondary,
-                                  size: 16.sp,
-                                ),
-                                SizedBox(width: 4.w),
-                                Text(
-                                  station.countryName!,
-                                  style: TextStyle(
-                                    color: colors.textSecondary,
-                                    fontSize: 13.sp,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            SizedBox(height: 4.h),
-                          ],
-                          Row(
+                      // ─── Followers + Message ───
+                      Container(
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: colors.border,
+                            width: 1,
+                          ),
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                        child: IntrinsicHeight(
+                          child: Row(
                             children: [
-                              Icon(
-                                Icons.person_outline,
-                                color: colors.textSecondary,
-                                size: 16.sp,
-                              ),
-                              SizedBox(width: 4.w),
-                              Text(
-                                '$categoryLabel Station',
-                                style: TextStyle(
-                                  color: colors.textSecondary,
-                                  fontSize: 13.sp,
+                              // Followers
+                              Expanded(
+                                child: Padding(
+                                  padding:
+                                      EdgeInsets.symmetric(vertical: 14.h),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        _formatCount(
+                                            station.followersCount),
+                                        style: TextStyle(
+                                          color: colors.textPrimary,
+                                          fontSize: 22.sp,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      SizedBox(height: 2.h),
+                                      Text(
+                                        'Followers',
+                                        style: TextStyle(
+                                          color: colors.textSecondary,
+                                          fontSize: 13.sp,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                              const Spacer(),
-                              // Follow button
-                              GestureDetector(
-                                onTap: () =>
-                                    homeController.toggleFollow(station.id),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 250),
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 24.w,
-                                    vertical: 8.h,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: station.isFollowing
-                                        ? AppColors.primary
-                                        : Colors.transparent,
-                                    border: Border.all(
-                                      color: station.isFollowing
-                                          ? AppColors.primary
-                                          : colors.textSecondary,
-                                      width: 1.5,
-                                    ),
-                                    borderRadius: BorderRadius.circular(8.r),
-                                  ),
-                                  child: AnimatedDefaultTextStyle(
-                                    duration: const Duration(milliseconds: 250),
-                                    style: TextStyle(
-                                      color: station.isFollowing
-                                          ? Colors.white
-                                          : colors.textPrimary,
-                                      fontSize: 14.sp,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                    child: Text(
-                                      station.isFollowing
-                                          ? 'Followed'
-                                          : 'Follow',
+                              // Divider
+                              Container(
+                                width: 1,
+                                color: colors.border,
+                              ),
+                              // Message icon
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () {
+                                    // TODO: Navigate to messaging
+                                  },
+                                  child: Padding(
+                                    padding:
+                                        EdgeInsets.symmetric(vertical: 14.h),
+                                    child: Icon(
+                                      Icons.chat_bubble_outline,
+                                      color: colors.textPrimary,
+                                      size: 28.sp,
                                     ),
                                   ),
                                 ),
                               ),
                             ],
                           ),
+                        ),
+                      ),
 
-                          SizedBox(height: 20.h),
+                      SizedBox(height: 24.h),
 
-                          // ─── Followers + Message ───
-                          Container(
-                            decoration: BoxDecoration(
-                              border: Border.all(
-                                color: colors.border,
-                                width: 1,
+                      // ─── ON AIR Section (if live) ───
+                      if (station.isLive) ...[
+                        Row(
+                          children: [
+                            Text(
+                              'ON AIR',
+                              style: TextStyle(
+                                color: colors.textPrimary,
+                                fontSize: 18.sp,
+                                fontWeight: FontWeight.bold,
                               ),
-                              borderRadius: BorderRadius.circular(12.r),
                             ),
-                            child: IntrinsicHeight(
-                              child: Row(
-                                children: [
-                                  // Followers
-                                  Expanded(
-                                    child: Padding(
-                                      padding:
-                                          EdgeInsets.symmetric(vertical: 14.h),
-                                      child: Column(
-                                        children: [
-                                          Text(
-                                            _formatCount(
-                                                station.followersCount),
-                                            style: TextStyle(
-                                              color: colors.textPrimary,
-                                              fontSize: 22.sp,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                          SizedBox(height: 2.h),
-                                          Text(
-                                            'Followers',
-                                            style: TextStyle(
-                                              color: colors.textSecondary,
-                                              fontSize: 13.sp,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  // Divider
-                                  Container(
-                                    width: 1,
-                                    color: colors.border,
-                                  ),
-                                  // Message icon
-                                  Expanded(
-                                    child: GestureDetector(
-                                      onTap: () {
-                                        // TODO: Navigate to messaging
-                                      },
-                                      child: Padding(
-                                        padding:
-                                            EdgeInsets.symmetric(vertical: 14.h),
-                                        child: Icon(
-                                          Icons.chat_bubble_outline,
-                                          color: colors.textPrimary,
-                                          size: 28.sp,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            SizedBox(width: 8.w),
+                            Icon(
+                              Icons.wifi,
+                              color: AppColors.primary,
+                              size: 20.sp,
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: 12.h),
+                        Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.all(14.w),
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: colors.border,
+                              width: 1,
+                            ),
+                            borderRadius: BorderRadius.circular(12.r),
+                          ),
+                          child: Text(
+                            'Live now',
+                            style: TextStyle(
+                              color: colors.textPrimary,
+                              fontSize: 15.sp,
                             ),
                           ),
+                        ),
+                        SizedBox(height: 24.h),
+                      ],
 
-                          SizedBox(height: 24.h),
-
-                          // ─── ON AIR Section (if live) ───
-                          if (station.isLive) ...[
-                            Row(
-                              children: [
-                                Text(
-                                  'ON AIR',
-                                  style: TextStyle(
-                                    color: colors.textPrimary,
-                                    fontSize: 18.sp,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                SizedBox(width: 8.w),
-                                Icon(
-                                  Icons.wifi,
-                                  color: AppColors.primary,
-                                  size: 20.sp,
-                                ),
-                              ],
-                            ),
-                            SizedBox(height: 12.h),
-                            Container(
-                              width: double.infinity,
-                              padding: EdgeInsets.all(14.w),
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: colors.border,
-                                  width: 1,
-                                ),
-                                borderRadius: BorderRadius.circular(12.r),
-                              ),
-                              child: Text(
-                                'Live now',
-                                style: TextStyle(
-                                  color: colors.textPrimary,
-                                  fontSize: 15.sp,
-                                ),
+                      // ─── About Us Section (conditional) ───
+                      if (station.description != null &&
+                          station.description!.isNotEmpty) ...[
+                        Row(
+                          children: [
+                            Text(
+                              'About Us',
+                              style: TextStyle(
+                                color: colors.textPrimary,
+                                fontSize: 18.sp,
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
-                            SizedBox(height: 24.h),
+                            SizedBox(width: 8.w),
+                            Icon(
+                              Icons.person_outline,
+                              color: AppColors.primary,
+                              size: 20.sp,
+                            ),
                           ],
-
-                          // ─── About Us Section (conditional) ───
-                          if (station.description != null &&
-                              station.description!.isNotEmpty) ...[
-                            Row(
-                              children: [
-                                Text(
-                                  'About Us',
-                                  style: TextStyle(
-                                    color: colors.textPrimary,
-                                    fontSize: 18.sp,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                SizedBox(width: 8.w),
-                                Icon(
-                                  Icons.person_outline,
-                                  color: AppColors.primary,
-                                  size: 20.sp,
-                                ),
-                              ],
+                        ),
+                        SizedBox(height: 12.h),
+                        Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.all(16.w),
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: colors.border,
+                              width: 1,
                             ),
-                            SizedBox(height: 12.h),
-                            Container(
-                              width: double.infinity,
-                              padding: EdgeInsets.all(16.w),
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: colors.border,
-                                  width: 1,
-                                ),
-                                borderRadius: BorderRadius.circular(12.r),
-                              ),
-                              child: Text(
-                                station.description!,
-                                style: TextStyle(
-                                  color: colors.textPrimary,
-                                  fontSize: 14.sp,
-                                  height: 1.6,
-                                ),
-                              ),
+                            borderRadius: BorderRadius.circular(12.r),
+                          ),
+                          child: Text(
+                            station.description!,
+                            style: TextStyle(
+                              color: colors.textPrimary,
+                              fontSize: 14.sp,
+                              height: 1.6,
                             ),
-                            SizedBox(height: 40.h),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
+                          ),
+                        ),
+                        SizedBox(height: 40.h),
+                      ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       }),
@@ -480,7 +458,6 @@ class StationDetailScreen extends StatelessWidget {
               backgroundColor: Colors.transparent,
               body: Stack(
                 children: [
-                  // Centered image with pinch-to-zoom
                   Center(
                     child: InteractiveViewer(
                       minScale: 0.5,
@@ -497,7 +474,6 @@ class StationDetailScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  // Close button
                   Positioned(
                     top: MediaQuery.of(context).padding.top + 16,
                     left: 16,
