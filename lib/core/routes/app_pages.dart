@@ -22,6 +22,8 @@ import '../../features/profile/screens/about_screen.dart';
 import '../../features/profile/screens/payment_history_screen.dart';
 import '../../features/profile/screens/subscriptions_screen.dart';
 import '../../features/profile/bindings/profile_binding.dart';
+import '../../features/chat/screens/chat_conversation_screen.dart';
+import '../../features/chat/bindings/chat_binding.dart';
 
 class AppPages {
   static final List<GetPage> pages = [
@@ -64,6 +66,13 @@ class AppPages {
     GetPage(
       name: AppRoutes.stationDetail,
       page: () => const StationDetailScreen(),
+      transition: Transition.rightToLeft,
+    ),
+    // Chat
+    GetPage(
+      name: AppRoutes.chatConversation,
+      page: () => const ChatConversationScreen(),
+      binding: ChatBinding(),
       transition: Transition.rightToLeft,
     ),
     // Profile routes

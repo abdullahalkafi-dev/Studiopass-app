@@ -4,6 +4,7 @@ import '../controllers/main_controller.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
 import '../../home/screens/home_screen.dart';
 import '../../profile/screens/profile_screen.dart';
+import '../../chat/screens/chat_list_screen.dart';
 
 class MainScreen extends GetView<MainController> {
   const MainScreen({super.key});
@@ -16,7 +17,7 @@ class MainScreen extends GetView<MainController> {
           index: controller.selectedIndex.value,
           children: [
             const HomeScreen(),
-            _buildPlaceholder('Chat Screen'),
+            const ChatListScreen(),
             _buildPlaceholder('Status Screen'),
             _buildPlaceholder('Call Screen'),
             const ProfileScreen(),

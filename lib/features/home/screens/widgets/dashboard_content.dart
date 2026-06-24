@@ -15,46 +15,56 @@ class DashboardContent extends GetView<HomeController> {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Blue Header Section
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.fromLTRB(10.w, 40.h, 10.w, 8.h),
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(30.r),
-                bottomRight: Radius.circular(30.r),
+    return RefreshIndicator(
+      onRefresh: () async {
+        await controller.fetchRadios();
+        await controller.fetchTVs();
+        await controller.fetchChannels();
+      },
+      color: AppColors.primary,
+      backgroundColor: AppColorScheme.of(context).surface,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Blue Header Section
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.fromLTRB(10.w, 40.h, 10.w, 8.h),
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(30.r),
+                  bottomRight: Radius.circular(30.r),
+                ),
+              ),
+              child: Column(
+                children: [
+                  const HomeHeader(),
+                  SizedBox(height: 10.h),
+                  const HomeSearchBar(),
+                ],
               ),
             ),
-            child: Column(
-              children: [
-                const HomeHeader(),
-                SizedBox(height: 10.h),
-                const HomeSearchBar(),
-              ],
-            ),
-          ),
 
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16.w),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(height: 10.h),
-                const HomeCategories(),
-                SizedBox(height: 10.h),
-                const HomeBanner(),
-                SizedBox(height: 10.h),
-                Obx(() => _buildTabContent(context)),
-                SizedBox(height: 100.h), // Extra space for bottom nav
-              ],
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16.w),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(height: 10.h),
+                  const HomeCategories(),
+                  SizedBox(height: 10.h),
+                  const HomeBanner(),
+                  SizedBox(height: 10.h),
+                  Obx(() => _buildTabContent(context)),
+                  SizedBox(height: 100.h), // Extra space for bottom nav
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

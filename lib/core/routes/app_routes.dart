@@ -10,6 +10,9 @@ abstract class AppRoutes {
   // Station
   static const String stationDetail = '/station/:id';
 
+  // Chat
+  static const String chatConversation = '/chat/:id';
+
   // Profile
   static const String profile = '/profile';
   static const String accountInformation = '/profile/account-information';
