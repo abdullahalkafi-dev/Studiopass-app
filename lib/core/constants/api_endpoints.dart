@@ -11,6 +11,10 @@ class ApiEndpoints {
   // Follow
   static String followStation(String stationId) => '/follow/$stationId/toggle';
 
+  // User Profile
+  static const String userProfile = '/user/profile';
+  static const String userPreferences = '/user/profile/preferences';
+
   // Country
   static const String countries = '/country';
 }

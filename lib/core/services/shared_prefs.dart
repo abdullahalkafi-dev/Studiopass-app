@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:studiopass/core/models/user_model.dart';
 
 class SharedPrefs {
   static late SharedPreferences _prefs;
@@ -36,6 +37,27 @@ class SharedPrefs {
     final data = _prefs.getString(_keyUserData);
     if (data != null) return jsonDecode(data);
     return null;
+  }
+
+  // Get UserModel from stored data
+  static UserModel? getUserProfile() {
+    final data = getUserData();
+    if (data == null) return null;
+    return UserModel.fromJson(data);
+  }
+
+  // Check if profile is complete
+  static bool isProfileComplete() {
+    final data = getUserData();
+    return data?['profileCompleted'] ?? false;
+  }
+
+  // Update user data field
+  static Future<void> updateUserData(Map<String, dynamic> updates) async {
+    final current = getUserData();
+    if (current == null) return;
+    current.addAll(updates);
+    await _prefs.setString(_keyUserData, jsonEncode(current));
   }
 
   // Check if Logged In

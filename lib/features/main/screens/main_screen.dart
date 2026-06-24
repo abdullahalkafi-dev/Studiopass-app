@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../controllers/main_controller.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
 import '../../home/screens/home_screen.dart';
+import '../../profile/screens/profile_screen.dart';
 
 class MainScreen extends GetView<MainController> {
   const MainScreen({super.key});
@@ -19,7 +20,7 @@ class MainScreen extends GetView<MainController> {
             _buildPlaceholder('Chat Screen'),
             _buildPlaceholder('Status Screen'),
             _buildPlaceholder('Call Screen'),
-            _buildPlaceholder('More Screen'),
+            const ProfileScreen(),
           ],
         ),
       ),

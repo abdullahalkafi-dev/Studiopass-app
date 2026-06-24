@@ -9,7 +9,7 @@ class ApiService {
   // Base URL from .env file
   static String get baseUrl => dotenv.get(
     'BASE_URL',
-    fallback: 'https://nwqs97k3-5003.asse.devtunnels.ms/api/v1',
+    fallback: 'http://10.0.2.2:5003/api/v1',
   );
 
   // Default Headers
@@ -44,6 +44,12 @@ class ApiService {
   static Future<http.Response> delete(String endpoint) async {
     final url = Uri.parse('$baseUrl$endpoint');
     return await http.delete(url, headers: _getHeaders());
+  }
+
+  // PATCH Request
+  static Future<http.Response> patch(String endpoint, dynamic body) async {
+    final url = Uri.parse('$baseUrl$endpoint');
+    return await http.patch(url, headers: _getHeaders(), body: jsonEncode(body));
   }
 
   // Error Handling Helper (Optional but recommended)

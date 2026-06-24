@@ -6,4 +6,12 @@ abstract class AppRoutes {
   static const String login = '/login';
   static const String otp = '/otp';
   static const String search = '/search';
+
+  // Profile
+  static const String profile = '/profile';
+  static const String accountInformation = '/profile/account-information';
+  static const String preferences = '/profile/preferences';
+  static const String about = '/profile/about';
+  static const String paymentHistory = '/profile/payment-history';
+  static const String subscriptions = '/profile/subscriptions';
 }

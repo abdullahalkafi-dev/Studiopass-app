@@ -14,6 +14,13 @@ import '../../features/main/screens/main_screen.dart';
 import '../../features/main/bindings/main_binding.dart';
 import '../../features/search/screens/search_screen.dart';
 import '../../features/search/bindings/search_binding.dart';
+import '../../features/profile/screens/profile_screen.dart';
+import '../../features/profile/screens/account_information_screen.dart';
+import '../../features/profile/screens/preferences_screen.dart';
+import '../../features/profile/screens/about_screen.dart';
+import '../../features/profile/screens/payment_history_screen.dart';
+import '../../features/profile/screens/subscriptions_screen.dart';
+import '../../features/profile/bindings/profile_binding.dart';
 
 class AppPages {
   static final List<GetPage> pages = [
@@ -51,6 +58,38 @@ class AppPages {
       name: AppRoutes.search,
       page: () => const SearchScreen(),
       binding: SearchBinding(),
+    ),
+    // Profile routes
+    GetPage(
+      name: AppRoutes.profile,
+      page: () => const ProfileScreen(),
+      binding: ProfileBinding(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
+      name: AppRoutes.accountInformation,
+      page: () => const AccountInformationScreen(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
+      name: AppRoutes.preferences,
+      page: () => const PreferencesScreen(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
+      name: AppRoutes.about,
+      page: () => const AboutScreen(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
+      name: AppRoutes.paymentHistory,
+      page: () => const PaymentHistoryScreen(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
+      name: AppRoutes.subscriptions,
+      page: () => const SubscriptionsScreen(),
+      transition: Transition.rightToLeft,
     ),
   ];
 }
