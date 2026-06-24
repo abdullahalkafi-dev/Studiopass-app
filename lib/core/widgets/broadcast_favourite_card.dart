@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../theme/app_colors.dart';
 import '../models/station_model.dart';
 
 class BroadcastFavouriteCard extends StatelessWidget {
@@ -14,13 +15,15 @@ class BroadcastFavouriteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
         width: 100.w,
         height: 100.h,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: colors.surface,
           borderRadius: BorderRadius.circular(20.r),
         ),
         clipBehavior: Clip.antiAlias,
@@ -29,9 +32,9 @@ class BroadcastFavouriteCard extends StatelessWidget {
                 station.logo!,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) =>
-                    Icon(Icons.radio, color: Colors.grey[400], size: 40.w),
+                    Icon(Icons.radio, color: colors.textSecondary, size: 40.w),
               )
-            : Icon(Icons.radio, color: Colors.grey[400], size: 40.w),
+            : Icon(Icons.radio, color: colors.textSecondary, size: 40.w),
       ),
     );
   }

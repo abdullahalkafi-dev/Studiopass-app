@@ -28,12 +28,14 @@ class CustomProgressDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Center(
       child: Container(
         width: 140.w,
         height: 140.w,
         decoration: BoxDecoration(
-          color: const Color(0xFF0F0F0F),
+          color: colors.surface,
           borderRadius: BorderRadius.circular(24.r),
         ),
         child: Column(
@@ -54,7 +56,7 @@ class CustomProgressDialog extends StatelessWidget {
                       child: CircularProgressIndicator(
                         strokeWidth: 4.w,
                         valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
-                        backgroundColor: Colors.white10,
+                        backgroundColor: colors.border,
                       ),
                       key: const ValueKey('loading'),
                     ),
@@ -64,7 +66,7 @@ class CustomProgressDialog extends StatelessWidget {
               Text(
                 message!,
                 style: TextStyle(
-                  color: Colors.white,
+                  color: colors.textPrimary,
                   fontSize: 14.sp,
                   fontWeight: FontWeight.w500,
                   decoration: TextDecoration.none,

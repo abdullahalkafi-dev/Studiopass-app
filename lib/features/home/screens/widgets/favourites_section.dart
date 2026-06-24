@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:get/get.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/models/station_model.dart';
+import '../../../../core/routes/app_routes.dart';
 import '../../../../core/widgets/broadcast_favourite_card.dart';
 
 class FavouritesSection extends StatelessWidget {
@@ -10,6 +13,7 @@ class FavouritesSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) return const SizedBox.shrink();
+    final colors = AppColorScheme.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -17,7 +21,7 @@ class FavouritesSection extends StatelessWidget {
         Text(
           'Favourites',
           style: TextStyle(
-            color: Colors.white,
+            color: colors.textPrimary,
             fontSize: 20.sp,
             fontWeight: FontWeight.bold,
           ),
@@ -30,7 +34,13 @@ class FavouritesSection extends StatelessWidget {
             itemCount: items.length,
             separatorBuilder: (context, index) => SizedBox(width: 16.w),
             itemBuilder: (context, index) {
-              return BroadcastFavouriteCard(station: items[index]);
+              return BroadcastFavouriteCard(
+                station: items[index],
+                onTap: () => Get.toNamed(
+                  AppRoutes.stationDetail,
+                  arguments: items[index],
+                ),
+              );
             },
           ),
         ),

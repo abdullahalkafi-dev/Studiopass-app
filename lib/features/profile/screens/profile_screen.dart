@@ -10,30 +10,31 @@ class ProfileScreen extends GetView<ProfileController> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () => controller.fetchProfile(),
           color: AppColors.primary,
-          backgroundColor: AppColors.cardBackground,
+          backgroundColor: colors.cardBackground,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Header
-                _buildHeader(),
+                _buildHeader(context),
                 SizedBox(height: 24.h),
                 // My Account Section
-                _buildSectionTitle('My Account'),
+                _buildSectionTitle(context, 'My Account'),
                 SizedBox(height: 12.h),
-                _buildAccountSection(),
+                _buildAccountSection(context),
                 SizedBox(height: 24.h),
                 // Settings Section
-                _buildSectionTitle('Settings'),
+                _buildSectionTitle(context, 'Settings'),
                 SizedBox(height: 12.h),
-                _buildSettingsSection(),
+                _buildSettingsSection(context),
                 SizedBox(height: 40.h),
               ],
             ),
@@ -43,7 +44,9 @@ class ProfileScreen extends GetView<ProfileController> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Obx(() {
       final user = controller.userProfile.value;
       return Container(
@@ -51,7 +54,7 @@ class ProfileScreen extends GetView<ProfileController> {
         margin: EdgeInsets.symmetric(horizontal: 16.w),
         padding: EdgeInsets.all(20.w),
         decoration: BoxDecoration(
-          color: AppColors.cardBackground,
+          color: colors.cardBackground,
           borderRadius: BorderRadius.circular(20.r),
         ),
         child: Row(
@@ -69,9 +72,9 @@ class ProfileScreen extends GetView<ProfileController> {
                   ? Image.network(
                       ProfileController.resolveAvatarUrl(user.avatar),
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _buildDefaultAvatar(),
+                      errorBuilder: (_, __, ___) => _buildDefaultAvatar(context),
                     )
-                  : _buildDefaultAvatar(),
+                  : _buildDefaultAvatar(context),
             ),
             SizedBox(width: 16.w),
             // Name
@@ -79,7 +82,7 @@ class ProfileScreen extends GetView<ProfileController> {
               child: Text(
                 user?.fullName != null && user!.fullName!.isNotEmpty ? user.fullName! : 'Hi, there',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: colors.textPrimary,
                   fontSize: 20.sp,
                   fontWeight: FontWeight.bold,
                 ),
@@ -91,20 +94,24 @@ class ProfileScreen extends GetView<ProfileController> {
     });
   }
 
-  Widget _buildDefaultAvatar() {
+  Widget _buildDefaultAvatar(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Container(
       color: AppColors.primary.withOpacity(0.3),
-      child: Icon(Icons.person, color: Colors.white, size: 32.w),
+      child: Icon(Icons.person, color: colors.textOnPrimary, size: 32.w),
     );
   }
 
-  Widget _buildSectionTitle(String title) {
+  Widget _buildSectionTitle(BuildContext context, String title) {
+    final colors = AppColorScheme.of(context);
+
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 16.w),
       child: Text(
         title,
         style: TextStyle(
-          color: Colors.white,
+          color: colors.textPrimary,
           fontSize: 20.sp,
           fontWeight: FontWeight.bold,
         ),
@@ -112,27 +119,31 @@ class ProfileScreen extends GetView<ProfileController> {
     );
   }
 
-  Widget _buildAccountSection() {
-    return _buildMenuCard([
+  Widget _buildAccountSection(BuildContext context) {
+    return _buildMenuCard(context, [
       _buildMenuItem(
+        context,
         icon: Icons.person_outline,
         title: 'Account Information',
         onTap: () => Get.toNamed(AppRoutes.accountInformation),
       ),
-      _buildDivider(),
+      _buildDivider(context),
       _buildMenuItem(
+        context,
         icon: Icons.subscriptions_outlined,
         title: 'Subscriptions',
         onTap: () => Get.toNamed(AppRoutes.subscriptions),
       ),
-      _buildDivider(),
+      _buildDivider(context),
       _buildMenuItem(
+        context,
         icon: Icons.history,
         title: 'Payment History',
         onTap: () => Get.toNamed(AppRoutes.paymentHistory),
       ),
-      _buildDivider(),
+      _buildDivider(context),
       _buildMenuItem(
+        context,
         icon: Icons.tune,
         title: 'Preferences',
         onTap: () => Get.toNamed(AppRoutes.preferences),
@@ -140,48 +151,56 @@ class ProfileScreen extends GetView<ProfileController> {
     ]);
   }
 
-  Widget _buildSettingsSection() {
-    return _buildMenuCard([
+  Widget _buildSettingsSection(BuildContext context) {
+    return _buildMenuCard(context, [
       _buildMenuItem(
+        context,
         icon: Icons.help_outline,
         title: 'Customer Care',
         onTap: () {},
       ),
-      _buildDivider(),
+      _buildDivider(context),
       _buildMenuItem(
+        context,
         icon: Icons.info_outline,
         title: 'About',
         onTap: () => Get.toNamed(AppRoutes.about),
       ),
-      _buildDivider(),
+      _buildDivider(context),
       _buildMenuItem(
+        context,
         icon: Icons.logout,
         title: 'Logout',
-        onTap: () => _showLogoutDialog(),
+        onTap: () => _showLogoutDialog(context),
         iconColor: Colors.redAccent,
         titleColor: Colors.redAccent,
       ),
     ]);
   }
 
-  Widget _buildMenuCard(List<Widget> children) {
+  Widget _buildMenuCard(BuildContext context, List<Widget> children) {
+    final colors = AppColorScheme.of(context);
+
     return Container(
       margin: EdgeInsets.symmetric(horizontal: 16.w),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: colors.cardBackground,
         borderRadius: BorderRadius.circular(20.r),
       ),
       child: Column(children: children),
     );
   }
 
-  Widget _buildMenuItem({
+  Widget _buildMenuItem(
+    BuildContext context, {
     required IconData icon,
     required String title,
     required VoidCallback onTap,
     Color? iconColor,
     Color? titleColor,
   }) {
+    final colors = AppColorScheme.of(context);
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(20.r),
@@ -203,7 +222,7 @@ class ProfileScreen extends GetView<ProfileController> {
               child: Text(
                 title,
                 style: TextStyle(
-                  color: titleColor ?? Colors.white,
+                  color: titleColor ?? colors.textPrimary,
                   fontSize: 16.sp,
                 ),
               ),
@@ -215,22 +234,26 @@ class ProfileScreen extends GetView<ProfileController> {
     );
   }
 
-  Widget _buildDivider() {
+  Widget _buildDivider(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Divider(
       height: 1,
-      color: Colors.white.withOpacity(0.05),
+      color: colors.divider,
       indent: 16.w,
       endIndent: 16.w,
     );
   }
 
-  void _showLogoutDialog() {
+  void _showLogoutDialog(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     Get.defaultDialog(
       title: 'Logout',
-      titleStyle: TextStyle(color: Colors.white, fontSize: 18.sp, fontWeight: FontWeight.bold),
+      titleStyle: TextStyle(color: colors.textPrimary, fontSize: 18.sp, fontWeight: FontWeight.bold),
       middleText: 'Are you sure you want to logout?',
-      middleTextStyle: TextStyle(color: AppColors.grey500, fontSize: 14.sp),
-      backgroundColor: AppColors.cardBackground,
+      middleTextStyle: TextStyle(color: colors.textSecondary, fontSize: 14.sp),
+      backgroundColor: colors.cardBackground,
       radius: 16.r,
       actions: [
         OutlinedButton(
@@ -240,7 +263,7 @@ class ProfileScreen extends GetView<ProfileController> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
             padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 12.h),
           ),
-          child: Text('Cancel', style: TextStyle(color: Colors.white)),
+          child: Text('Cancel', style: TextStyle(color: colors.textPrimary)),
         ),
         ElevatedButton(
           onPressed: () {
@@ -252,7 +275,7 @@ class ProfileScreen extends GetView<ProfileController> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
             padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 12.h),
           ),
-          child: Text('Logout', style: TextStyle(color: Colors.white)),
+          child: const Text('Logout', style: TextStyle(color: Colors.white)),
         ),
       ],
     );

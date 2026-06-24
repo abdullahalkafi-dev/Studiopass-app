@@ -8,18 +8,18 @@ class AboutScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: Colors.white),
+          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
           onPressed: () => Get.back(),
         ),
         title: Text(
           'About us',
-          style: TextStyle(color: Colors.white, fontSize: 18.sp, fontWeight: FontWeight.bold),
+          style: TextStyle(color: colors.textPrimary, fontSize: 18.sp, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
       ),
@@ -27,91 +27,91 @@ class AboutScreen extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 24.h),
         child: Column(
           children: [
-                // About Text Card
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.all(20.w),
-                  decoration: BoxDecoration(
-                    color: AppColors.cardBackground,
-                    borderRadius: BorderRadius.circular(20.r),
-                    border: Border.all(color: Colors.white.withOpacity(0.1)),
-                  ),
-                  child: Text(
-                    _aboutText,
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.9),
-                      fontSize: 14.sp,
-                      height: 1.6,
+            // About Text Card
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(20.w),
+              decoration: BoxDecoration(
+                color: colors.cardBackground,
+                borderRadius: BorderRadius.circular(20.r),
+                border: Border.all(color: colors.border),
+              ),
+              child: Text(
+                _aboutText,
+                style: TextStyle(
+                  color: colors.textPrimary,
+                  fontSize: 14.sp,
+                  height: 1.6,
+                ),
+                textAlign: TextAlign.justify,
+              ),
+            ),
+            SizedBox(height: 16.h),
+            // Platforms + Contact Card
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(20.w),
+              decoration: BoxDecoration(
+                color: colors.cardBackground,
+                borderRadius: BorderRadius.circular(20.r),
+                border: Border.all(color: colors.border),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Platforms
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Platforms:',
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 14.sp,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: 12.h),
+                        Row(
+                          children: [
+                            _buildSocialIcon(Icons.close, Colors.white), // Twitter/X placeholder
+                            SizedBox(width: 8.w),
+                            _buildSocialIcon(Icons.facebook, const Color(0xFF1877F2)),
+                            SizedBox(width: 8.w),
+                            _buildSocialIcon(Icons.business, const Color(0xFF0A66C2)), // LinkedIn
+                            SizedBox(width: 8.w),
+                            _buildSocialIcon(Icons.camera_alt, const Color(0xFFE4405F)), // Instagram
+                          ],
+                        ),
+                      ],
                     ),
-                    textAlign: TextAlign.justify,
                   ),
-                ),
-                SizedBox(height: 16.h),
-                // Platforms + Contact Card
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.all(20.w),
-                  decoration: BoxDecoration(
-                    color: AppColors.cardBackground,
-                    borderRadius: BorderRadius.circular(20.r),
-                    border: Border.all(color: Colors.white.withOpacity(0.1)),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Platforms
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Platforms:',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 14.sp,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            SizedBox(height: 12.h),
-                            Row(
-                              children: [
-                                _buildSocialIcon(Icons.close, Colors.white), // Twitter/X placeholder
-                                SizedBox(width: 8.w),
-                                _buildSocialIcon(Icons.facebook, Color(0xFF1877F2)),
-                                SizedBox(width: 8.w),
-                                _buildSocialIcon(Icons.business, Color(0xFF0A66C2)), // LinkedIn
-                                SizedBox(width: 8.w),
-                                _buildSocialIcon(Icons.camera_alt, Color(0xFFE4405F)), // Instagram
-                              ],
-                            ),
-                          ],
+                  SizedBox(width: 16.w),
+                  // Customer Care
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Customer care:',
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 14.sp,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                      SizedBox(width: 16.w),
-                      // Customer Care
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Customer care:',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 14.sp,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            SizedBox(height: 12.h),
-                            _buildContactRow('+235 8065445798'),
+                        SizedBox(height: 12.h),
+                            _buildContactRow(context, '+235 8065445798'),
                             SizedBox(height: 8.h),
-                            _buildContactRow('+235 8065445768'),
-                          ],
-                        ),
-                      ),
-                    ],
+                            _buildContactRow(context, '+235 8065445768'),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -129,7 +129,8 @@ class AboutScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildContactRow(String phone) {
+  Widget _buildContactRow(BuildContext context, String phone) {
+    final colors = AppColorScheme.of(context);
     return Row(
       children: [
         Icon(Icons.phone, color: AppColors.primary, size: 16.w),
@@ -137,7 +138,7 @@ class AboutScreen extends StatelessWidget {
         Text(
           phone,
           style: TextStyle(
-            color: Colors.white.withOpacity(0.8),
+            color: colors.textSecondary,
             fontSize: 13.sp,
           ),
         ),

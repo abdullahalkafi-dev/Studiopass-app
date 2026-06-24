@@ -11,19 +11,18 @@ class PreferencesScreen extends GetView<ProfileController> {
   @override
   Widget build(BuildContext context) {
     final themeController = Get.find<ThemeController>();
+    final colors = AppColorScheme.of(context);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: Colors.white),
+          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
           onPressed: () => Get.back(),
         ),
         title: Text(
           'Preferences',
-          style: TextStyle(color: Colors.white, fontSize: 18.sp, fontWeight: FontWeight.bold),
+          style: TextStyle(color: colors.textPrimary, fontSize: 18.sp, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
       ),
@@ -34,7 +33,7 @@ class PreferencesScreen extends GetView<ProfileController> {
             children: [
               SizedBox(height: 32.h),
               // Preferences Card
-              _buildPreferencesCard(themeController),
+              _buildPreferencesCard(context, themeController),
               SizedBox(height: 40.h),
               // Next Button
               SizedBox(
@@ -51,7 +50,7 @@ class PreferencesScreen extends GetView<ProfileController> {
                   child: Text(
                     'Next',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: colors.textOnPrimary,
                       fontSize: 18.sp,
                       fontWeight: FontWeight.bold,
                     ),
@@ -65,7 +64,9 @@ class PreferencesScreen extends GetView<ProfileController> {
     );
   }
 
-  Widget _buildPreferencesCard(ThemeController themeController) {
+  Widget _buildPreferencesCard(BuildContext context, ThemeController themeController) {
+    final colors = AppColorScheme.of(context);
+
     return Obx(() {
       final prefs = controller.userProfile.value?.preferences;
       final currentLanguage = prefs?.language ?? 'english';
@@ -73,7 +74,7 @@ class PreferencesScreen extends GetView<ProfileController> {
 
       return Container(
         decoration: BoxDecoration(
-          color: AppColors.cardBackground,
+          color: colors.cardBackground,
           borderRadius: BorderRadius.circular(20.r),
         ),
         child: Column(
@@ -87,7 +88,7 @@ class PreferencesScreen extends GetView<ProfileController> {
                     child: Text(
                       'Dark Mode',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: colors.textPrimary,
                         fontSize: 16.sp,
                       ),
                     ),
@@ -109,7 +110,7 @@ class PreferencesScreen extends GetView<ProfileController> {
             ),
             Divider(
               height: 1,
-              color: Colors.white.withOpacity(0.05),
+              color: colors.divider,
               indent: 16.w,
               endIndent: 16.w,
             ),
@@ -122,26 +123,26 @@ class PreferencesScreen extends GetView<ProfileController> {
                     child: Text(
                       'Language',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: colors.textPrimary,
                         fontSize: 16.sp,
                       ),
                     ),
                   ),
                   GestureDetector(
-                    onTap: () => _showLanguageDialog(currentLanguage),
+                    onTap: () => _showLanguageDialog(context, currentLanguage),
                     child: Row(
                       children: [
                         Text(
                           currentLanguage == 'swahili' ? 'Swahili' : 'English',
                           style: TextStyle(
-                            color: AppColors.grey500,
+                            color: colors.textSecondary,
                             fontSize: 14.sp,
                           ),
                         ),
                         SizedBox(width: 4.w),
                         Icon(
                           Icons.keyboard_arrow_down,
-                          color: AppColors.grey500,
+                          color: colors.textSecondary,
                           size: 24.w,
                         ),
                       ],
@@ -156,24 +157,28 @@ class PreferencesScreen extends GetView<ProfileController> {
     });
   }
 
-  void _showLanguageDialog(String currentLanguage) {
+  void _showLanguageDialog(BuildContext context, String currentLanguage) {
+    final colors = AppColorScheme.of(context);
+
     Get.defaultDialog(
       title: 'Select Language',
-      titleStyle: TextStyle(color: Colors.white, fontSize: 18.sp, fontWeight: FontWeight.bold),
-      backgroundColor: AppColors.cardBackground,
+      titleStyle: TextStyle(color: colors.textPrimary, fontSize: 18.sp, fontWeight: FontWeight.bold),
+      backgroundColor: colors.cardBackground,
       radius: 16.r,
       content: Column(
         children: [
-          _buildLanguageOption('English', 'english', currentLanguage),
+          _buildLanguageOption(context, 'English', 'english', currentLanguage),
           SizedBox(height: 8.h),
-          _buildLanguageOption('Swahili', 'swahili', currentLanguage),
+          _buildLanguageOption(context, 'Swahili', 'swahili', currentLanguage),
         ],
       ),
     );
   }
 
-  Widget _buildLanguageOption(String label, String value, String currentLanguage) {
+  Widget _buildLanguageOption(BuildContext context, String label, String value, String currentLanguage) {
+    final colors = AppColorScheme.of(context);
     final isSelected = currentLanguage == value;
+
     return GestureDetector(
       onTap: () {
         controller.updatePreferences(language: value);
@@ -186,13 +191,13 @@ class PreferencesScreen extends GetView<ProfileController> {
           color: isSelected ? AppColors.primary.withOpacity(0.2) : Colors.transparent,
           borderRadius: BorderRadius.circular(12.r),
           border: Border.all(
-            color: isSelected ? AppColors.primary : Colors.white.withOpacity(0.1),
+            color: isSelected ? AppColors.primary : colors.border,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? AppColors.primary : Colors.white,
+            color: isSelected ? AppColors.primary : colors.textPrimary,
             fontSize: 16.sp,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),

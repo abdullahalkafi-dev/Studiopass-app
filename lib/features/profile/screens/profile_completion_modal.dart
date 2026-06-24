@@ -21,6 +21,7 @@ class ProfileCompletionModal extends GetView<ProfileController> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
     final nameController = TextEditingController(
       text: controller.userProfile.value?.fullName ?? '',
     );
@@ -30,7 +31,7 @@ class ProfileCompletionModal extends GetView<ProfileController> {
       child: Container(
         height: Get.height * 0.7,
         decoration: BoxDecoration(
-          color: AppColors.cardBackground,
+          color: colors.cardBackground,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
         ),
         child: Column(
@@ -50,7 +51,7 @@ class ProfileCompletionModal extends GetView<ProfileController> {
             Text(
               'Complete Your Profile',
               style: TextStyle(
-                color: Colors.white,
+                color: colors.textPrimary,
                 fontSize: 22.sp,
                 fontWeight: FontWeight.bold,
               ),
@@ -62,7 +63,7 @@ class ProfileCompletionModal extends GetView<ProfileController> {
                 'Add your name and photo to personalize your experience',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: AppColors.grey500,
+                  color: colors.textSecondary,
                   fontSize: 14.sp,
                 ),
               ),
@@ -94,8 +95,8 @@ class ProfileCompletionModal extends GetView<ProfileController> {
                           ? Image.file(localFile, fit: BoxFit.cover)
                           : avatarUrl.isNotEmpty
                               ? Image.network(avatarUrl, fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => Icon(Icons.person, color: Colors.white, size: 48.w))
-                              : Icon(Icons.person, color: Colors.white, size: 48.w),
+                                  errorBuilder: (_, __, ___) => Icon(Icons.person, color: colors.textOnPrimary, size: 48.w))
+                              : Icon(Icons.person, color: colors.textOnPrimary, size: 48.w),
                     ),
                   Positioned(
                     bottom: 0,
@@ -106,9 +107,9 @@ class ProfileCompletionModal extends GetView<ProfileController> {
                       decoration: BoxDecoration(
                         color: AppColors.primary,
                         shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.cardBackground, width: 2),
+                        border: Border.all(color: colors.cardBackground, width: 2),
                       ),
-                      child: Icon(Icons.camera_alt, color: Colors.white, size: 16.w),
+                      child: Icon(Icons.camera_alt, color: colors.textOnPrimary, size: 16.w),
                     ),
                   ),
                 ],
@@ -121,19 +122,19 @@ class ProfileCompletionModal extends GetView<ProfileController> {
               padding: EdgeInsets.symmetric(horizontal: 32.w),
               child: TextField(
                 controller: nameController,
-                style: TextStyle(color: Colors.white, fontSize: 16.sp),
+                style: TextStyle(color: colors.textPrimary, fontSize: 16.sp),
                 decoration: InputDecoration(
                   hintText: 'Enter your name',
-                  hintStyle: TextStyle(color: AppColors.grey500),
+                  hintStyle: TextStyle(color: colors.textSecondary),
                   filled: true,
-                  fillColor: AppColors.surface,
+                  fillColor: colors.inputBackground,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12.r),
-                    borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+                    borderSide: BorderSide(color: colors.border),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12.r),
-                    borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+                    borderSide: BorderSide(color: colors.border),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12.r),
@@ -174,12 +175,12 @@ class ProfileCompletionModal extends GetView<ProfileController> {
                       ? SizedBox(
                           width: 24.w,
                           height: 24.w,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          child: CircularProgressIndicator(color: colors.textOnPrimary, strokeWidth: 2),
                         )
                       : Text(
                           'Save & Continue',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: colors.textOnPrimary,
                             fontSize: 18.sp,
                             fontWeight: FontWeight.bold,
                           ),

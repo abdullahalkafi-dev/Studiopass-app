@@ -8,18 +8,18 @@ class PaymentHistoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: Colors.white),
+          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
           onPressed: () => Get.back(),
         ),
         title: Text(
           'Payment History',
-          style: TextStyle(color: Colors.white, fontSize: 18.sp, fontWeight: FontWeight.bold),
+          style: TextStyle(color: colors.textPrimary, fontSize: 18.sp, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
       ),
@@ -28,19 +28,21 @@ class PaymentHistoryScreen extends StatelessWidget {
         itemCount: _mockPayments.length,
         itemBuilder: (context, index) {
           final payment = _mockPayments[index];
-          return _buildPaymentCard(payment);
+          return _buildPaymentCard(context, payment);
         },
       ),
     );
   }
 
-  Widget _buildPaymentCard(_PaymentItem payment) {
+  Widget _buildPaymentCard(BuildContext context, _PaymentItem payment) {
+    final colors = AppColorScheme.of(context);
     final isCancelled = payment.isCancelled;
+
     return Container(
       margin: EdgeInsets.only(bottom: 12.h),
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: colors.cardBackground,
         borderRadius: BorderRadius.circular(16.r),
       ),
       child: Row(
@@ -70,7 +72,7 @@ class PaymentHistoryScreen extends StatelessWidget {
                 Text(
                   payment.title,
                   style: TextStyle(
-                    color: Colors.white,
+                    color: colors.textPrimary,
                     fontSize: 15.sp,
                     fontWeight: FontWeight.w600,
                   ),
@@ -79,7 +81,7 @@ class PaymentHistoryScreen extends StatelessWidget {
                 Text(
                   'To ${payment.station}  ${payment.time}',
                   style: TextStyle(
-                    color: AppColors.grey500,
+                    color: colors.textSecondary,
                     fontSize: 13.sp,
                   ),
                 ),
@@ -90,7 +92,7 @@ class PaymentHistoryScreen extends StatelessWidget {
           Text(
             payment.amount,
             style: TextStyle(
-              color: Colors.white,
+              color: colors.textPrimary,
               fontSize: 16.sp,
               fontWeight: FontWeight.bold,
             ),

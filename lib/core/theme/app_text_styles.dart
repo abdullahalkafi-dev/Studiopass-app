@@ -3,7 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'app_colors.dart';
 
 class AppTextStyles {
-  // Heading Styles
+  // Legacy static getters (dark mode defaults, for use outside widget tree)
   static TextStyle get h1 => TextStyle(
     fontSize: 24.sp,
     fontWeight: FontWeight.bold,
@@ -23,7 +23,6 @@ class AppTextStyles {
     color: AppColors.textPrimary,
   );
 
-  // Body Styles
   static TextStyle get bodyLarge => TextStyle(
     fontSize: 16.sp,
     fontWeight: FontWeight.normal,
@@ -42,7 +41,6 @@ class AppTextStyles {
     color: AppColors.textSecondary,
   );
 
-  // Custom Styles
   static TextStyle get button => TextStyle(
     fontSize: 16.sp,
     fontWeight: FontWeight.bold,
@@ -55,4 +53,29 @@ class AppTextStyles {
     fontWeight: FontWeight.w400,
     color: AppColors.textSecondary,
   );
+
+  // Theme-aware helpers (use these in widgets)
+  static TextStyle h1Theme(BuildContext context) =>
+      Theme.of(context).textTheme.displayLarge!;
+
+  static TextStyle h2Theme(BuildContext context) =>
+      Theme.of(context).textTheme.displayMedium!;
+
+  static TextStyle h3Theme(BuildContext context) =>
+      Theme.of(context).textTheme.displaySmall!;
+
+  static TextStyle bodyLargeTheme(BuildContext context) =>
+      Theme.of(context).textTheme.bodyLarge!;
+
+  static TextStyle bodyMediumTheme(BuildContext context) =>
+      Theme.of(context).textTheme.bodyMedium!;
+
+  static TextStyle bodySmallTheme(BuildContext context) =>
+      Theme.of(context).textTheme.bodySmall!;
+
+  static TextStyle buttonTheme(BuildContext context) =>
+      Theme.of(context).textTheme.labelLarge!;
+
+  static TextStyle captionTheme(BuildContext context) =>
+      Theme.of(context).textTheme.labelSmall!;
 }

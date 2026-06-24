@@ -141,6 +141,35 @@ class ProfileController extends GetxController {
   Future<void> updatePreferences({String? theme, String? language}) async {
     isSaving.value = true;
     try {
+      // Always save locally first so theme persists even if API fails
+      if (theme != null) {
+        final currentPrefs = userProfile.value?.preferences;
+        final updatedLocalPrefs = {
+          'theme': theme,
+          'language': currentPrefs?.language ?? 'english',
+        };
+        await SharedPrefs.updateUserData({'preferences': updatedLocalPrefs});
+        if (userProfile.value != null) {
+          userProfile.value = userProfile.value!.copyWith(
+            preferences: UserPreferences.fromJson(updatedLocalPrefs),
+          );
+        }
+      }
+      if (language != null) {
+        final currentPrefs = userProfile.value?.preferences;
+        final updatedLocalPrefs = {
+          'theme': currentPrefs?.theme ?? 'dark',
+          'language': language,
+        };
+        await SharedPrefs.updateUserData({'preferences': updatedLocalPrefs});
+        if (userProfile.value != null) {
+          userProfile.value = userProfile.value!.copyWith(
+            preferences: UserPreferences.fromJson(updatedLocalPrefs),
+          );
+        }
+      }
+
+      // Then sync to API in background
       final body = <String, dynamic>{};
       if (theme != null) body['theme'] = theme;
       if (language != null) body['language'] = language;
@@ -154,11 +183,6 @@ class ProfileController extends GetxController {
             preferences: UserPreferences.fromJson(updatedPrefs),
           );
           await SharedPrefs.updateUserData({'preferences': updatedPrefs});
-          // Sync ThemeController
-          if (theme != null) {
-            final themeController = Get.find<ThemeController>();
-            themeController.setThemeMode(theme);
-          }
         }
       }
     } catch (e) {

@@ -3,7 +3,6 @@ import 'package:get/get.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
-import 'package:studiopass/core/theme/app_text_styles.dart';
 import 'package:studiopass/core/widgets/custom_button.dart';
 import '../controllers/login_controller.dart';
 
@@ -12,13 +11,14 @@ class LoginScreen extends GetView<LoginController> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Scaffold(
-      backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
           onPressed: () => Get.back(),
         ),
       ),
@@ -30,8 +30,8 @@ class LoginScreen extends GetView<LoginController> {
             SizedBox(height: 20.h),
             Text(
               "Enter Your Mobile Number",
-              style: AppTextStyles.h1.copyWith(
-                color: Colors.white,
+              style: TextStyle(
+                color: colors.textPrimary,
                 fontSize: 28.sp,
                 fontWeight: FontWeight.bold,
               ),
@@ -41,7 +41,7 @@ class LoginScreen extends GetView<LoginController> {
             RichText(
               textAlign: TextAlign.center,
               text: TextSpan(
-                style: AppTextStyles.bodyMedium.copyWith(color: Colors.white70),
+                style: TextStyle(color: colors.textSecondary, fontSize: 14.sp),
                 children: [
                   const TextSpan(
                     text: "Studio Pass will need to verify your phone number. ",
@@ -60,13 +60,13 @@ class LoginScreen extends GetView<LoginController> {
               absorbing: controller.isLoadingLocation.value,
               child: controller.isLoadingLocation.value
                 ? Shimmer.fromColors(
-                    baseColor: Colors.white10,
-                    highlightColor: Colors.white24,
+                    baseColor: colors.skeleton,
+                    highlightColor: colors.skeleton.withOpacity(0.5),
                     child: Container(
                       width: 150.w,
                       height: 20.h,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: colors.skeleton,
                         borderRadius: BorderRadius.circular(4.r),
                       ),
                     ),
@@ -80,8 +80,9 @@ class LoginScreen extends GetView<LoginController> {
                         SizedBox(width: 4.w),
                         Text(
                           controller.selectedCountry.value?.name ?? "Select Country",
-                          style: AppTextStyles.bodyLarge.copyWith(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 16.sp,
                             decoration: TextDecoration.underline,
                           ),
                         ),
@@ -99,17 +100,17 @@ class LoginScreen extends GetView<LoginController> {
                 child: Container(
                   height: 56.h,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF1A1D2E),
+                    color: colors.inputBackground,
                     borderRadius: BorderRadius.circular(12.r),
                     border: Border.all(color: AppColors.primary.withOpacity(0.5)),
                   ),
                   child: controller.isLoadingLocation.value
                     ? Shimmer.fromColors(
-                        baseColor: Colors.white10,
-                        highlightColor: Colors.white24,
+                        baseColor: colors.skeleton,
+                        highlightColor: colors.skeleton.withOpacity(0.5),
                         child: Container(
                           decoration: BoxDecoration(
-                            color: Colors.white10,
+                            color: colors.skeleton,
                             borderRadius: BorderRadius.circular(12.r),
                           ),
                         ),
@@ -125,25 +126,34 @@ class LoginScreen extends GetView<LoginController> {
                                 children: [
                                   Text(
                                     "+${controller.selectedCountry.value?.phoneCode ?? '1'}",
-                                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                                    style: TextStyle(
+                                      color: colors.textPrimary,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                   Icon(Icons.arrow_drop_down, color: AppColors.primary),
                                 ],
                               ),
                             ),
                           ),
-                          VerticalDivider(color: Colors.white12, thickness: 1, indent: 12.h, endIndent: 12.h),
+                          VerticalDivider(
+                            color: colors.border,
+                            thickness: 1,
+                            indent: 12.h,
+                            endIndent: 12.h,
+                          ),
                           // Phone Number Field
                           Expanded(
                             child: TextFormField(
                               controller: controller.phoneController,
                               keyboardType: TextInputType.phone,
-                              style: const TextStyle(color: Colors.white, fontSize: 18),
-                              decoration: const InputDecoration(
+                              style: TextStyle(color: colors.textPrimary, fontSize: 18),
+                              decoration: InputDecoration(
                                 hintText: 'Mobile Number',
-                                hintStyle: TextStyle(color: Colors.white38),
+                                hintStyle: TextStyle(color: colors.textSecondary),
                                 border: InputBorder.none,
-                                contentPadding: EdgeInsets.symmetric(horizontal: 16),
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                               ),
                             ),
                           ),
@@ -156,7 +166,7 @@ class LoginScreen extends GetView<LoginController> {
             SizedBox(height: 32.h),
             Text(
               "We will send you a confirmation code via sms.",
-              style: AppTextStyles.bodyMedium.copyWith(color: Colors.white70),
+              style: TextStyle(color: colors.textSecondary, fontSize: 14.sp),
             ),
 
             const Spacer(),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/routes/app_routes.dart';
 import '../../../core/widgets/broadcast_item_card.dart';
 import '../controllers/global_search_controller.dart';
 
@@ -10,22 +11,22 @@ class SearchScreen extends GetView<GlobalSearchController> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Scaffold(
-      backgroundColor: Colors.black,
       appBar: AppBar(
-        backgroundColor: Colors.black,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
           onPressed: () => Get.back(),
         ),
         title: TextField(
           autofocus: true,
-          style: TextStyle(color: Colors.white, fontSize: 16.sp),
+          style: TextStyle(color: colors.textPrimary, fontSize: 16.sp),
           onChanged: controller.updateQuery,
           decoration: InputDecoration(
             hintText: 'Search radios, tvs, channels...',
-            hintStyle: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 16.sp),
+            hintStyle: TextStyle(color: colors.textSecondary, fontSize: 16.sp),
             border: InputBorder.none,
           ),
         ),
@@ -34,14 +35,14 @@ class SearchScreen extends GetView<GlobalSearchController> {
         children: [
           SizedBox(height: 10.h),
           // Category Chips
-          _buildCategoryChips(),
+          _buildCategoryChips(context),
           SizedBox(height: 20.h),
           // Results
           Expanded(
             child: Obx(() {
               final results = controller.filteredResults;
               if (results.isEmpty) {
-                return _buildEmptyState();
+                return _buildEmptyState(context);
               }
               return ListView.separated(
                 padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
@@ -51,6 +52,10 @@ class SearchScreen extends GetView<GlobalSearchController> {
                   return BroadcastItemCard(
                     station: results[index],
                     showTypeBadge: true,
+                    onTap: () => Get.toNamed(
+                      AppRoutes.stationDetail,
+                      arguments: results[index],
+                    ),
                   );
                 },
               );
@@ -61,8 +66,10 @@ class SearchScreen extends GetView<GlobalSearchController> {
     );
   }
 
-  Widget _buildCategoryChips() {
+  Widget _buildCategoryChips(BuildContext context) {
+    final colors = AppColorScheme.of(context);
     final categories = ['All', 'Radios', 'TVs', 'Channels'];
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: EdgeInsets.symmetric(horizontal: 16.w),
@@ -78,10 +85,10 @@ class SearchScreen extends GetView<GlobalSearchController> {
                 onSelected: (selected) {
                   if (selected) controller.updateCategory(cat);
                 },
-                backgroundColor: Colors.white.withOpacity(0.1),
+                backgroundColor: colors.border,
                 selectedColor: AppColors.primary,
                 labelStyle: TextStyle(
-                  color: isSelected ? Colors.white : Colors.white70,
+                  color: isSelected ? colors.textOnPrimary : colors.textSecondary,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                 ),
                 shape: RoundedRectangleBorder(
@@ -96,7 +103,9 @@ class SearchScreen extends GetView<GlobalSearchController> {
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -104,7 +113,7 @@ class SearchScreen extends GetView<GlobalSearchController> {
           Icon(
             Icons.search_off,
             size: 64.sp,
-            color: Colors.white.withOpacity(0.2),
+            color: colors.textSecondary.withOpacity(0.3),
           ),
           SizedBox(height: 16.h),
           Text(
@@ -112,7 +121,7 @@ class SearchScreen extends GetView<GlobalSearchController> {
                 ? 'Type something to search'
                 : 'No results found',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.5),
+              color: colors.textSecondary,
               fontSize: 16.sp,
             ),
           ),

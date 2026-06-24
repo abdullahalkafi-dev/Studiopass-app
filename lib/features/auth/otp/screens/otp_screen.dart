@@ -3,7 +3,6 @@ import 'package:get/get.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:pinput/pinput.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
-import 'package:studiopass/core/theme/app_text_styles.dart';
 import 'package:studiopass/core/widgets/custom_button.dart';
 import '../controllers/otp_controller.dart';
 
@@ -12,27 +11,28 @@ class OtpScreen extends GetView<OtpController> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     final defaultPinTheme = PinTheme(
       width: 72.w,
       height: 72.h,
       textStyle: TextStyle(
         fontSize: 24.sp,
-        color: Colors.black,
+        color: colors.textPrimary,
         fontWeight: FontWeight.bold,
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(16.r),
       ),
     );
 
     return Scaffold(
-      backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
           onPressed: () => Get.back(),
         ),
       ),
@@ -44,8 +44,8 @@ class OtpScreen extends GetView<OtpController> {
             SizedBox(height: 20.h),
             Text(
               "Enter 4-digit code",
-              style: AppTextStyles.h1.copyWith(
-                color: Colors.white,
+              style: TextStyle(
+                color: colors.textPrimary,
                 fontSize: 32.sp,
                 fontWeight: FontWeight.bold,
               ),
@@ -53,7 +53,7 @@ class OtpScreen extends GetView<OtpController> {
             SizedBox(height: 16.h),
             RichText(
               text: TextSpan(
-                style: AppTextStyles.bodyLarge.copyWith(color: Colors.white70),
+                style: TextStyle(color: colors.textSecondary, fontSize: 16.sp),
                 children: [
                   const TextSpan(text: "We sent a verification code to your number "),
                   TextSpan(
@@ -87,7 +87,7 @@ class OtpScreen extends GetView<OtpController> {
             Center(
               child: Obx(() => RichText(
                 text: TextSpan(
-                  style: AppTextStyles.bodyMedium.copyWith(color: Colors.white70),
+                  style: TextStyle(color: colors.textSecondary, fontSize: 14.sp),
                   children: [
                     const TextSpan(text: "Didn't receive code? "),
                     WidgetSpan(

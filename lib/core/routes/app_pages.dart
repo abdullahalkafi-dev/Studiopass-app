@@ -14,6 +14,7 @@ import '../../features/main/screens/main_screen.dart';
 import '../../features/main/bindings/main_binding.dart';
 import '../../features/search/screens/search_screen.dart';
 import '../../features/search/bindings/search_binding.dart';
+import '../../features/station/screens/station_detail_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/account_information_screen.dart';
 import '../../features/profile/screens/preferences_screen.dart';
@@ -58,6 +59,12 @@ class AppPages {
       name: AppRoutes.search,
       page: () => const SearchScreen(),
       binding: SearchBinding(),
+    ),
+    // Station detail
+    GetPage(
+      name: AppRoutes.stationDetail,
+      page: () => const StationDetailScreen(),
+      transition: Transition.rightToLeft,
     ),
     // Profile routes
     GetPage(

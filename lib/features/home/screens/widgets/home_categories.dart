@@ -14,12 +14,14 @@ class HomeCategories extends GetView<HomeController> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           _buildCategory(
+            context,
             'Radios',
             controller.selectedCategoryIndex.value == 0,
             0,
           ),
-          _buildCategory('TVs', controller.selectedCategoryIndex.value == 1, 1),
+          _buildCategory(context, 'TVs', controller.selectedCategoryIndex.value == 1, 1),
           _buildCategory(
+            context,
             'Channels',
             controller.selectedCategoryIndex.value == 2,
             2,
@@ -29,14 +31,16 @@ class HomeCategories extends GetView<HomeController> {
     );
   }
 
-  Widget _buildCategory(String label, bool isSelected, int index) {
+  Widget _buildCategory(BuildContext context, String label, bool isSelected, int index) {
+    final colors = AppColorScheme.of(context);
+
     return GestureDetector(
       onTap: () => controller.changeCategoryIndex(index),
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 10.h),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFF003D5B).withOpacity(0.3)
+              ? AppColors.primary.withOpacity(0.15)
               : Colors.transparent,
           border: isSelected
               ? Border.all(color: AppColors.primary, width: 2)
@@ -46,7 +50,7 @@ class HomeCategories extends GetView<HomeController> {
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? Colors.white : AppColors.unselectedTab,
+            color: isSelected ? colors.textPrimary : colors.textSecondary,
             fontSize: 16.sp,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
           ),

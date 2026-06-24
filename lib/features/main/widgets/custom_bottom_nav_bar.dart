@@ -10,17 +10,19 @@ class CustomBottomNavBar extends GetView<MainController> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Container(
       height: 90.h,
       decoration: BoxDecoration(
-        color: Colors.black,
+        color: colors.navBackground,
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(30.r),
           topRight: Radius.circular(30.r),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.white.withOpacity(0.05),
+            color: colors.divider,
             blurRadius: 10,
             offset: const Offset(0, -2),
           ),
@@ -30,19 +32,21 @@ class CustomBottomNavBar extends GetView<MainController> {
         () => Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _buildNavItem(0, 'Home', 'assets/svgs/bottom_navs/home_icon.svg'),
-            _buildNavItem(1, 'Chat', 'assets/svgs/bottom_navs/chat_icon.svg'),
-            _buildNavItem(2, 'Status', 'assets/svgs/bottom_navs/status_icon.svg'),
-            _buildNavItem(3, 'Call', 'assets/svgs/bottom_navs/call_icon.svg'),
-            _buildNavItem(4, 'More', 'assets/svgs/bottom_navs/more_icon.svg'),
+            _buildNavItem(context, 0, 'Home', 'assets/svgs/bottom_navs/home_icon.svg'),
+            _buildNavItem(context, 1, 'Chat', 'assets/svgs/bottom_navs/chat_icon.svg'),
+            _buildNavItem(context, 2, 'Status', 'assets/svgs/bottom_navs/status_icon.svg'),
+            _buildNavItem(context, 3, 'Call', 'assets/svgs/bottom_navs/call_icon.svg'),
+            _buildNavItem(context, 4, 'More', 'assets/svgs/bottom_navs/more_icon.svg'),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildNavItem(int index, String label, String iconPath) {
+  Widget _buildNavItem(BuildContext context, int index, String label, String iconPath) {
+    final colors = AppColorScheme.of(context);
     bool isSelected = controller.selectedIndex.value == index;
+
     return GestureDetector(
       onTap: () => controller.changeTabIndex(index),
       behavior: HitTestBehavior.opaque,
@@ -50,7 +54,7 @@ class CustomBottomNavBar extends GetView<MainController> {
         width: 65.w,
         padding: EdgeInsets.symmetric(vertical: 8.h),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.navSelectedBg : Colors.transparent,
+          color: isSelected ? AppColors.navSelectedBg.withOpacity(0.3) : Colors.transparent,
           borderRadius: BorderRadius.circular(16.r),
         ),
         child: Column(
@@ -59,7 +63,7 @@ class CustomBottomNavBar extends GetView<MainController> {
             SvgPicture.asset(
               iconPath,
               colorFilter: ColorFilter.mode(
-                isSelected ? AppColors.primary : AppColors.navUnselected,
+                isSelected ? AppColors.primary : colors.textSecondary,
                 BlendMode.srcIn,
               ),
               width: 24.w,
@@ -69,7 +73,7 @@ class CustomBottomNavBar extends GetView<MainController> {
             Text(
               label,
               style: TextStyle(
-                color: isSelected ? AppColors.primary : AppColors.navUnselected,
+                color: isSelected ? AppColors.primary : colors.textSecondary,
                 fontSize: 12.sp,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
               ),

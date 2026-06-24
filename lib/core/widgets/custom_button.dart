@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_text_styles.dart';
 
 class CustomButton extends StatelessWidget {
   final String text;
@@ -27,6 +26,9 @@ class CustomButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+    final effectiveTextColor = textColor ?? colors.textOnPrimary;
+
     return SizedBox(
       width: width ?? double.infinity,
       height: height ?? 50.h,
@@ -34,7 +36,7 @@ class CustomButton extends StatelessWidget {
         onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: backgroundColor ?? AppColors.primary,
-          foregroundColor: textColor ?? Colors.white,
+          foregroundColor: effectiveTextColor,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(borderRadius ?? 16.r),
           ),
@@ -46,15 +48,18 @@ class CustomButton extends StatelessWidget {
               ? SizedBox(
                   width: 20.w,
                   height: 20.w,
-                  child: const CircularProgressIndicator(
-                    color: Colors.white,
+                  child: CircularProgressIndicator(
+                    color: effectiveTextColor,
                     strokeWidth: 2,
                   ),
                 )
               : Text(
                   text,
-                  style: AppTextStyles.button.copyWith(
-                    color: textColor ?? Colors.white,
+                  style: TextStyle(
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.bold,
+                    color: effectiveTextColor,
+                    letterSpacing: 1.25,
                   ),
                 ),
         ),

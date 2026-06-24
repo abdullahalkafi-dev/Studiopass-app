@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:get/get.dart';
+import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/models/station_model.dart';
 import 'package:studiopass/core/widgets/broadcast_item_card.dart';
+import 'package:studiopass/core/routes/app_routes.dart';
 
 class StationsSection extends StatelessWidget {
   final String title;
@@ -18,6 +21,7 @@ class StationsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (stations.isEmpty) return const SizedBox.shrink();
+    final colors = AppColorScheme.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -25,7 +29,7 @@ class StationsSection extends StatelessWidget {
         Text(
           title,
           style: TextStyle(
-            color: Colors.white,
+            color: colors.textPrimary,
             fontSize: 20.sp,
             fontWeight: FontWeight.bold,
           ),
@@ -42,6 +46,10 @@ class StationsSection extends StatelessWidget {
             return BroadcastItemCard(
               station: station,
               actionText: 'Message',
+              onTap: () => Get.toNamed(
+                AppRoutes.stationDetail,
+                arguments: station,
+              ),
               onFollowTap: onFollowTap != null
                   ? () => onFollowTap!(station.id)
                   : null,

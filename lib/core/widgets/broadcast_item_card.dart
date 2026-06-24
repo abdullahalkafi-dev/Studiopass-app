@@ -21,14 +21,16 @@ class BroadcastItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: EdgeInsets.all(8.w),
         decoration: BoxDecoration(
-          color: AppColors.cardBackground,
+          color: colors.cardBackground,
           borderRadius: BorderRadius.circular(15.r),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+          border: Border.all(color: colors.border),
         ),
         child: Row(
           children: [
@@ -37,7 +39,7 @@ class BroadcastItemCard extends StatelessWidget {
               width: 84.w,
               height: 84.w,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: colors.surface,
                 borderRadius: BorderRadius.circular(15.r),
               ),
               clipBehavior: Clip.antiAlias,
@@ -47,9 +49,9 @@ class BroadcastItemCard extends StatelessWidget {
                       station.logo!,
                       fit: BoxFit.contain,
                       errorBuilder: (context, error, stackTrace) =>
-                          const Icon(Icons.broken_image, color: Colors.grey),
+                          Icon(Icons.broken_image, color: colors.textSecondary),
                     )
-                  : Icon(Icons.radio, color: Colors.grey[400], size: 40.w),
+                  : Icon(Icons.radio, color: colors.textSecondary, size: 40.w),
             ),
             SizedBox(width: 16.w),
             // Info Section
@@ -63,7 +65,7 @@ class BroadcastItemCard extends StatelessWidget {
                         child: Text(
                           station.name,
                           style: TextStyle(
-                            color: Colors.white,
+                            color: colors.textPrimary,
                             fontSize: 18.sp,
                             fontWeight: FontWeight.bold,
                           ),
@@ -74,7 +76,7 @@ class BroadcastItemCard extends StatelessWidget {
                         SizedBox(width: 6.w),
                         Icon(
                           Icons.verified,
-                          color: const Color(0xFF00B2FF),
+                          color: AppColors.primary,
                           size: 18.sp,
                         ),
                       ],
@@ -111,7 +113,7 @@ class BroadcastItemCard extends StatelessWidget {
                         ? 'ON AIR: ${station.category}'
                         : station.category,
                     style: TextStyle(
-                      color: AppColors.unselectedTab,
+                      color: colors.textSecondary,
                       fontSize: 12.sp,
                     ),
                   ),
@@ -123,9 +125,9 @@ class BroadcastItemCard extends StatelessWidget {
                       vertical: 8.h,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF003D5B).withOpacity(0.2),
+                      color: AppColors.primary.withOpacity(0.1),
                       border: Border.all(
-                        color: const Color(0xFF00B2FF),
+                        color: AppColors.primary,
                         width: 1.5,
                       ),
                       borderRadius: BorderRadius.circular(10.r),
@@ -136,7 +138,7 @@ class BroadcastItemCard extends StatelessWidget {
                         Text(
                           actionText ?? 'Message',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: AppColors.primary,
                             fontSize: 13.sp,
                             fontWeight: FontWeight.bold,
                           ),
@@ -146,7 +148,7 @@ class BroadcastItemCard extends StatelessWidget {
                           actionText == 'Vote'
                               ? Icons.how_to_vote_outlined
                               : Icons.chat_bubble_outline,
-                          color: const Color(0xFF00B2FF),
+                          color: AppColors.primary,
                           size: 16.sp,
                         ),
                       ],
@@ -178,7 +180,7 @@ class BroadcastItemCard extends StatelessWidget {
                         key: ValueKey<bool>(station.isFollowing),
                         color: station.isFollowing
                             ? Colors.redAccent
-                            : AppColors.unselectedTab.withOpacity(0.5),
+                            : colors.textSecondary,
                         size: 32.sp,
                       ),
                     ),
@@ -188,7 +190,7 @@ class BroadcastItemCard extends StatelessWidget {
                       style: TextStyle(
                         color: station.isFollowing
                             ? Colors.redAccent
-                            : AppColors.unselectedTab,
+                            : colors.textSecondary,
                         fontSize: 13.sp,
                         fontWeight: station.isFollowing
                             ? FontWeight.bold

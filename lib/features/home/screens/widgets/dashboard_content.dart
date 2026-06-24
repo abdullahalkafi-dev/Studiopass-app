@@ -49,7 +49,7 @@ class DashboardContent extends GetView<HomeController> {
                 SizedBox(height: 10.h),
                 const HomeBanner(),
                 SizedBox(height: 10.h),
-                Obx(() => _buildTabContent()),
+                Obx(() => _buildTabContent(context)),
                 SizedBox(height: 100.h), // Extra space for bottom nav
               ],
             ),
@@ -59,17 +59,19 @@ class DashboardContent extends GetView<HomeController> {
     );
   }
 
-  Widget _buildTabContent() {
+  Widget _buildTabContent(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     switch (controller.selectedCategoryIndex.value) {
       case 0: // Radios
         if (controller.isLoadingRadios.value) {
           return const Center(child: CircularProgressIndicator());
         }
         if (controller.radioList.isEmpty) {
-          return const Center(
+          return Center(
             child: Text(
               "No Radios found",
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: colors.textPrimary),
             ),
           );
         }
@@ -93,8 +95,8 @@ class DashboardContent extends GetView<HomeController> {
           return const Center(child: CircularProgressIndicator());
         }
         if (controller.tvList.isEmpty) {
-          return const Center(
-            child: Text("No TVs found", style: TextStyle(color: Colors.white)),
+          return Center(
+            child: Text("No TVs found", style: TextStyle(color: colors.textPrimary)),
           );
         }
 
@@ -117,10 +119,10 @@ class DashboardContent extends GetView<HomeController> {
           return const Center(child: CircularProgressIndicator());
         }
         if (controller.channelsList.isEmpty) {
-          return const Center(
+          return Center(
             child: Text(
               "No channels found",
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: colors.textPrimary),
             ),
           );
         }

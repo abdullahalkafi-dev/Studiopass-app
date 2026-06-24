@@ -11,7 +11,6 @@ class MainScreen extends GetView<MainController> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
       body: Obx(
         () => IndexedStack(
           index: controller.selectedIndex.value,
@@ -32,7 +31,7 @@ class MainScreen extends GetView<MainController> {
     return Center(
       child: Text(
         title,
-        style: const TextStyle(color: Colors.white, fontSize: 24),
+        style: const TextStyle(fontSize: 24),
       ),
     );
   }

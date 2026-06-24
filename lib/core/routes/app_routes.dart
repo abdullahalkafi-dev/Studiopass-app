@@ -7,6 +7,9 @@ abstract class AppRoutes {
   static const String otp = '/otp';
   static const String search = '/search';
 
+  // Station
+  static const String stationDetail = '/station/:id';
+
   // Profile
   static const String profile = '/profile';
   static const String accountInformation = '/profile/account-information';

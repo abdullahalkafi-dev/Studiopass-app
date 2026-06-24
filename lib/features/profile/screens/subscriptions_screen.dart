@@ -8,18 +8,18 @@ class SubscriptionsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: Colors.white),
+          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
           onPressed: () => Get.back(),
         ),
         title: Text(
           'Subscription Bundles',
-          style: TextStyle(color: Colors.white, fontSize: 18.sp, fontWeight: FontWeight.bold),
+          style: TextStyle(color: colors.textPrimary, fontSize: 18.sp, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
       ),
@@ -28,27 +28,29 @@ class SubscriptionsScreen extends StatelessWidget {
         child: Column(
           children: [
             // Banner
-            _buildBanner(),
+            _buildBanner(context),
             SizedBox(height: 24.h),
             // Select Package Title
             Text(
               'Select Package',
               style: TextStyle(
-                color: Colors.white,
+                color: colors.textPrimary,
                 fontSize: 20.sp,
                 fontWeight: FontWeight.bold,
               ),
             ),
             SizedBox(height: 24.h),
             // Package Grid
-            _buildPackageGrid(),
+            _buildPackageGrid(context),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildBanner() {
+  Widget _buildBanner(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(vertical: 24.h, horizontal: 20.w),
@@ -65,7 +67,7 @@ class SubscriptionsScreen extends StatelessWidget {
           Text(
             'STUDIO PASS',
             style: TextStyle(
-              color: Colors.white,
+              color: colors.textOnPrimary,
               fontSize: 24.sp,
               fontWeight: FontWeight.bold,
               letterSpacing: 2,
@@ -75,7 +77,7 @@ class SubscriptionsScreen extends StatelessWidget {
           Text(
             'Subscription Plans',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.9),
+              color: colors.textOnPrimary.withOpacity(0.9),
               fontSize: 16.sp,
             ),
           ),
@@ -84,7 +86,7 @@ class SubscriptionsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildPackageGrid() {
+  Widget _buildPackageGrid(BuildContext context) {
     final packages = [
       _Package(price: '500UGX', messages: '3 Messages', calls: null),
       _Package(price: '1000UGX', messages: '5 Messages', calls: '3 mins Calls'),
@@ -103,18 +105,20 @@ class SubscriptionsScreen extends StatelessWidget {
       ),
       itemCount: packages.length,
       itemBuilder: (context, index) {
-        return _buildPackageCard(packages[index]);
+        return _buildPackageCard(context, packages[index]);
       },
     );
   }
 
-  Widget _buildPackageCard(_Package package) {
+  Widget _buildPackageCard(BuildContext context, _Package package) {
+    final colors = AppColorScheme.of(context);
+
     return Container(
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: colors.cardBackground,
         borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        border: Border.all(color: colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -123,7 +127,7 @@ class SubscriptionsScreen extends StatelessWidget {
           Text(
             package.price,
             style: TextStyle(
-              color: Colors.white,
+              color: colors.textPrimary,
               fontSize: 18.sp,
               fontWeight: FontWeight.bold,
             ),
@@ -133,7 +137,7 @@ class SubscriptionsScreen extends StatelessWidget {
           Text(
             'Benefits',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.7),
+              color: colors.textSecondary,
               fontSize: 14.sp,
             ),
           ),
@@ -141,7 +145,7 @@ class SubscriptionsScreen extends StatelessWidget {
           Text(
             package.messages,
             style: TextStyle(
-              color: Colors.white,
+              color: colors.textPrimary,
               fontSize: 14.sp,
             ),
           ),
@@ -150,7 +154,7 @@ class SubscriptionsScreen extends StatelessWidget {
             Text(
               package.calls!,
               style: TextStyle(
-                color: Colors.white,
+                color: colors.textPrimary,
                 fontSize: 14.sp,
               ),
             ),
@@ -171,7 +175,7 @@ class SubscriptionsScreen extends StatelessWidget {
               child: Text(
                 'PAY NOW',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: colors.textOnPrimary,
                   fontSize: 13.sp,
                   fontWeight: FontWeight.bold,
                 ),

@@ -6,6 +6,7 @@ import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/core/services/location_service.dart';
 import 'package:studiopass/core/services/api_service.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
+import 'package:studiopass/core/theme/app_colors.dart';
 
 class LoginController extends GetxController {
   final phoneController = TextEditingController();
@@ -39,24 +40,26 @@ class LoginController extends GetxController {
   }
 
   void selectCountry(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     showCountryPicker(
       context: context,
       showPhoneCode: true,
       countryListTheme: CountryListThemeData(
-        backgroundColor: const Color(0xFF1A1D2E),
-        textStyle: const TextStyle(color: Colors.white, fontSize: 16),
-        searchTextStyle: const TextStyle(color: Colors.white, fontSize: 16),
+        backgroundColor: colors.cardBackground,
+        textStyle: TextStyle(color: colors.textPrimary, fontSize: 16),
+        searchTextStyle: TextStyle(color: colors.textPrimary, fontSize: 16),
         borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
         inputDecoration: InputDecoration(
           hintText: 'Search country',
-          hintStyle: const TextStyle(color: Colors.white38),
-          prefixIcon: const Icon(Icons.search, color: Colors.white38),
+          hintStyle: TextStyle(color: colors.textSecondary),
+          prefixIcon: Icon(Icons.search, color: colors.textSecondary),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12.r),
             borderSide: BorderSide.none,
           ),
           filled: true,
-          fillColor: Colors.white10,
+          fillColor: colors.inputBackground,
         ),
       ),
       onSelect: (Country country) {

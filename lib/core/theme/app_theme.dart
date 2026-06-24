@@ -1,79 +1,214 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
-import 'app_text_styles.dart';
 
 class AppTheme {
+  // Light Theme
   static ThemeData lightTheme = ThemeData(
     useMaterial3: true,
-    brightness: Brightness.dark, // Changed to dark because the background is dark
+    brightness: Brightness.light,
     primaryColor: AppColors.primary,
-    scaffoldBackgroundColor: AppColors.background,
-    colorScheme: const ColorScheme.dark( // Use dark scheme as base
+    scaffoldBackgroundColor: AppColorScheme.light.background,
+    colorScheme: ColorScheme.light(
       primary: AppColors.primary,
       secondary: AppColors.secondary,
-      surface: AppColors.surface,
+      surface: AppColorScheme.light.surface,
       error: AppColors.error,
-      onPrimary: AppColors.textOnPrimary,
-      onSurface: AppColors.textPrimary,
+      onPrimary: AppColorScheme.light.textOnPrimary,
+      onSurface: AppColorScheme.light.textPrimary,
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColorScheme.light.surface,
       elevation: 0,
       centerTitle: true,
-      titleTextStyle: AppTextStyles.h2.copyWith(color: AppColors.textPrimary),
-      iconTheme: const IconThemeData(color: AppColors.textPrimary),
+      titleTextStyle: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        color: AppColorScheme.light.textPrimary,
+      ),
+      iconTheme: IconThemeData(color: AppColorScheme.light.textPrimary),
     ),
     textTheme: TextTheme(
-      displayLarge: AppTextStyles.h1,
-      displayMedium: AppTextStyles.h2,
-      displaySmall: AppTextStyles.h3,
-      headlineLarge: AppTextStyles.h1,
-      headlineMedium: AppTextStyles.h2,
-      headlineSmall: AppTextStyles.h3,
-      titleLarge: AppTextStyles.h3,
-      titleMedium: AppTextStyles.bodyLarge.copyWith(fontWeight: FontWeight.w600),
-      titleSmall: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w600),
-      bodyLarge: AppTextStyles.bodyLarge,
-      bodyMedium: AppTextStyles.bodyMedium,
-      bodySmall: AppTextStyles.bodySmall,
-      labelLarge: AppTextStyles.button,
-      labelMedium: AppTextStyles.bodySmall,
-      labelSmall: AppTextStyles.caption,
+      displayLarge: TextStyle(
+        fontSize: 24,
+        fontWeight: FontWeight.bold,
+        color: AppColorScheme.light.textPrimary,
+      ),
+      displayMedium: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        color: AppColorScheme.light.textPrimary,
+      ),
+      displaySmall: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: AppColorScheme.light.textPrimary,
+      ),
+      headlineLarge: TextStyle(
+        fontSize: 24,
+        fontWeight: FontWeight.bold,
+        color: AppColorScheme.light.textPrimary,
+      ),
+      headlineMedium: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        color: AppColorScheme.light.textPrimary,
+      ),
+      headlineSmall: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: AppColorScheme.light.textPrimary,
+      ),
+      titleLarge: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: AppColorScheme.light.textPrimary,
+      ),
+      titleMedium: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        color: AppColorScheme.light.textPrimary,
+      ),
+      titleSmall: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: AppColorScheme.light.textPrimary,
+      ),
+      bodyLarge: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.normal,
+        color: AppColorScheme.light.textPrimary,
+      ),
+      bodyMedium: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.normal,
+        color: AppColorScheme.light.textPrimary,
+      ),
+      bodySmall: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.normal,
+        color: AppColorScheme.light.textSecondary,
+      ),
+      labelLarge: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.bold,
+        color: AppColorScheme.light.textOnPrimary,
+      ),
+      labelMedium: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.normal,
+        color: AppColorScheme.light.textPrimary,
+      ),
+      labelSmall: TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.w400,
+        color: AppColorScheme.light.textSecondary,
+      ),
     ),
+    extensions: const [AppColorScheme.light],
   );
 
+  // Dark Theme
   static ThemeData darkTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
     primaryColor: AppColors.primary,
-    scaffoldBackgroundColor: AppColors.darkBackground,
-    colorScheme: const ColorScheme.dark(
+    scaffoldBackgroundColor: AppColorScheme.dark.background,
+    colorScheme: ColorScheme.dark(
       primary: AppColors.primary,
       secondary: AppColors.secondary,
-      surface: AppColors.darkSurface,
+      surface: AppColorScheme.dark.surface,
       error: AppColors.error,
-      onPrimary: AppColors.textOnPrimary,
-      onSurface: AppColors.textOnDark,
+      onPrimary: AppColorScheme.dark.textOnPrimary,
+      onSurface: AppColorScheme.dark.textPrimary,
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: AppColors.darkSurface,
+      backgroundColor: AppColorScheme.dark.surface,
       elevation: 0,
       centerTitle: true,
-      titleTextStyle: AppTextStyles.h2.copyWith(color: AppColors.textOnDark),
-      iconTheme: const IconThemeData(color: AppColors.textOnDark),
+      titleTextStyle: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        color: AppColorScheme.dark.textPrimary,
+      ),
+      iconTheme: IconThemeData(color: AppColorScheme.dark.textPrimary),
     ),
-
     textTheme: TextTheme(
-      headlineLarge: AppTextStyles.h1.copyWith(color: AppColors.textOnDark),
-      headlineMedium: AppTextStyles.h2.copyWith(color: AppColors.textOnDark),
-      titleLarge: AppTextStyles.h3.copyWith(color: AppColors.textOnDark),
-      bodyLarge: AppTextStyles.bodyLarge.copyWith(color: AppColors.textOnDark),
-      bodyMedium: AppTextStyles.bodyMedium.copyWith(
-        color: AppColors.textOnDark,
+      displayLarge: TextStyle(
+        fontSize: 24,
+        fontWeight: FontWeight.bold,
+        color: AppColorScheme.dark.textPrimary,
       ),
-      bodySmall: AppTextStyles.bodySmall.copyWith(
-        color: AppColors.textSecondary,
+      displayMedium: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        color: AppColorScheme.dark.textPrimary,
+      ),
+      displaySmall: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: AppColorScheme.dark.textPrimary,
+      ),
+      headlineLarge: TextStyle(
+        fontSize: 24,
+        fontWeight: FontWeight.bold,
+        color: AppColorScheme.dark.textPrimary,
+      ),
+      headlineMedium: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        color: AppColorScheme.dark.textPrimary,
+      ),
+      headlineSmall: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: AppColorScheme.dark.textPrimary,
+      ),
+      titleLarge: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: AppColorScheme.dark.textPrimary,
+      ),
+      titleMedium: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        color: AppColorScheme.dark.textPrimary,
+      ),
+      titleSmall: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: AppColorScheme.dark.textPrimary,
+      ),
+      bodyLarge: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.normal,
+        color: AppColorScheme.dark.textPrimary,
+      ),
+      bodyMedium: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.normal,
+        color: AppColorScheme.dark.textPrimary,
+      ),
+      bodySmall: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.normal,
+        color: AppColorScheme.dark.textSecondary,
+      ),
+      labelLarge: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.bold,
+        color: AppColorScheme.dark.textOnPrimary,
+      ),
+      labelMedium: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.normal,
+        color: AppColorScheme.dark.textPrimary,
+      ),
+      labelSmall: TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.w400,
+        color: AppColorScheme.dark.textSecondary,
       ),
     ),
+    extensions: const [AppColorScheme.dark],
   );
 }

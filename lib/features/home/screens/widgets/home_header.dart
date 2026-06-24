@@ -9,6 +9,7 @@ class HomeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
     final userData = SharedPrefs.getUserData();
     final fullName = userData?['fullName'] ?? 'there';
     final greetingName = fullName.split(' ').first;
@@ -20,11 +21,11 @@ class HomeHeader extends StatelessWidget {
         Container(
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 1.5),
+            border: Border.all(color: colors.textOnPrimary, width: 1.5),
           ),
           child: CircleAvatar(
             radius: 26.r,
-            backgroundColor: Colors.grey[300],
+            backgroundColor: colors.skeleton,
             backgroundImage: avatarUrl.isNotEmpty
                 ? NetworkImage(avatarUrl)
                 : NetworkImage('https://i.pravatar.cc/150?u=$greetingName'),
@@ -34,7 +35,7 @@ class HomeHeader extends StatelessWidget {
         Text(
           'Hi, $greetingName',
           style: TextStyle(
-            color: Colors.white,
+            color: colors.textOnPrimary,
             fontSize: 20.sp,
             fontWeight: FontWeight.w600,
           ),
@@ -44,7 +45,7 @@ class HomeHeader extends StatelessWidget {
           height: 40.h,
           padding: EdgeInsets.symmetric(horizontal: 8.w),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.25),
+            color: colors.textOnPrimary.withOpacity(0.15),
             borderRadius: BorderRadius.circular(10.r),
           ),
           child: Row(
@@ -52,14 +53,14 @@ class HomeHeader extends StatelessWidget {
             children: [
               Icon(
                 Icons.account_balance_wallet_outlined,
-                color: Colors.white,
+                color: colors.textOnPrimary,
                 size: 24.sp,
               ),
               SizedBox(width: 10.w),
               Text(
                 'My Wallet',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: colors.textOnPrimary,
                   fontSize: 16.sp,
                   fontWeight: FontWeight.w600,
                 ),

@@ -11,6 +11,7 @@ class AccountInformationScreen extends GetView<ProfileController> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
     final nameController = TextEditingController(
       text: controller.userProfile.value?.fullName ?? '',
     );
@@ -22,17 +23,15 @@ class AccountInformationScreen extends GetView<ProfileController> {
     );
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: Colors.white),
+          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
           onPressed: () => Get.back(),
         ),
         title: Text(
           'Account Information',
-          style: TextStyle(color: Colors.white, fontSize: 18.sp, fontWeight: FontWeight.bold),
+          style: TextStyle(color: colors.textPrimary, fontSize: 18.sp, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
       ),
@@ -46,20 +45,23 @@ class AccountInformationScreen extends GetView<ProfileController> {
               _buildAvatarSection(context),
               SizedBox(height: 32.h),
               // Form fields
-              _buildInfoCard([
+              _buildInfoCard(context, [
                 _buildEditableField(
+                  context,
                   label: 'Name',
                   value: nameController.text,
                   editable: true,
                 ),
-                _buildDivider(),
+                _buildDivider(context),
                 _buildEditableField(
+                  context,
                   label: 'Phone Number',
                   value: phoneController.text,
                   editable: false,
                 ),
-                _buildDivider(),
+                _buildDivider(context),
                 _buildEditableField(
+                  context,
                   label: 'Change Country',
                   value: countryController.text,
                   editable: true,
@@ -87,12 +89,12 @@ class AccountInformationScreen extends GetView<ProfileController> {
                       ? SizedBox(
                           width: 24.w,
                           height: 24.w,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          child: CircularProgressIndicator(color: colors.textOnPrimary, strokeWidth: 2),
                         )
                       : Text(
                           'Next',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: colors.textOnPrimary,
                             fontSize: 18.sp,
                             fontWeight: FontWeight.bold,
                           ),
@@ -108,6 +110,8 @@ class AccountInformationScreen extends GetView<ProfileController> {
   }
 
   Widget _buildAvatarSection(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Obx(() {
       final user = controller.userProfile.value;
       final localFile = controller.selectedImageFile.value;
@@ -137,9 +141,9 @@ class AccountInformationScreen extends GetView<ProfileController> {
                       ? Image.network(
                           avatarUrl,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _buildDefaultAvatar(),
+                          errorBuilder: (_, __, ___) => _buildDefaultAvatar(context),
                         )
-                      : _buildDefaultAvatar(),
+                      : _buildDefaultAvatar(context),
             ),
           ),
           Positioned(
@@ -151,9 +155,9 @@ class AccountInformationScreen extends GetView<ProfileController> {
               decoration: BoxDecoration(
                 color: AppColors.primary,
                 shape: BoxShape.circle,
-                border: Border.all(color: AppColors.background, width: 3),
+                border: Border.all(color: colors.background, width: 3),
               ),
-              child: Icon(Icons.camera_alt, color: Colors.white, size: 18.w),
+              child: Icon(Icons.camera_alt, color: colors.textOnPrimary, size: 18.w),
             ),
           ),
         ],
@@ -161,28 +165,35 @@ class AccountInformationScreen extends GetView<ProfileController> {
     });
   }
 
-  Widget _buildDefaultAvatar() {
+  Widget _buildDefaultAvatar(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Container(
       color: AppColors.primary.withOpacity(0.3),
-      child: Icon(Icons.person, color: Colors.white, size: 48.w),
+      child: Icon(Icons.person, color: colors.textOnPrimary, size: 48.w),
     );
   }
 
-  Widget _buildInfoCard(List<Widget> children) {
+  Widget _buildInfoCard(BuildContext context, List<Widget> children) {
+    final colors = AppColorScheme.of(context);
+
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: colors.cardBackground,
         borderRadius: BorderRadius.circular(20.r),
       ),
       child: Column(children: children),
     );
   }
 
-  Widget _buildEditableField({
+  Widget _buildEditableField(
+    BuildContext context, {
     required String label,
     required String value,
     required bool editable,
   }) {
+    final colors = AppColorScheme.of(context);
+
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
       child: Row(
@@ -194,7 +205,7 @@ class AccountInformationScreen extends GetView<ProfileController> {
                 Text(
                   label,
                   style: TextStyle(
-                    color: AppColors.grey500,
+                    color: colors.textSecondary,
                     fontSize: 14.sp,
                   ),
                 ),
@@ -202,7 +213,7 @@ class AccountInformationScreen extends GetView<ProfileController> {
                 Text(
                   value,
                   style: TextStyle(
-                    color: Colors.white,
+                    color: colors.textPrimary,
                     fontSize: 16.sp,
                     fontWeight: FontWeight.w500,
                   ),
@@ -217,10 +228,12 @@ class AccountInformationScreen extends GetView<ProfileController> {
     );
   }
 
-  Widget _buildDivider() {
+  Widget _buildDivider(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Divider(
       height: 1,
-      color: Colors.white.withOpacity(0.05),
+      color: colors.divider,
       indent: 16.w,
       endIndent: 16.w,
     );

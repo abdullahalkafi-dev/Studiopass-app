@@ -9,6 +9,8 @@ class HomeSearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+
     return Row(
       children: [
         Expanded(
@@ -18,21 +20,21 @@ class HomeSearchBar extends StatelessWidget {
               height: 45.h,
               padding: EdgeInsets.symmetric(horizontal: 16.w),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.25),
+                color: colors.textOnPrimary.withOpacity(0.15),
                 borderRadius: BorderRadius.circular(15.r),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.search, color: Colors.white, size: 28.sp),
+                  Icon(Icons.search, color: colors.textOnPrimary, size: 28.sp),
                   SizedBox(width: 12.w),
                   Expanded(
                     child: TextField(
                       enabled: false,
-                      style: TextStyle(color: Colors.white, fontSize: 16.sp),
+                      style: TextStyle(color: colors.textOnPrimary, fontSize: 16.sp),
                       decoration: InputDecoration(
                         hintText: 'Search..',
                         hintStyle: TextStyle(
-                          color: Colors.white.withOpacity(0.8),
+                          color: colors.textOnPrimary.withOpacity(0.7),
                           fontSize: 16.sp,
                         ),
                         border: InputBorder.none,
@@ -50,13 +52,13 @@ class HomeSearchBar extends StatelessWidget {
           width: 45.h,
           height: 45.h,
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.4),
+            color: colors.textOnPrimary.withOpacity(0.2),
             borderRadius: BorderRadius.circular(15.r),
           ),
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Icon(Icons.notifications, color: Colors.white, size: 28.sp),
+              Icon(Icons.notifications, color: colors.textOnPrimary, size: 28.sp),
               Positioned(
                 top: 15.h,
                 right: 15.w,
