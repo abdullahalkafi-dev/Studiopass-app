@@ -24,6 +24,11 @@ import '../../features/profile/screens/subscriptions_screen.dart';
 import '../../features/profile/bindings/profile_binding.dart';
 import '../../features/chat/screens/chat_conversation_screen.dart';
 import '../../features/chat/bindings/chat_binding.dart';
+import '../../features/poll/screens/poll_list_screen.dart';
+import '../../features/statement/screens/statement_list_screen.dart';
+import '../../features/call/screens/call_screen.dart';
+import '../../features/call/screens/call_queue_screen.dart';
+import '../../features/call/bindings/call_binding.dart';
 
 class AppPages {
   static final List<GetPage> pages = [
@@ -75,6 +80,18 @@ class AppPages {
       binding: ChatBinding(),
       transition: Transition.rightToLeft,
     ),
+    // Polls
+    GetPage(
+      name: AppRoutes.polls,
+      page: () => const PollListScreen(),
+      transition: Transition.rightToLeft,
+    ),
+    // Listener Statements
+    GetPage(
+      name: AppRoutes.statements,
+      page: () => const StatementListScreen(),
+      transition: Transition.rightToLeft,
+    ),
     // Profile routes
     GetPage(
       name: AppRoutes.profile,
@@ -105,6 +122,19 @@ class AppPages {
     GetPage(
       name: AppRoutes.subscriptions,
       page: () => const SubscriptionsScreen(),
+      transition: Transition.rightToLeft,
+    ),
+    // Calls
+    GetPage(
+      name: AppRoutes.call,
+      page: () => const CallScreen(),
+      binding: CallBinding(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
+      name: AppRoutes.callQueue,
+      page: () => const CallQueueScreen(),
+      binding: CallBinding(),
       transition: Transition.rightToLeft,
     ),
   ];

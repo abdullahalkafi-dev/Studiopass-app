@@ -56,7 +56,7 @@ class ConversationModel {
   factory ConversationModel.fromJson(Map<String, dynamic> json) {
     return ConversationModel(
       id: json['id'] ?? json['_id'] ?? '',
-      stationId: json['stationId'] ?? json['station'] ?? '',
+      stationId: json['stationId'] ?? json['station'] ?? json['_id'] ?? '',
       stationName: json['stationName'] ?? json['name'] ?? '',
       stationLogo: json['stationLogo'] ?? json['logo'],
       isVerified: json['isVerified'] ?? false,
@@ -67,7 +67,7 @@ class ConversationModel {
               ? DateTime.parse(json['createdAt'])
               : DateTime.now()),
       unreadCount: json['unreadCount'] ?? json['unrepliedCount'] ?? 0,
-      isFavourite: json['isFavourite'] ?? false,
+      isFavourite: json['isFavourite'] ?? json['isFollowed'] ?? false,
       showName: json['showName'],
       msisdn: json['msisdn'],
     );

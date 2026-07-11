@@ -33,4 +33,22 @@ class ApiEndpoints {
 
   // Message Templates
   static const String messageTemplates = '/message-template';
+
+  // Polls
+  static const String polls = '/poll';
+
+  // Listener Statements
+  static const String statements = '/listener-statement';
+  static const String statementKPIs = '/listener-statement/kpis';
+
+  // Shows
+  static String activeShow(String stationId) => '/show/active/$stationId';
+
+  // Calls
+  static const String callRequest = '/call/request';
+  static const String callAccept = '/call/accept';
+  static const String callJoin = '/call/join';
+  static const String callEnd = '/call/end';
+  static const String callCancel = '/call/cancel';
+  static const String callHistory = '/call/history';
 }

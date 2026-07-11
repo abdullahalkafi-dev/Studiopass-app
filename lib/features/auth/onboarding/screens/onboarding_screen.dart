@@ -42,7 +42,7 @@ class OnboardingScreen extends GetView<OnboardingController> {
                     delay: const Duration(milliseconds: 200),
                     child: Image.asset(
                       AppAssets.appLogo,
-                      width: 220.w,
+                      width: 320.w,
                     ),
                   ),
                 ),

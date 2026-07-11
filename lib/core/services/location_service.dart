@@ -74,13 +74,18 @@ class LocationService extends GetxService {
 
   Future<String?> _getCountryByIP() async {
     try {
-      debugPrint("LocationService: Fetching country by IP...");
-      final response = await http.get(Uri.parse('https://ipapi.co/json/')).timeout(const Duration(seconds: 5));
+      debugPrint("LocationService: Fetching country by IP via ipinfo.io...");
+      final response = await http.get(
+        Uri.parse('https://ipinfo.io/json'),
+        headers: {'Authorization': 'Bearer af9e8722d71bf5'},
+      ).timeout(const Duration(seconds: 5));
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        final code = data['country_code'];
+        final code = data['country'];
         debugPrint("LocationService: Found ISO Code via IP: $code");
         return code;
+      } else {
+        debugPrint("LocationService: ipinfo.io returned status ${response.statusCode}");
       }
     } catch (e) {
       debugPrint("LocationService IP Error: $e");

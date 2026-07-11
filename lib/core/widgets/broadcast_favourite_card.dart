@@ -25,8 +25,7 @@ class BroadcastFavouriteCard extends StatelessWidget {
         width: 100.w,
         height: 100.h,
         decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(20.r),
+          borderRadius: BorderRadius.circular(12.r),
         ),
         clipBehavior: Clip.antiAlias,
         child: logoUrl.isNotEmpty

@@ -43,7 +43,7 @@ class OtpScreen extends GetView<OtpController> {
           children: [
             SizedBox(height: 20.h),
             Text(
-              "Enter 4-digit code",
+                "Enter 4-digit code",
               style: TextStyle(
                 color: colors.textPrimary,
                 fontSize: 32.sp,

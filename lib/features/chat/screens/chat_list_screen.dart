@@ -142,38 +142,46 @@ class ChatListScreen extends GetView<ChatController> {
   Widget _buildChatList(dynamic colors) {
     return Obx(() {
       final filtered = controller.filteredConversations;
-      if (filtered.isEmpty) {
-        return Center(
-          child: Text(
-            controller.searchQuery.value.isNotEmpty
-                ? 'No matching conversations'
-                : 'No conversations yet',
-            style: TextStyle(
-              color: colors.textSecondary,
-              fontSize: 16.sp,
-            ),
-          ),
-        );
-      }
-      return ListView.separated(
-        padding: EdgeInsets.only(top: 8.h),
-        itemCount: filtered.length,
-        separatorBuilder: (_, __) => Divider(
-          height: 1,
-          indent: 72.w,
-          color: colors.divider,
-        ),
-        itemBuilder: (context, index) {
-          final conversation = filtered[index];
-          return ChatListItem(
-            conversation: conversation,
-            onTap: () => controller.openConversation(
-              conversation.stationId,
-              conversation.msisdn ?? '',
-              conversation.stationName,
-            ),
-          );
-        },
+      return RefreshIndicator(
+        onRefresh: () => controller.refreshConversations(),
+        color: AppColors.primary,
+        child: filtered.isEmpty
+            ? ListView(
+                children: [
+                  SizedBox(height: 200.h),
+                  Center(
+                    child: Text(
+                      controller.searchQuery.value.isNotEmpty
+                          ? 'No matching conversations'
+                          : 'No conversations yet',
+                      style: TextStyle(
+                        color: colors.textSecondary,
+                        fontSize: 16.sp,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : ListView.separated(
+                padding: EdgeInsets.only(top: 8.h),
+                itemCount: filtered.length,
+                separatorBuilder: (_, __) => Divider(
+                  height: 1,
+                  indent: 72.w,
+                  color: colors.divider,
+                ),
+                itemBuilder: (context, index) {
+                  final conversation = filtered[index];
+                  return ChatListItem(
+                    conversation: conversation,
+                    onTap: () => controller.openConversation(
+                      conversation.stationId,
+                      conversation.msisdn ?? '',
+                      conversation.stationName,
+                    ),
+                  );
+                },
+              ),
       );
     });
   }

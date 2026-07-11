@@ -89,7 +89,7 @@ class OtpController extends GetxController {
         debugPrint("Verification Error: $e");
       }
     } else {
-      _showError("Please enter a valid 4-digit code");
+        _showError("Please enter a valid 4-digit code");
     }
   }
 

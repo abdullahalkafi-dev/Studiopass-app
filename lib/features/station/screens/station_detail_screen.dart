@@ -6,15 +6,29 @@ import 'package:studiopass/core/models/station_model.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 import 'package:studiopass/features/home/controllers/home_controller.dart';
 import 'package:studiopass/features/chat/controllers/chat_controller.dart';
+import 'package:studiopass/features/poll/controllers/poll_controller.dart';
+import 'package:studiopass/features/poll/screens/poll_detail_screen.dart';
 
 class StationDetailScreen extends StatelessWidget {
   const StationDetailScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final initialStation = Get.arguments as StationModel;
+    final initialStation = Get.arguments as StationModel?;
+    if (initialStation == null) {
+      return const Scaffold(body: Center(child: Text('Station not found')));
+    }
     final colors = AppColorScheme.of(context);
     final homeController = Get.find<HomeController>();
+
+    // Initialize poll controller and fetch active polls for this station
+    final pollController = Get.isRegistered<PollController>(tag: 'station_polls')
+        ? Get.find<PollController>(tag: 'station_polls')
+        : Get.put(PollController(), tag: 'station_polls');
+    // Always re-fetch active polls for the current station
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      pollController.refreshPolls(stationId: initialStation.id, status: 'active');
+    });
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -105,41 +119,34 @@ class StationDetailScreen extends StatelessWidget {
                       // Logo (overlapping cover bottom)
                       Transform.translate(
                         offset: Offset(0, -30.w),
-                        child: Container(
-                          width: 80.w,
-                          height: 80.w,
-                          decoration: BoxDecoration(
-                            color: colors.surface,
-                            borderRadius: BorderRadius.circular(16.r),
-                            border: Border.all(
-                              color: colors.border,
-                              width: 1.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.4),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: logoUrl.isNotEmpty
-                              ? Image.network(
-                                  logoUrl,
-                                  fit: BoxFit.contain,
-                                  errorBuilder:
-                                      (context, error, stackTrace) => Icon(
-                                        Icons.radio,
-                                        color: colors.textSecondary,
-                                        size: 36.sp,
-                                      ),
-                                )
-                              : Icon(
-                                  Icons.radio,
-                                  color: colors.textSecondary,
-                                  size: 36.sp,
+                        child: GestureDetector(
+                          onTap: logoUrl.isNotEmpty
+                              ? () => _showFullscreenImage(context, logoUrl)
+                              : null,
+                          child: Container(
+                            width: 80.w,
+                            height: 80.w,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12.r),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.3),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
                                 ),
+                              ],
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: logoUrl.isNotEmpty
+                                ? Image.network(
+                                    logoUrl,
+                                    fit: BoxFit.cover,
+                                    errorBuilder:
+                                        (context, error, stackTrace) =>
+                                            _buildLogoPlaceholder(colors),
+                                  )
+                                : _buildLogoPlaceholder(colors),
+                          ),
                         ),
                       ),
                       SizedBox(width: 14.w),
@@ -396,8 +403,74 @@ class StationDetailScreen extends StatelessWidget {
                             ),
                           ),
                         ),
-                        SizedBox(height: 24.h),
+                        SizedBox(height: 12.h),
                       ],
+
+                      // ─── Polls Section ───
+                      Obx(() {
+                        final activePolls = pollController.polls
+                            .where((p) => p.isActive && !p.isExpired)
+                            .toList();
+
+                        if (pollController.isLoading.value && pollController.polls.isEmpty) {
+                          return const SizedBox.shrink();
+                        }
+
+                        if (pollController.polls.isEmpty) {
+                          return const SizedBox.shrink();
+                        }
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Header
+                            Row(
+                              children: [
+                                Icon(Icons.how_to_vote_outlined, color: AppColors.primary, size: 20.sp),
+                                SizedBox(width: 8.w),
+                                Text(
+                                  'Polls',
+                                  style: TextStyle(
+                                    color: colors.textPrimary,
+                                    fontSize: 18.sp,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                if (activePolls.isNotEmpty) ...[
+                                  SizedBox(width: 8.w),
+                                  Container(
+                                    padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary.withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(6.r),
+                                    ),
+                                    child: Text(
+                                      '${activePolls.length} active',
+                                      style: TextStyle(
+                                        color: AppColors.primary,
+                                        fontSize: 11.sp,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            SizedBox(height: 12.h),
+
+                            // Active polls only
+                            ...activePolls.map((poll) => _buildPollCard(
+                              poll: poll,
+                              colors: colors,
+                              isActive: true,
+                              onVote: (optionIndex) => pollController.votePoll(poll.id, optionIndex),
+                              onTap: () => Get.to(() => PollDetailScreen(pollId: poll.id)),
+                            )),
+
+                            SizedBox(height: 24.h),
+                          ],
+                        );
+                      }),
 
                       // ─── About Us Section (conditional) ───
                       if (station.description != null &&
@@ -513,6 +586,157 @@ class StationDetailScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildPollCard({
+    required dynamic poll,
+    required AppColorScheme colors,
+    required bool isActive,
+    required Function(int)? onVote,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: EdgeInsets.only(bottom: 12.h),
+        padding: EdgeInsets.all(14.w),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(12.r),
+          border: Border.all(
+            color: isActive
+                ? AppColors.primary.withOpacity(0.3)
+                : colors.border,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Status badge + Question
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 3.h),
+                  decoration: BoxDecoration(
+                    color: isActive
+                        ? Colors.green.withOpacity(0.1)
+                        : Colors.grey.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(4.r),
+                  ),
+                  child: Text(
+                    isActive ? 'ACTIVE' : 'COMPLETED',
+                    style: TextStyle(
+                      fontSize: 9.sp,
+                      fontWeight: FontWeight.w700,
+                      color: isActive ? Colors.green[700] : Colors.grey[600],
+                    ),
+                  ),
+                ),
+                SizedBox(width: 8.w),
+                Expanded(
+                  child: Text(
+                    poll.question,
+                    style: TextStyle(
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 10.h),
+
+            // Options with progress bars
+            ...List.generate(poll.options.length, (index) {
+              final option = poll.options[index];
+              final pct = poll.totalVotes > 0
+                  ? (option.votes / poll.totalVotes * 100).round()
+                  : 0;
+              return GestureDetector(
+                onTap: isActive && onVote != null
+                    ? () => onVote(index)
+                    : null,
+                child: Container(
+                  margin: EdgeInsets.only(bottom: 6.h),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              option.label,
+                              style: TextStyle(
+                                fontSize: 12.sp,
+                                color: colors.textPrimary,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Text(
+                            '$pct%',
+                            style: TextStyle(
+                              fontSize: 12.sp,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 4.h),
+                      LinearProgressIndicator(
+                        value: poll.totalVotes > 0
+                            ? option.votes / poll.totalVotes
+                            : 0,
+                        backgroundColor: Colors.grey[200],
+                        color: AppColors.primary,
+                        minHeight: 6.h,
+                        borderRadius: BorderRadius.circular(3.r),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+
+            SizedBox(height: 4.h),
+
+            // Footer
+            Row(
+              children: [
+                Icon(Icons.how_to_vote_outlined, size: 14, color: colors.textSecondary),
+                SizedBox(width: 4.w),
+                Text(
+                  '${poll.totalVotes} votes',
+                  style: TextStyle(fontSize: 11.sp, color: colors.textSecondary),
+                ),
+                const Spacer(),
+                if (isActive)
+                  Text(
+                    'Tap to vote',
+                    style: TextStyle(
+                      fontSize: 11.sp,
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  )
+                else
+                  Text(
+                    'View results',
+                    style: TextStyle(
+                      fontSize: 11.sp,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildCoverPlaceholder(AppColorScheme colors) {
     return Container(
       color: colors.surface,
@@ -521,6 +745,19 @@ class StationDetailScreen extends StatelessWidget {
           Icons.radio,
           color: colors.textSecondary,
           size: 48.sp,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLogoPlaceholder(AppColorScheme colors) {
+    return Container(
+      color: colors.surface,
+      child: Center(
+        child: Icon(
+          Icons.radio,
+          color: colors.textSecondary,
+          size: 36.sp,
         ),
       ),
     );

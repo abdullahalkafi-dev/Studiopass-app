@@ -68,7 +68,7 @@ class ChatBubble extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  (() { final h = message.timestamp.hour; final m = message.timestamp.minute.toString().padLeft(2, '0'); final period = h >= 12 ? 'PM' : 'AM'; final h12 = h == 0 ? 12 : (h > 12 ? h - 12 : h); return '$h12:$m $period'; })(),
+                  (() { final t = message.timestamp.toLocal(); final h = t.hour; final m = t.minute.toString().padLeft(2, '0'); final period = h >= 12 ? 'PM' : 'AM'; final h12 = h == 0 ? 12 : (h > 12 ? h - 12 : h); return '$h12:$m $period'; })(),
                   style: TextStyle(
                     color: Colors.white70,
                     fontSize: 11.sp,
@@ -144,7 +144,7 @@ class ChatBubble extends StatelessWidget {
             ],
             SizedBox(height: 4.h),
             Text(
-              (() { final h = message.timestamp.hour; final m = message.timestamp.minute.toString().padLeft(2, '0'); final period = h >= 12 ? 'PM' : 'AM'; final h12 = h == 0 ? 12 : (h > 12 ? h - 12 : h); return '$h12:$m $period'; })(),
+              (() { final t = message.timestamp.toLocal(); final h = t.hour; final m = t.minute.toString().padLeft(2, '0'); final period = h >= 12 ? 'PM' : 'AM'; final h12 = h == 0 ? 12 : (h > 12 ? h - 12 : h); return '$h12:$m $period'; })(),
               style: TextStyle(
                 color: Colors.white54,
                 fontSize: 11.sp,

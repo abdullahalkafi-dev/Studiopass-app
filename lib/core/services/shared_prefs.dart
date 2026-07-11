@@ -15,6 +15,7 @@ class SharedPrefs {
   static const String _keyRefreshToken = 'refresh_token';
   static const String _keyUserData = 'user_data';
   static const String _keyIsLoggedIn = 'is_logged_in';
+  static const String _keyFavouriteStations = 'favourite_stations';
 
   // Save Session
   static Future<void> saveSession({
@@ -63,7 +64,36 @@ class SharedPrefs {
   // Check if Logged In
   static bool isLoggedIn() => _prefs.getBool(_keyIsLoggedIn) ?? false;
 
-  // Clear All (Logout)
+  // Favourite Stations
+  static List<String> getFavouriteStations() {
+    return _prefs.getStringList(_keyFavouriteStations) ?? [];
+  }
+
+  static Future<void> setFavouriteStation(String stationId, bool isFavourite) async {
+    final favourites = getFavouriteStations();
+    if (isFavourite) {
+      if (!favourites.contains(stationId)) {
+        favourites.add(stationId);
+      }
+    } else {
+      favourites.remove(stationId);
+    }
+    await _prefs.setStringList(_keyFavouriteStations, favourites);
+  }
+
+  static bool isFavouriteStation(String stationId) {
+    return getFavouriteStations().contains(stationId);
+  }
+
+  // Clear Session (logout — remove auth data only)
+  static Future<void> clearSession() async {
+    await _prefs.remove(_keyToken);
+    await _prefs.remove(_keyRefreshToken);
+    await _prefs.remove(_keyUserData);
+    await _prefs.setBool(_keyIsLoggedIn, false);
+  }
+
+  // Clear All (logout — remove everything)
   static Future<void> clear() async {
     await _prefs.clear();
   }

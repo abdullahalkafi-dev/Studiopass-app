@@ -43,15 +43,13 @@ class BroadcastItemCard extends StatelessWidget {
               width: 84.w,
               height: 84.w,
               decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(15.r),
+                borderRadius: BorderRadius.circular(12.r),
               ),
               clipBehavior: Clip.antiAlias,
-              padding: EdgeInsets.all(10.w),
               child: logoUrl.isNotEmpty
                   ? Image.network(
                       logoUrl,
-                      fit: BoxFit.contain,
+                      fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) =>
                           Icon(Icons.broken_image, color: colors.textSecondary),
                     )

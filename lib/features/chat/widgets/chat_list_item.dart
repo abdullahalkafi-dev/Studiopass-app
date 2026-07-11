@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:studiopass/core/models/conversation_model.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 
 class ChatListItem extends StatelessWidget {
   final ConversationModel conversation;
@@ -20,6 +21,7 @@ class ChatListItem extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
+        color: Colors.transparent,
         padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
         child: Row(
           children: [
@@ -66,13 +68,16 @@ class ChatListItem extends StatelessWidget {
   }
 
   Widget _buildAvatar(dynamic colors) {
+    final logoUrl = conversation.stationLogo != null
+        ? ProfileController.resolveAvatarUrl(conversation.stationLogo!)
+        : null;
     return CircleAvatar(
       radius: 28.r,
       backgroundColor: colors.border,
-      backgroundImage: conversation.stationLogo != null
-          ? NetworkImage(conversation.stationLogo!)
+      backgroundImage: logoUrl != null && logoUrl.isNotEmpty
+          ? NetworkImage(logoUrl)
           : null,
-      child: conversation.stationLogo == null
+      child: (logoUrl == null || logoUrl.isEmpty)
           ? Icon(Icons.radio, size: 28.r, color: colors.textSecondary)
           : null,
     );
@@ -123,12 +128,13 @@ class ChatListItem extends StatelessWidget {
   }
 
   String _formatTime(DateTime time) {
+    final localTime = time.toLocal();
     final now = DateTime.now();
-    final diff = now.difference(time);
+    final diff = now.difference(localTime);
     if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
     if (diff.inHours < 24) return '${diff.inHours}h ago';
-    final h = time.hour;
-    final m = time.minute.toString().padLeft(2, '0');
+    final h = localTime.hour;
+    final m = localTime.minute.toString().padLeft(2, '0');
     final period = h >= 12 ? 'PM' : 'AM';
     final h12 = h == 0 ? 12 : (h > 12 ? h - 12 : h);
     return '$h12:$m $period';
