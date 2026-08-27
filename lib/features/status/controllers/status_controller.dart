@@ -11,8 +11,14 @@ class StatusController extends GetxController {
   var isLoading = false.obs;
   var selectedStationIndex = 0.obs;
   var selectedStatusIndex = 0.obs;
+  var isMuted = false.obs;
 
+  final Set<String> _recordedViewsInSession = <String>{};
   String? _countryId;
+
+  void toggleMute() {
+    isMuted.value = !isMuted.value;
+  }
 
   @override
   void onInit() {
@@ -20,12 +26,18 @@ class StatusController extends GetxController {
     _countryId = SharedPrefs.getUserData()?['countryId'];
 
     // Refresh when tab changes to Status (index 2)
-    final mainController = Get.find<MainController>();
-    ever(mainController.selectedIndex, (int index) {
-      if (index == 2) {
-        fetchFeed();
-      }
-    });
+    try {
+      final mainController = Get.find<MainController>();
+      ever(mainController.selectedIndex, (int index) {
+        if (index == 2) {
+          fetchFeed();
+        }
+      });
+    } catch (_) {}
+
+    // Record view whenever active status or station index changes
+    ever(selectedStatusIndex, (_) => markCurrentStatusViewed());
+    ever(selectedStationIndex, (_) => markCurrentStatusViewed());
   }
 
   List<StationWithStatuses> get followedStations => stationStatuses;
@@ -55,19 +67,24 @@ class StatusController extends GetxController {
   void selectStation(int index) {
     selectedStationIndex.value = index;
     selectedStatusIndex.value = 0;
+    markCurrentStatusViewed();
   }
 
-  void nextStatus() {
+  bool nextStatus() {
     final station = currentStation;
-    if (station == null) return;
+    if (station == null) return false;
 
     if (selectedStatusIndex.value < station.statuses.length - 1) {
       selectedStatusIndex.value++;
+      return true;
     } else if (selectedStationIndex.value < stationStatuses.length - 1) {
       // Move to next station
       selectedStationIndex.value++;
       selectedStatusIndex.value = 0;
+      return true;
     }
+    // Reached the end of all statuses
+    return false;
   }
 
   void previousStatus() {
@@ -83,8 +100,24 @@ class StatusController extends GetxController {
     }
   }
 
+  void markCurrentStatusViewed() {
+    final status = currentStatus;
+    if (status == null) return;
+    if (!_recordedViewsInSession.contains(status.id)) {
+      _recordedViewsInSession.add(status.id);
+      recordView(status.id);
+      status.isViewed = true;
+      stationStatuses.refresh();
+    }
+  }
+
   Future<void> fetchFeed() async {
-    if (_countryId == null) return;
+    _countryId = SharedPrefs.getUserData()?['countryId'] ?? _countryId;
+    if (_countryId == null) {
+      debugPrint("fetchFeed skipped: countryId is not available");
+      isLoading.value = false;
+      return;
+    }
 
     isLoading.value = true;
     try {
@@ -92,10 +125,19 @@ class StatusController extends GetxController {
       final result = ApiService.handleResponse(response);
       if (result['success'] == true) {
         final List data = result['data'];
-        stationStatuses.value = data
+        final list = data
             .map((e) => StationWithStatuses.fromJson(e))
             .where((s) => s.statuses.isNotEmpty)
             .toList();
+
+        // Sort: unviewed stations first, viewed stations below
+        list.sort((a, b) {
+          if (a.hasUnviewed && !b.hasUnviewed) return -1;
+          if (!a.hasUnviewed && b.hasUnviewed) return 1;
+          return 0;
+        });
+
+        stationStatuses.value = list;
       }
     } catch (e) {
       debugPrint("Error fetching status feed: $e");
@@ -109,6 +151,35 @@ class StatusController extends GetxController {
       await ApiService.post(ApiEndpoints.statusView(statusId), {});
     } catch (e) {
       debugPrint("Error recording view: $e");
+    }
+  }
+
+  Future<void> toggleLike(String statusId) async {
+    final status = currentStatus;
+    if (status == null || status.id != statusId) return;
+
+    // Optimistic UI update
+    final wasLiked = status.isLiked;
+    status.isLiked = !wasLiked;
+    status.likeCount += wasLiked ? -1 : 1;
+    if (status.likeCount < 0) status.likeCount = 0;
+    stationStatuses.refresh();
+
+    try {
+      final response = await ApiService.post(ApiEndpoints.statusLike(statusId), {});
+      final result = ApiService.handleResponse(response);
+      if (result['success'] == true && result['data'] != null) {
+        status.isLiked = result['data']['isLiked'] ?? status.isLiked;
+        status.likeCount = result['data']['likeCount'] ?? status.likeCount;
+        stationStatuses.refresh();
+      }
+    } catch (e) {
+      debugPrint("Error toggling like: $e");
+      // Revert on error
+      status.isLiked = wasLiked;
+      status.likeCount += wasLiked ? 1 : -1;
+      if (status.likeCount < 0) status.likeCount = 0;
+      stationStatuses.refresh();
     }
   }
 }

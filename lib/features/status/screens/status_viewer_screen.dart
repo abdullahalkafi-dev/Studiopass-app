@@ -1,25 +1,176 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+import 'package:video_player/video_player.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/models/status_model.dart';
 import '../controllers/status_controller.dart';
 
-class StatusViewerScreen extends GetView<StatusController> {
+class StatusViewerScreen extends StatefulWidget {
   const StatusViewerScreen({super.key});
+
+  @override
+  State<StatusViewerScreen> createState() => _StatusViewerScreenState();
+}
+
+class _StatusViewerScreenState extends State<StatusViewerScreen>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
+  final StatusController controller = Get.find<StatusController>();
+
+  AnimationController? _animController;
+  AnimationController? _heartAnimController;
+  Animation<double>? _heartScaleAnim;
+  VideoPlayerController? _videoController;
+
+  bool _isPausedByLongPress = false;
+  String? _currentLoadedStatusId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
+    _animController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 5),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) {
+          final current = controller.currentStatus;
+          // For non-video, timer completion advances the status
+          if (current != null && !current.isVideo) {
+            _onStatusFinished();
+          }
+        }
+      });
+
+    // Heart bounce animation
+    _heartAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+    _heartScaleAnim = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.4).chain(CurveTween(curve: Curves.easeOut)), weight: 50),
+      TweenSequenceItem(tween: Tween(begin: 1.4, end: 1.0).chain(CurveTween(curve: Curves.easeIn)), weight: 50),
+    ]).animate(_heartAnimController!);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _startCurrentStatus();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+      _animController?.stop();
+      _videoController?.pause();
+    } else if (state == AppLifecycleState.resumed && !_isPausedByLongPress) {
+      _animController?.forward();
+      _videoController?.play();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _animController?.dispose();
+    _heartAnimController?.dispose();
+    _videoController?.dispose();
+    super.dispose();
+  }
+
+  void _onStatusFinished() {
+    final hasNext = controller.nextStatus();
+    if (hasNext) {
+      _startCurrentStatus();
+    } else {
+      if (mounted) {
+        Get.back();
+      }
+    }
+  }
+
+  void _startCurrentStatus() {
+    final status = controller.currentStatus;
+    if (status == null) return;
+
+    _currentLoadedStatusId = status.id;
+    _animController?.stop();
+    _animController?.reset();
+
+    // Dispose previous video controller
+    _videoController?.pause();
+    _videoController?.dispose();
+    _videoController = null;
+
+    if (status.isVideo && status.hasMedia) {
+      final videoUrl = _resolveMinioUrl(status.media!);
+      final vController = VideoPlayerController.networkUrl(Uri.parse(videoUrl));
+      _videoController = vController;
+
+      vController.initialize().then((_) {
+        if (!mounted || _currentLoadedStatusId != status.id) return;
+        final videoDuration = vController.value.duration;
+        final effectiveDuration = videoDuration.inSeconds > 30
+            ? const Duration(seconds: 30)
+            : (videoDuration.inMilliseconds < 1000
+                ? const Duration(seconds: 5)
+                : videoDuration);
+
+        _animController?.duration = effectiveDuration;
+        vController.setVolume(controller.isMuted.value ? 0.0 : 1.0);
+        vController.play();
+
+        // Listen for playback completion and buffering
+        vController.addListener(() {
+          if (!mounted || _videoController == null || _currentLoadedStatusId != status.id) return;
+          final val = vController.value;
+
+          // Buffer sync
+          if (val.isBuffering && _animController != null && _animController!.isAnimating) {
+            _animController!.stop();
+          } else if (!val.isBuffering && _animController != null && !_animController!.isAnimating && !_isPausedByLongPress) {
+            _animController!.forward();
+          }
+
+          // Advance when video naturally ends (with 250ms completion window for hardware decoder padding)
+          final isEnded = val.isInitialized &&
+              val.duration > Duration.zero &&
+              (val.position >= (val.duration - const Duration(milliseconds: 250)) ||
+                  (!val.isPlaying && val.position > Duration.zero && val.position >= (val.duration - const Duration(milliseconds: 500))));
+
+          if (isEnded) {
+            _onStatusFinished();
+          }
+
+          setState(() {});
+        });
+
+        _animController?.forward(from: 0.0);
+        setState(() {});
+      }).catchError((err) {
+        debugPrint("Video player initialize error: $err");
+        if (!mounted) return;
+        _animController?.duration = const Duration(seconds: 5);
+        _animController?.forward(from: 0.0);
+        setState(() {});
+      });
+    } else {
+      _animController?.duration = const Duration(seconds: 5);
+      _animController?.forward(from: 0.0);
+      setState(() {});
+    }
+  }
+
+  void _toggleMute() {
+    controller.toggleMute();
+    _videoController?.setVolume(controller.isMuted.value ? 0.0 : 1.0);
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColorScheme.of(context);
-
-    // Record view when screen opens
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final status = controller.currentStatus;
-      if (status != null) {
-        controller.recordView(status.id);
-      }
-    });
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -36,6 +187,13 @@ class StatusViewerScreen extends GetView<StatusController> {
           );
         }
 
+        // If status changed via external trigger, reload
+        if (_currentLoadedStatusId != status.id) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _startCurrentStatus();
+          });
+        }
+
         return _buildViewer(context, colors, station, status);
       }),
     );
@@ -47,103 +205,83 @@ class StatusViewerScreen extends GetView<StatusController> {
     StationWithStatuses station,
     StatusModel status,
   ) {
+    final screenWidth = MediaQuery.of(context).size.width;
+
     return Stack(
       children: [
-        // Full-screen content
+        // Interactive Gesture Container for Tap and Hold
         GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTapDown: (details) {
-            final width = MediaQuery.of(context).size.width;
             final tapX = details.localPosition.dx;
-            if (tapX < width / 3) {
+            if (tapX < screenWidth * 0.35) {
+              // Tap Left -> Previous
               controller.previousStatus();
-            } else if (tapX > width * 2 / 3) {
-              controller.nextStatus();
+              _startCurrentStatus();
+            } else if (tapX > screenWidth * 0.65) {
+              // Tap Right -> Next
+              final hasNext = controller.nextStatus();
+              if (hasNext) {
+                _startCurrentStatus();
+              } else {
+                Get.back();
+              }
             }
-            // Middle tap does nothing (pause/play for future video)
+          },
+          onLongPressStart: (_) {
+            _isPausedByLongPress = true;
+            _animController?.stop();
+            _videoController?.pause();
+          },
+          onLongPressEnd: (_) {
+            _isPausedByLongPress = false;
+            _animController?.forward();
+            _videoController?.play();
           },
           child: SizedBox.expand(
-            child: status.hasMedia
-                ? Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Image.network(
-                        _resolveMinioUrl(status.media!),
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(color: Colors.black),
-                      ),
-                      // Dark overlay for text readability
-                      Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.black.withOpacity(0.3),
-                              Colors.black.withOpacity(0.5),
-                              Colors.black.withOpacity(0.3),
-                            ],
-                          ),
-                        ),
-                      ),
-                      // Text content overlay
-                      Center(
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 32.w),
-                          child: Text(
-                            status.content,
-                            style: TextStyle(
-                              fontSize: 22.sp,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                              height: 1.4,
-                              shadows: [
-                                Shadow(blurRadius: 12, color: Colors.black, offset: const Offset(0, 2)),
-                                Shadow(blurRadius: 24, color: Colors.black87),
-                              ],
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : _buildTextFallback(status, colors),
+            child: _buildMediaContent(status, colors),
           ),
         ),
 
-        // Gradient overlays
+        // Gradient overlay (top)
         Positioned(
           top: 0,
           left: 0,
           right: 0,
-          child: Container(
-            height: 120.h,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.black.withOpacity(0.7),
-                  Colors.transparent,
-                ],
+          child: IgnorePointer(
+            child: Container(
+              height: 120.h,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.7),
+                    Colors.transparent,
+                  ],
+                ),
               ),
             ),
           ),
         ),
+
+        // Gradient overlay (bottom)
         Positioned(
           bottom: 0,
           left: 0,
           right: 0,
-          child: Container(
-            height: 100.h,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.bottomCenter,
-                end: Alignment.topCenter,
-                colors: [
-                  Colors.black.withOpacity(0.7),
-                  Colors.transparent,
-                ],
+          child: IgnorePointer(
+            child: Container(
+              height: 140.h,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.8),
+                    Colors.transparent,
+                  ],
+                ),
               ),
             ),
           ),
@@ -152,52 +290,248 @@ class StatusViewerScreen extends GetView<StatusController> {
         // Progress bars at top
         Positioned(
           top: MediaQuery.of(context).padding.top + 8.h,
+          left: 10.w,
+          right: 10.w,
+          child: _buildProgressBars(status),
+        ),
+
+        // Header (Station Info + Back Button)
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 18.h,
           left: 12.w,
           right: 12.w,
-          child: _buildProgressBars(colors),
+          child: _buildHeader(station, status),
         ),
 
-        // Header (back + station info)
+        // Bottom Controls: Views Count (Left) + Likes Button & Mute (Right)
         Positioned(
-          top: MediaQuery.of(context).padding.top + 20.h,
-          left: 12.w,
-          right: 12.w,
-          child: _buildHeader(colors, station, status),
-        ),
+          bottom: MediaQuery.of(context).padding.bottom + 20.h,
+          left: 16.w,
+          right: 16.w,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              // View count
+              _buildViewCount(status),
 
-        // View count at bottom left
-        Positioned(
-          bottom: 32.h,
-          left: 20.w,
-          child: _buildViewCount(status),
-        ),
+              // Actions: Mute (if video) + Like heart
+              Row(
+                children: [
+                  if (status.isVideo && _videoController != null) ...[
+                    GestureDetector(
+                      onTap: _toggleMute,
+                      child: Container(
+                        padding: EdgeInsets.all(8.w),
+                        decoration: BoxDecoration(
+                          color: Colors.black45,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white24, width: 1.w),
+                        ),
+                        child: Icon(
+                          controller.isMuted.value ? Icons.volume_off : Icons.volume_up,
+                          size: 20.w,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 12.w),
+                  ],
 
-        // Navigation arrows
-        Positioned(
-          top: 0,
-          bottom: 0,
-          left: 4.w,
-          child: _buildArrowButton(
-            icon: Icons.chevron_left,
-            onTap: () => controller.previousStatus(),
+                  // Heart like button
+                  _buildLikeButton(status),
+                ],
+              ),
+            ],
           ),
         ),
-        Positioned(
-          top: 0,
-          bottom: 0,
-          right: 4.w,
-          child: _buildArrowButton(
-            icon: Icons.chevron_right,
-            onTap: () => controller.nextStatus(),
+      ],
+    );
+  }
+
+  Widget _buildMediaContent(StatusModel status, AppColorScheme colors) {
+    if (!status.hasMedia) {
+      return _buildTextFallback(status, colors);
+    }
+
+    if (status.isVideo) {
+      Widget videoWidget;
+      if (_videoController != null && _videoController!.value.isInitialized) {
+        final videoSize = _videoController!.value.size;
+        videoWidget = SizedBox.expand(
+          child: FittedBox(
+            fit: BoxFit.cover,
+            child: SizedBox(
+              width: videoSize.width > 0 ? videoSize.width : 720,
+              height: videoSize.height > 0 ? videoSize.height : 1280,
+              child: VideoPlayer(_videoController!),
+            ),
+          ),
+        );
+      } else {
+        // Show video thumbnail while video loads
+        videoWidget = Stack(
+          fit: StackFit.expand,
+          children: [
+            if (status.thumbnail != null && status.thumbnail!.isNotEmpty)
+              Image.network(
+                _resolveMinioUrl(status.thumbnail!),
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => Container(color: Colors.black),
+              )
+            else
+              Container(color: Colors.black),
+            const Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            ),
+          ],
+        );
+      }
+
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          videoWidget,
+          // Bottom caption overlay for videos if caption text exists
+          if (status.content.isNotEmpty)
+            Positioned(
+              left: 20.w,
+              right: 20.w,
+              bottom: MediaQuery.of(context).padding.bottom + 75.h,
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(12.r),
+                ),
+                child: Text(
+                  status.content,
+                  style: TextStyle(
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    height: 1.3,
+                    shadows: const [
+                      Shadow(blurRadius: 8, color: Colors.black, offset: Offset(0, 1)),
+                      Shadow(blurRadius: 16, color: Colors.black87),
+                    ],
+                  ),
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    // Image Status
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.network(
+          _resolveMinioUrl(status.media!),
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => Container(color: Colors.black),
+        ),
+        // Dark overlay for text readability
+        Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.black.withValues(alpha: 0.25),
+                Colors.black.withValues(alpha: 0.45),
+                Colors.black.withValues(alpha: 0.25),
+              ],
+            ),
           ),
         ),
+        // Text overlay caption
+        if (status.content.isNotEmpty)
+          Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 32.w),
+              child: Text(
+                status.content,
+                style: TextStyle(
+                  fontSize: 22.sp,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                  height: 1.4,
+                  shadows: const [
+                    Shadow(blurRadius: 12, color: Colors.black, offset: Offset(0, 2)),
+                    Shadow(blurRadius: 24, color: Colors.black87),
+                  ],
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 
-        // Back button
-        Positioned(
-          top: MediaQuery.of(context).padding.top + 16.h,
-          left: 12.w,
-          child: GestureDetector(
-            onTap: () => Get.back(),
+  Widget _buildProgressBars(StatusModel status) {
+    final totalStatuses = controller.totalStatusesForCurrentStation;
+    final currentIndex = controller.selectedStatusIndex.value;
+
+    return AnimatedBuilder(
+      animation: _animController ?? const AlwaysStoppedAnimation(0.0),
+      builder: (context, _) {
+        double currentActiveProgress = _animController?.value ?? 0.0;
+
+        // If video, calculate progress directly from video playback position
+        if (status.isVideo && _videoController != null && _videoController!.value.isInitialized) {
+          final posMs = _videoController!.value.position.inMilliseconds;
+          final durMs = _videoController!.value.duration.inMilliseconds;
+          if (durMs > 0) {
+            currentActiveProgress = (posMs / durMs).clamp(0.0, 1.0);
+          }
+        }
+
+        return Row(
+          children: List.generate(totalStatuses, (index) {
+            double barProgress = 0.0;
+            if (index < currentIndex) {
+              barProgress = 1.0;
+            } else if (index == currentIndex) {
+              barProgress = currentActiveProgress;
+            }
+
+            return Expanded(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 2.w),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(2.r),
+                  child: Container(
+                    height: 3.h,
+                    color: Colors.white.withValues(alpha: 0.3),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FractionallySizedBox(
+                        widthFactor: barProgress.clamp(0.0, 1.0),
+                        child: Container(color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        );
+      },
+    );
+  }
+
+  Widget _buildHeader(StationWithStatuses station, StatusModel status) {
+    return Row(
+      children: [
+        GestureDetector(
+          onTap: () => Get.back(),
+          child: Container(
+            padding: EdgeInsets.all(4.w),
             child: Icon(
               Icons.arrow_back,
               color: Colors.white,
@@ -205,54 +539,11 @@ class StatusViewerScreen extends GetView<StatusController> {
             ),
           ),
         ),
-      ],
-    );
-  }
-
-  Widget _buildProgressBars(AppColorScheme colors) {
-    final totalStatuses = controller.totalStatusesForCurrentStation;
-    final currentIndex = controller.selectedStatusIndex.value;
-
-    return Row(
-      children: List.generate(totalStatuses, (index) {
-        final isActive = index == currentIndex;
-        final isPast = index < currentIndex;
-
-        return Expanded(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 2.w),
-            child: Container(
-              height: 3.h,
-              decoration: BoxDecoration(
-                color: isPast
-                    ? Colors.white
-                    : isActive
-                        ? Colors.white
-                        : Colors.white.withOpacity(0.3),
-                borderRadius: BorderRadius.circular(2.r),
-              ),
-              child: isActive
-                  ? LinearProgressIndicator(
-                      value: 1.0,
-                      backgroundColor: Colors.white.withOpacity(0.3),
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    )
-                  : null,
-            ),
-          ),
-        );
-      }),
-    );
-  }
-
-  Widget _buildHeader(AppColorScheme colors, StationWithStatuses station, StatusModel status) {
-    return Row(
-      children: [
-        SizedBox(width: 32.w), // Space for back button
+        SizedBox(width: 8.w),
         // Station avatar
         Container(
-          width: 40.w,
-          height: 40.w,
+          width: 38.w,
+          height: 38.w,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(color: AppColors.primary, width: 2.w),
@@ -262,7 +553,7 @@ class StatusViewerScreen extends GetView<StatusController> {
                 ? Image.network(
                     _resolveMinioUrl(station.station.logo!),
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _buildDefaultAvatar(),
+                    errorBuilder: (context, error, stackTrace) => _buildDefaultAvatar(),
                   )
                 : _buildDefaultAvatar(),
           ),
@@ -308,29 +599,73 @@ class StatusViewerScreen extends GetView<StatusController> {
   }
 
   Widget _buildViewCount(StatusModel status) {
-    return Row(
-      children: [
-        Icon(Icons.remove_red_eye_outlined, size: 18.w, color: Colors.white70),
-        SizedBox(width: 6.w),
-        Text(
-          '${status.viewCount}',
-          style: TextStyle(
-            fontSize: 14.sp,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+      decoration: BoxDecoration(
+        color: Colors.black38,
+        borderRadius: BorderRadius.circular(16.r),
+        border: Border.all(color: Colors.white12, width: 1.w),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.remove_red_eye_outlined, size: 16.w, color: Colors.white70),
+          SizedBox(width: 6.w),
+          Text(
+            '${status.viewCount}',
+            style: TextStyle(
+              fontSize: 13.sp,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _buildArrowButton({required IconData icon, required VoidCallback onTap}) {
+  Widget _buildLikeButton(StatusModel status) {
+    final isLiked = status.isLiked;
+
     return GestureDetector(
-      onTap: onTap,
+      onTap: () {
+        _heartAnimController?.forward(from: 0.0);
+        controller.toggleLike(status.id);
+      },
       child: Container(
-        width: 36.w,
-        alignment: Alignment.center,
-        child: Icon(icon, color: Colors.white54, size: 32.w),
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
+        decoration: BoxDecoration(
+          color: isLiked ? Colors.redAccent.withValues(alpha: 0.2) : Colors.black38,
+          borderRadius: BorderRadius.circular(16.r),
+          border: Border.all(
+            color: isLiked ? Colors.redAccent.withValues(alpha: 0.5) : Colors.white24,
+            width: 1.w,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ScaleTransition(
+              scale: _heartScaleAnim ?? const AlwaysStoppedAnimation(1.0),
+              child: Icon(
+                isLiked ? Icons.favorite : Icons.favorite_border,
+                size: 18.w,
+                color: isLiked ? Colors.redAccent : Colors.white,
+              ),
+            ),
+            if (status.likeCount > 0) ...[
+              SizedBox(width: 6.w),
+              Text(
+                '${status.likeCount}',
+                style: TextStyle(
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w600,
+                  color: isLiked ? Colors.redAccent : Colors.white,
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 
@@ -44,6 +45,43 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
     }
   }
 
+  Future<void> _pickAndCropImage(BuildContext context) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 90);
+    if (picked == null) return;
+
+    final cropped = await ImageCropper().cropImage(
+      sourcePath: picked.path,
+      uiSettings: [
+        AndroidUiSettings(
+          toolbarTitle: 'Crop Profile Picture',
+          toolbarColor: AppColors.primary,
+          toolbarWidgetColor: Colors.white,
+          initAspectRatio: CropAspectRatioPreset.square,
+          lockAspectRatio: true,
+          aspectRatioPresets: [
+            CropAspectRatioPreset.square,
+          ],
+          cropStyle: CropStyle.circle,
+        ),
+        IOSUiSettings(
+          title: 'Crop Profile Picture',
+          aspectRatioLockEnabled: true,
+          resetAspectRatioEnabled: false,
+          aspectRatioPresets: [
+            CropAspectRatioPreset.square,
+          ],
+          cropStyle: CropStyle.circle,
+        ),
+      ],
+    );
+
+    if (cropped != null) {
+      controller.selectedImageFile.value = File(cropped.path);
+      _checkChanges();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColorScheme.of(context);
@@ -69,9 +107,17 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
           child: Column(
             children: [
               SizedBox(height: 32.h),
-              // Avatar with camera icon
+              // Avatar with camera icon & recommendation
               _buildAvatarSection(context),
-              SizedBox(height: 32.h),
+              SizedBox(height: 8.h),
+              Text(
+                'Recommended: 500 × 500 px (1:1)',
+                style: TextStyle(
+                  color: colors.textSecondary,
+                  fontSize: 12.sp,
+                ),
+              ),
+              SizedBox(height: 24.h),
               // Form fields
               _buildInfoCard(context, [
                 // Name (editable)
@@ -156,14 +202,7 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
       return Stack(
         children: [
           GestureDetector(
-            onTap: () async {
-              final picker = ImagePicker();
-              final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
-              if (picked != null) {
-                controller.selectedImageFile.value = File(picked.path);
-                _checkChanges();
-              }
-            },
+            onTap: () => _pickAndCropImage(context),
             child: Container(
               width: 120.w,
               height: 120.w,
@@ -186,15 +225,18 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
           Positioned(
             bottom: 0,
             right: 0,
-            child: Container(
-              width: 36.w,
-              height: 36.w,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                shape: BoxShape.circle,
-                border: Border.all(color: colors.background, width: 3),
+            child: GestureDetector(
+              onTap: () => _pickAndCropImage(context),
+              child: Container(
+                width: 36.w,
+                height: 36.w,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: colors.background, width: 3),
+                ),
+                child: Icon(Icons.camera_alt, color: colors.textOnPrimary, size: 18.w),
               ),
-              child: Icon(Icons.camera_alt, color: colors.textOnPrimary, size: 18.w),
             ),
           ),
         ],

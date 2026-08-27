@@ -109,8 +109,20 @@ class StatusListScreen extends GetView<StatusController> {
     final latestStatus = stationStatus.latestStatus;
     final timeStr = latestStatus != null ? _formatTime(latestStatus.createdAt) : '';
 
-    // Determine ring color based on verification
-    final ringColor = station.isVerified ? AppColors.primary : AppColors.warning;
+    // Viewed vs Unviewed ring distinction:
+    // If ANY status is unviewed -> active colored ring
+    // If ALL statuses viewed -> subtle grey ring
+    final hasUnviewed = stationStatus.hasUnviewed;
+    final ringColor = hasUnviewed
+        ? (station.isVerified ? AppColors.primary : AppColors.warning)
+        : colors.textSecondary.withValues(alpha: 0.35);
+
+    final isLatestVideo = latestStatus?.isVideo ?? false;
+    final previewImage = (latestStatus?.thumbnail != null && latestStatus!.thumbnail!.isNotEmpty)
+        ? latestStatus.thumbnail!
+        : (latestStatus != null && latestStatus.hasMedia && !latestStatus.isVideo && latestStatus.media != null && latestStatus.media!.isNotEmpty)
+            ? latestStatus.media!
+            : (station.logo != null && station.logo!.isNotEmpty ? station.logo! : null);
 
     return GestureDetector(
       onTap: () {
@@ -125,23 +137,42 @@ class StatusListScreen extends GetView<StatusController> {
         padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 12.h),
         child: Row(
           children: [
-            // Avatar with ring
-            Container(
-              width: 64.w,
-              height: 64.w,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: ringColor, width: 3.w),
-              ),
-              child: ClipOval(
-                child: station.logo != null && station.logo!.isNotEmpty
-                    ? Image.network(
-                        _resolveMinioUrl(station.logo!),
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _buildDefaultAvatar(colors),
-                      )
-                    : _buildDefaultAvatar(colors),
-              ),
+            // Avatar with ring and video badge
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 64.w,
+                  height: 64.w,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: ringColor, width: 3.w),
+                  ),
+                  child: ClipOval(
+                    child: previewImage != null
+                        ? Image.network(
+                            _resolveMinioUrl(previewImage),
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) => _buildDefaultAvatar(colors),
+                          )
+                        : _buildDefaultAvatar(colors),
+                  ),
+                ),
+                if (isLatestVideo)
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      padding: EdgeInsets.all(3.w),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 1.5.w),
+                      ),
+                      child: Icon(Icons.play_arrow, size: 12.w, color: Colors.white),
+                    ),
+                  ),
+              ],
             ),
             SizedBox(width: 14.w),
             // Name and time
@@ -184,7 +215,7 @@ class StatusListScreen extends GetView<StatusController> {
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.15),
+                  color: AppColors.primary.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12.r),
                 ),
                 child: Text(

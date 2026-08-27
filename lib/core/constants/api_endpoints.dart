@@ -63,6 +63,7 @@ class ApiEndpoints {
   // Status
   static String statusFeed(String countryId) => '/status/feed?countryId=$countryId';
   static String statusView(String statusId) => '/status/$statusId/view';
+  static String statusLike(String statusId) => '/status/$statusId/like';
 
   // Challenges
   static const String challenges = '/challenge';
@@ -80,26 +81,35 @@ class ApiEndpoints {
   static String minioImageUrl(String path) {
     if (path.isEmpty) return '';
 
-    // Handle full HTTP URLs containing raw IP or port 9000
+    final minioUrl = dotenv.get('MINIO_URL', fallback: 'https://joura.info/studiopass');
+    final isProduction = minioUrl.contains('joura.info');
+
+    // Handle full HTTP URLs
     if (path.startsWith('http')) {
-      if (path.contains(':9000/studiopass/')) {
-        return path.replaceFirst(RegExp(r'^http://[^/]+:9000/studiopass/'), 'https://joura.info/studiopass/');
-      }
-      if (path.contains('72.60.26.180')) {
-        return path.replaceFirst(RegExp(r'^http://72\.60\.26\.180(:9000)?/'), 'https://joura.info/');
-      }
-      if (path.startsWith('http://')) {
-        return path.replaceFirst('http://', 'https://');
+      if (isProduction) {
+        if (path.contains(':9000/studiopass/')) {
+          return path.replaceFirst(RegExp(r'^http://[^/]+:9000/studiopass/'), 'https://joura.info/studiopass/');
+        }
+        if (path.contains('72.60.26.180')) {
+          return path.replaceFirst(RegExp(r'^http://72\.60\.26\.180(:9000)?/'), 'https://joura.info/');
+        }
+        if (path.startsWith('http://')) {
+          return path.replaceFirst('http://', 'https://');
+        }
       }
       return path;
     }
 
+    // Strip leading "studiopass/" or "/" from the relative path
     final cleanPath = path.startsWith('studiopass/')
-        ? path.replaceFirst('studiopass/', '')
+        ? path.substring('studiopass/'.length)
         : (path.startsWith('/') ? path.substring(1) : path);
 
-    final minioUrl = dotenv.get('MINIO_URL', fallback: 'https://joura.info/studiopass');
-    final cleanBase = minioUrl.endsWith('/') ? minioUrl.substring(0, minioUrl.length - 1) : minioUrl;
+    // Normalize base URL and guarantee bucket name is present
+    var cleanBase = minioUrl.endsWith('/') ? minioUrl.substring(0, minioUrl.length - 1) : minioUrl;
+    if (!cleanBase.endsWith('/studiopass')) {
+      cleanBase = '$cleanBase/studiopass';
+    }
 
     return '$cleanBase/$cleanPath';
   }

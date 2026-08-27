@@ -5,11 +5,16 @@ class StatusModel {
   final String type;
   final String content;
   final String? media;
+  final String? mediaType;
+  final String? thumbnail;
   final StatusTopFan? topFan;
   final String? weekStart;
   final String? weekEnd;
   final DateTime expiresAt;
   final int viewCount;
+  int likeCount;
+  bool isLiked;
+  bool isViewed;
   final DateTime createdAt;
 
   StatusModel({
@@ -19,16 +24,62 @@ class StatusModel {
     required this.type,
     required this.content,
     this.media,
+    this.mediaType,
+    this.thumbnail,
     this.topFan,
     this.weekStart,
     this.weekEnd,
     required this.expiresAt,
     this.viewCount = 0,
+    this.likeCount = 0,
+    this.isLiked = false,
+    this.isViewed = false,
     required this.createdAt,
   });
 
   bool get isActive => DateTime.now().isBefore(expiresAt);
   bool get hasMedia => media != null && media!.isNotEmpty;
+  bool get isVideo => mediaType == 'video' || (media != null && media!.toLowerCase().contains('.mp4'));
+
+  StatusModel copyWith({
+    String? id,
+    String? stationId,
+    String? createdBy,
+    String? type,
+    String? content,
+    String? media,
+    String? mediaType,
+    String? thumbnail,
+    StatusTopFan? topFan,
+    String? weekStart,
+    String? weekEnd,
+    DateTime? expiresAt,
+    int? viewCount,
+    int? likeCount,
+    bool? isLiked,
+    bool? isViewed,
+    DateTime? createdAt,
+  }) {
+    return StatusModel(
+      id: id ?? this.id,
+      stationId: stationId ?? this.stationId,
+      createdBy: createdBy ?? this.createdBy,
+      type: type ?? this.type,
+      content: content ?? this.content,
+      media: media ?? this.media,
+      mediaType: mediaType ?? this.mediaType,
+      thumbnail: thumbnail ?? this.thumbnail,
+      topFan: topFan ?? this.topFan,
+      weekStart: weekStart ?? this.weekStart,
+      weekEnd: weekEnd ?? this.weekEnd,
+      expiresAt: expiresAt ?? this.expiresAt,
+      viewCount: viewCount ?? this.viewCount,
+      likeCount: likeCount ?? this.likeCount,
+      isLiked: isLiked ?? this.isLiked,
+      isViewed: isViewed ?? this.isViewed,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
 
   factory StatusModel.fromJson(Map<String, dynamic> json) {
     return StatusModel(
@@ -42,6 +93,8 @@ class StatusModel {
       type: json['type'] ?? 'manual',
       content: json['content'] ?? '',
       media: json['media'],
+      mediaType: json['mediaType'],
+      thumbnail: json['thumbnail'],
       topFan: json['topFan'] != null && (json['topFan'] as Map).isNotEmpty
           ? StatusTopFan.fromJson(json['topFan'])
           : null,
@@ -49,6 +102,9 @@ class StatusModel {
       weekEnd: json['weekEnd'],
       expiresAt: DateTime.tryParse(json['expiresAt'] ?? '') ?? DateTime.now(),
       viewCount: json['viewCount'] ?? 0,
+      likeCount: json['likeCount'] ?? 0,
+      isLiked: json['isLiked'] ?? false,
+      isViewed: json['isViewed'] ?? false,
       createdAt: DateTime.tryParse(json['createdAt'] ?? '') ?? DateTime.now(),
     );
   }
@@ -106,7 +162,9 @@ class StationWithStatuses {
     );
   }
 
-  StatusModel? get latestStatus => statuses.isNotEmpty ? statuses.first : null;
+  StatusModel? get latestStatus => statuses.isNotEmpty ? statuses.last : null;
+  bool get hasUnviewed => statuses.any((s) => !s.isViewed);
+  bool get allViewed => statuses.isNotEmpty && statuses.every((s) => s.isViewed);
 }
 
 class StationInfo {

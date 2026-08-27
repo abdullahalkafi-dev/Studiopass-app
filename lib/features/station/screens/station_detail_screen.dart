@@ -102,23 +102,26 @@ class StationDetailScreen extends StatelessWidget {
                   onTap: coverUrl.isNotEmpty
                       ? () => _showFullscreenImage(context, coverUrl)
                       : null,
-                  child: Container(
-                    height: 180.h,
-                    width: double.infinity,
-                    margin: EdgeInsets.symmetric(horizontal: 16.w),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12.r),
-                      color: colors.surface,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16.w),
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12.r),
+                          color: colors.surface,
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: coverUrl.isNotEmpty
+                            ? Image.network(
+                                coverUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    _buildCoverPlaceholder(colors),
+                              )
+                            : _buildCoverPlaceholder(colors),
+                      ),
                     ),
-                    clipBehavior: Clip.antiAlias,
-                    child: coverUrl.isNotEmpty
-                        ? Image.network(
-                            coverUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                _buildCoverPlaceholder(colors),
-                          )
-                        : _buildCoverPlaceholder(colors),
                   ),
                 ),
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 
@@ -19,6 +20,42 @@ class ProfileCompletionModal extends GetView<ProfileController> {
     );
   }
 
+  Future<void> _pickAndCropImage(BuildContext context) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 90);
+    if (picked == null) return;
+
+    final cropped = await ImageCropper().cropImage(
+      sourcePath: picked.path,
+      uiSettings: [
+        AndroidUiSettings(
+          toolbarTitle: 'Crop Profile Picture',
+          toolbarColor: AppColors.primary,
+          toolbarWidgetColor: Colors.white,
+          initAspectRatio: CropAspectRatioPreset.square,
+          lockAspectRatio: true,
+          aspectRatioPresets: [
+            CropAspectRatioPreset.square,
+          ],
+          cropStyle: CropStyle.circle,
+        ),
+        IOSUiSettings(
+          title: 'Crop Profile Picture',
+          aspectRatioLockEnabled: true,
+          resetAspectRatioEnabled: false,
+          aspectRatioPresets: [
+            CropAspectRatioPreset.square,
+          ],
+          cropStyle: CropStyle.circle,
+        ),
+      ],
+    );
+
+    if (cropped != null) {
+      controller.selectedImageFile.value = File(cropped.path);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColorScheme.of(context);
@@ -29,7 +66,7 @@ class ProfileCompletionModal extends GetView<ProfileController> {
     return PopScope(
       canPop: false,
       child: Container(
-        height: Get.height * 0.7,
+        height: Get.height * 0.72,
         decoration: BoxDecoration(
           color: colors.cardBackground,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
@@ -68,16 +105,10 @@ class ProfileCompletionModal extends GetView<ProfileController> {
                 ),
               ),
             ),
-            SizedBox(height: 32.h),
+            SizedBox(height: 24.h),
             // Avatar picker
             GestureDetector(
-              onTap: () async {
-                final picker = ImagePicker();
-                final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
-                if (picked != null) {
-                  controller.selectedImageFile.value = File(picked.path);
-                }
-              },
+              onTap: () => _pickAndCropImage(context),
               child: Obx(() {
                 final localFile = controller.selectedImageFile.value;
                 final avatarUrl = ProfileController.resolveAvatarUrl(controller.userProfile.value?.avatar);
@@ -88,7 +119,7 @@ class ProfileCompletionModal extends GetView<ProfileController> {
                       height: 100.w,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: AppColors.primary.withOpacity(0.2),
+                        color: AppColors.primary.withValues(alpha: 0.2),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: localFile != null
@@ -115,6 +146,14 @@ class ProfileCompletionModal extends GetView<ProfileController> {
                 ],
               );
               }),
+            ),
+            SizedBox(height: 8.h),
+            Text(
+              'Recommended: 500 × 500 px (1:1)',
+              style: TextStyle(
+                color: colors.textSecondary,
+                fontSize: 12.sp,
+              ),
             ),
             SizedBox(height: 24.h),
             // Name field
