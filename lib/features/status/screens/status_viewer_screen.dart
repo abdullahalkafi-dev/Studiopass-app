@@ -5,6 +5,9 @@ import 'package:video_player/video_player.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/models/status_model.dart';
+import 'package:studiopass/core/models/station_model.dart';
+import 'package:studiopass/core/routes/app_routes.dart';
+import 'package:studiopass/features/home/controllers/home_controller.dart';
 import '../controllers/status_controller.dart';
 
 class StatusViewerScreen extends StatefulWidget {
@@ -21,6 +24,11 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
   AnimationController? _animController;
   AnimationController? _heartAnimController;
   Animation<double>? _heartScaleAnim;
+  AnimationController? _centerHeartController;
+  Animation<double>? _centerHeartScaleAnim;
+  Animation<double>? _centerHeartFadeAnim;
+  bool _showCenterHeart = false;
+
   VideoPlayerController? _videoController;
 
   bool _isPausedByLongPress = false;
@@ -44,7 +52,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
         }
       });
 
-    // Heart bounce animation
+    // Bottom heart bounce animation
     _heartAnimController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
@@ -53,6 +61,41 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
       TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.4).chain(CurveTween(curve: Curves.easeOut)), weight: 50),
       TweenSequenceItem(tween: Tween(begin: 1.4, end: 1.0).chain(CurveTween(curve: Curves.easeIn)), weight: 50),
     ]).animate(_heartAnimController!);
+
+    // Center bursting heart animation (Instagram story style)
+    _centerHeartController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 650),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) {
+          if (mounted) setState(() => _showCenterHeart = false);
+        }
+      });
+
+    _centerHeartScaleAnim = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 0.0, end: 1.3)
+            .chain(CurveTween(curve: Curves.elasticOut)),
+        weight: 60,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.3, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeIn)),
+        weight: 40,
+      ),
+    ]).animate(_centerHeartController!);
+
+    _centerHeartFadeAnim = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: ConstantTween<double>(1.0),
+        weight: 60,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.0, end: 0.0)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 40,
+      ),
+    ]).animate(_centerHeartController!);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _startCurrentStatus();
@@ -75,8 +118,64 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     WidgetsBinding.instance.removeObserver(this);
     _animController?.dispose();
     _heartAnimController?.dispose();
+    _centerHeartController?.dispose();
     _videoController?.dispose();
     super.dispose();
+  }
+
+  void _triggerHeartEffectAndLike(String statusId) {
+    // Burst center heart animation every time
+    setState(() => _showCenterHeart = true);
+    _centerHeartController?.forward(from: 0.0);
+
+    // Bounce bottom heart icon
+    _heartAnimController?.forward(from: 0.0);
+
+    // One-way like in controller (no duplicate API call if already liked)
+    controller.likeStatus(statusId);
+  }
+
+  void _navigateToStationDetail(StationWithStatuses station) {
+    _videoController?.pause();
+    _animController?.stop();
+
+    StationModel? targetStation;
+    if (Get.isRegistered<HomeController>()) {
+      final hc = Get.find<HomeController>();
+      for (final l in [hc.radioList, hc.tvList, hc.channelsList]) {
+        final s = l.firstWhereOrNull((item) => item.id == station.station.id);
+        if (s != null) {
+          targetStation = s;
+          break;
+        }
+      }
+    }
+
+    targetStation ??= StationModel(
+      id: station.station.id,
+      name: station.station.name,
+      stationCode: '',
+      category: 'radio',
+      logo: station.station.logo,
+      isLive: false,
+      isVerified: station.station.isVerified,
+      followersCount: 0,
+      isFollowing: false,
+    );
+
+    Get.toNamed(
+      AppRoutes.stationDetail,
+      arguments: targetStation,
+    )?.then((_) {
+      if (mounted) {
+        if (_videoController != null && _videoController!.value.isInitialized) {
+          _videoController!.play();
+        }
+        if (_animController != null && !_isPausedByLongPress) {
+          _animController!.forward();
+        }
+      }
+    });
   }
 
   void _onStatusFinished() {
@@ -209,10 +308,10 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
 
     return Stack(
       children: [
-        // Interactive Gesture Container for Tap and Hold
+        // Interactive Gesture Container for Tap, Double Tap and Hold
         GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapDown: (details) {
+          onTapUp: (details) {
             final tapX = details.localPosition.dx;
             if (tapX < screenWidth * 0.35) {
               // Tap Left -> Previous
@@ -228,6 +327,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
               }
             }
           },
+          onDoubleTap: () => _triggerHeartEffectAndLike(status.id),
           onLongPressStart: (_) {
             _isPausedByLongPress = true;
             _animController?.stop();
@@ -242,6 +342,31 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
             child: _buildMediaContent(status, colors),
           ),
         ),
+
+        // Center bursting heart animation (Instagram story style)
+        if (_showCenterHeart)
+          Center(
+            child: IgnorePointer(
+              child: FadeTransition(
+                opacity: _centerHeartFadeAnim ?? const AlwaysStoppedAnimation(1.0),
+                child: ScaleTransition(
+                  scale: _centerHeartScaleAnim ?? const AlwaysStoppedAnimation(1.0),
+                  child: Icon(
+                    Icons.favorite,
+                    size: 110.w,
+                    color: Colors.redAccent.withValues(alpha: 0.95),
+                    shadows: const [
+                      Shadow(
+                        blurRadius: 24,
+                        color: Colors.black54,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
 
         // Gradient overlay (top)
         Positioned(
@@ -540,58 +665,69 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
           ),
         ),
         SizedBox(width: 8.w),
-        // Station avatar
-        Container(
-          width: 38.w,
-          height: 38.w,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.primary, width: 2.w),
-          ),
-          child: ClipOval(
-            child: station.station.logo != null && station.station.logo!.isNotEmpty
-                ? Image.network(
-                    _resolveMinioUrl(station.station.logo!),
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => _buildDefaultAvatar(),
-                  )
-                : _buildDefaultAvatar(),
-          ),
-        ),
-        SizedBox(width: 10.w),
-        // Station name + time
+        // Station avatar & name (tappable -> navigates to StationDetailScreen)
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      station.station.name,
-                      style: TextStyle(
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _navigateToStationDetail(station),
+            child: Row(
+              children: [
+                // Station avatar
+                Container(
+                  width: 38.w,
+                  height: 38.w,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.primary, width: 2.w),
                   ),
-                  if (station.station.isVerified) ...[
-                    SizedBox(width: 4.w),
-                    Icon(Icons.verified, size: 16.w, color: AppColors.primary),
-                  ],
-                ],
-              ),
-              SizedBox(height: 2.h),
-              Text(
-                'Today, ${_formatTime(status.createdAt)}',
-                style: TextStyle(
-                  fontSize: 12.sp,
-                  color: Colors.white70,
+                  child: ClipOval(
+                    child: station.station.logo != null && station.station.logo!.isNotEmpty
+                        ? Image.network(
+                            _resolveMinioUrl(station.station.logo!),
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) => _buildDefaultAvatar(),
+                          )
+                        : _buildDefaultAvatar(),
+                  ),
                 ),
-              ),
-            ],
+                SizedBox(width: 10.w),
+                // Station name + time
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              station.station.name,
+                              style: TextStyle(
+                                fontSize: 15.sp,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (station.station.isVerified) ...[
+                            SizedBox(width: 4.w),
+                            Icon(Icons.verified, size: 16.w, color: AppColors.primary),
+                          ],
+                        ],
+                      ),
+                      SizedBox(height: 2.h),
+                      Text(
+                        'Today, ${_formatTime(status.createdAt)}',
+                        style: TextStyle(
+                          fontSize: 12.sp,
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -628,43 +764,24 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     final isLiked = status.isLiked;
 
     return GestureDetector(
-      onTap: () {
-        _heartAnimController?.forward(from: 0.0);
-        controller.toggleLike(status.id);
-      },
+      onTap: () => _triggerHeartEffectAndLike(status.id),
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
+        padding: EdgeInsets.all(8.w),
         decoration: BoxDecoration(
-          color: isLiked ? Colors.redAccent.withValues(alpha: 0.2) : Colors.black38,
-          borderRadius: BorderRadius.circular(16.r),
+          color: isLiked ? Colors.redAccent.withValues(alpha: 0.25) : Colors.black45,
+          shape: BoxShape.circle,
           border: Border.all(
-            color: isLiked ? Colors.redAccent.withValues(alpha: 0.5) : Colors.white24,
+            color: isLiked ? Colors.redAccent.withValues(alpha: 0.6) : Colors.white24,
             width: 1.w,
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ScaleTransition(
-              scale: _heartScaleAnim ?? const AlwaysStoppedAnimation(1.0),
-              child: Icon(
-                isLiked ? Icons.favorite : Icons.favorite_border,
-                size: 18.w,
-                color: isLiked ? Colors.redAccent : Colors.white,
-              ),
-            ),
-            if (status.likeCount > 0) ...[
-              SizedBox(width: 6.w),
-              Text(
-                '${status.likeCount}',
-                style: TextStyle(
-                  fontSize: 13.sp,
-                  fontWeight: FontWeight.w600,
-                  color: isLiked ? Colors.redAccent : Colors.white,
-                ),
-              ),
-            ],
-          ],
+        child: ScaleTransition(
+          scale: _heartScaleAnim ?? const AlwaysStoppedAnimation(1.0),
+          child: Icon(
+            isLiked ? Icons.favorite : Icons.favorite_border,
+            size: 20.w,
+            color: isLiked ? Colors.redAccent : Colors.white,
+          ),
         ),
       ),
     );

@@ -154,32 +154,35 @@ class StatusController extends GetxController {
     }
   }
 
-  Future<void> toggleLike(String statusId) async {
+  Future<void> likeStatus(String statusId) async {
     final status = currentStatus;
     if (status == null || status.id != statusId) return;
 
+    // One-way like: if already liked, no-op (no duplicate API call)
+    if (status.isLiked) return;
+
     // Optimistic UI update
-    final wasLiked = status.isLiked;
-    status.isLiked = !wasLiked;
-    status.likeCount += wasLiked ? -1 : 1;
-    if (status.likeCount < 0) status.likeCount = 0;
+    status.isLiked = true;
+    status.likeCount += 1;
     stationStatuses.refresh();
 
     try {
       final response = await ApiService.post(ApiEndpoints.statusLike(statusId), {});
       final result = ApiService.handleResponse(response);
       if (result['success'] == true && result['data'] != null) {
-        status.isLiked = result['data']['isLiked'] ?? status.isLiked;
+        status.isLiked = true;
         status.likeCount = result['data']['likeCount'] ?? status.likeCount;
         stationStatuses.refresh();
       }
     } catch (e) {
-      debugPrint("Error toggling like: $e");
+      debugPrint("Error liking status: $e");
       // Revert on error
-      status.isLiked = wasLiked;
-      status.likeCount += wasLiked ? 1 : -1;
-      if (status.likeCount < 0) status.likeCount = 0;
+      status.isLiked = false;
+      status.likeCount = (status.likeCount - 1).clamp(0, 999999);
       stationStatuses.refresh();
     }
   }
+
+  // Alias toggleLike to likeStatus for backwards compatibility
+  Future<void> toggleLike(String statusId) => likeStatus(statusId);
 }
