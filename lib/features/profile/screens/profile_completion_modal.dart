@@ -153,8 +153,7 @@ class ProfileCompletionModal extends GetView<ProfileController> {
                 child: ElevatedButton(
                   onPressed: () async {
                     if (nameController.text.trim().isEmpty) {
-                      Get.snackbar('Error', 'Please enter your name',
-                          snackPosition: SnackPosition.BOTTOM);
+                      Get.snackbar('Error', 'Please enter your name');
                       return;
                     }
                     await controller.updateProfile(

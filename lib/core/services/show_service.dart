@@ -9,11 +9,13 @@ class ShowModel {
   final String id;
   final String name;
   final int timeRemainingMinutes;
+  final bool isChannel;
 
   ShowModel({
     required this.id,
     required this.name,
     required this.timeRemainingMinutes,
+    this.isChannel = false,
   });
 
   factory ShowModel.fromJson(Map<String, dynamic> json) {
@@ -21,6 +23,7 @@ class ShowModel {
       id: json['id'] ?? '',
       name: json['name'] ?? '',
       timeRemainingMinutes: json['timeRemainingMinutes'] ?? 0,
+      isChannel: json['isChannel'] ?? false,
     );
   }
 }
@@ -30,6 +33,7 @@ class ShowService extends GetxService {
 
   final currentShow = Rxn<ShowModel>();
   final isActive = false.obs;
+  final isChannel = false.obs;
   final isPolling = false.obs;
   final hasLoaded = false.obs;
   bool get wasStoppedManually => _isManualStop;
@@ -39,6 +43,11 @@ class ShowService extends GetxService {
   Timer? _pollTimer;
   StreamSubscription? _showStartedSub;
   StreamSubscription? _showEndedSub;
+
+  // Deduplication: prevent concurrent fetches
+  bool _isFetching = false;
+  DateTime? _lastFetchAt;
+  static const _minFetchInterval = Duration(seconds: 5);
 
   @override
   void onClose() {
@@ -55,19 +64,19 @@ class ShowService extends GetxService {
     _showStartedSub = SocketService.onShowStarted.listen((data) {
       if (data['stationId'] == _stationId) {
         debugPrint('ShowService: Show started via socket');
-        _fetchActiveShow();
+        _fetchActiveShow(force: true);
       }
     });
 
     _showEndedSub = SocketService.onShowEnded.listen((data) {
       if (data['stationId'] == _stationId) {
         debugPrint('ShowService: Show ended via socket');
-        _fetchActiveShow();
+        _fetchActiveShow(force: true);
       }
     });
 
     // Initial fetch
-    _fetchActiveShow();
+    _fetchActiveShow(force: true);
 
     // Poll every 60 seconds as fallback
     _pollTimer = Timer.periodic(const Duration(seconds: 60), (_) {
@@ -87,11 +96,19 @@ class ShowService extends GetxService {
     hasLoaded.value = false;
     currentShow.value = null;
     isActive.value = false;
+    isChannel.value = false;
     _isManualStop = false;
   }
 
-  Future<void> _fetchActiveShow() async {
+  Future<void> _fetchActiveShow({bool force = false}) async {
     if (_stationId.isEmpty) return;
+
+    // Deduplication: skip if recently fetched (unless forced by socket event)
+    if (!force && _isFetching) return;
+    if (!force && _lastFetchAt != null &&
+        DateTime.now().difference(_lastFetchAt!) < _minFetchInterval) return;
+
+    _isFetching = true;
     try {
       final response = await ApiService.get(
         ApiEndpoints.activeShow(_stationId),
@@ -103,6 +120,7 @@ class ShowService extends GetxService {
           final show = ShowModel.fromJson(showData);
           final wasActive = isActive.value;
           currentShow.value = show;
+          isChannel.value = show.isChannel;
           isActive.value = true;
 
           // Notify if transitioned from inactive to active
@@ -113,6 +131,7 @@ class ShowService extends GetxService {
           final wasActive = isActive.value;
           currentShow.value = null;
           isActive.value = false;
+          isChannel.value = false;
 
           // Notify if transitioned from active to inactive
           if (wasActive) {
@@ -120,10 +139,13 @@ class ShowService extends GetxService {
           }
         }
         hasLoaded.value = true;
+        _lastFetchAt = DateTime.now();
       }
     } catch (e) {
       debugPrint('ShowService: Error fetching active show: $e');
       hasLoaded.value = true;
+    } finally {
+      _isFetching = false;
     }
   }
 

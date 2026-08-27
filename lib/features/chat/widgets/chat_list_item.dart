@@ -31,7 +31,7 @@ class ChatListItem extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildNameRow(),
+                  _buildNameRow(colors),
                   SizedBox(height: 4.h),
                   Text(
                     conversation.lastMessage,
@@ -83,15 +83,15 @@ class ChatListItem extends StatelessWidget {
     );
   }
 
-  Widget _buildNameRow() {
+  Widget _buildNameRow(dynamic colors) {
     return Row(
       children: [
         Flexible(
           child: Text(
             conversation.stationName,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 16,
+            style: TextStyle(
+              color: colors.textPrimary,
+              fontSize: 16.sp,
               fontWeight: FontWeight.w600,
             ),
             overflow: TextOverflow.ellipsis,

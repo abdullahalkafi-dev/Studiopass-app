@@ -7,6 +7,7 @@ class UserModel {
   final String? phoneCountryCode;
   final String? countryName;
   final String? countryId;
+  final String? timezone;
   final String role;
   final bool profileCompleted;
   final UserPreferences preferences;
@@ -22,6 +23,7 @@ class UserModel {
     this.phoneCountryCode,
     this.countryName,
     this.countryId,
+    this.timezone,
     required this.role,
     this.profileCompleted = false,
     this.preferences = const UserPreferences(),
@@ -38,6 +40,7 @@ class UserModel {
     String? phoneCountryCode,
     String? countryName,
     String? countryId,
+    String? timezone,
     String? role,
     bool? profileCompleted,
     UserPreferences? preferences,
@@ -51,6 +54,7 @@ class UserModel {
       phoneCountryCode: phoneCountryCode ?? this.phoneCountryCode,
       countryName: countryName ?? this.countryName,
       countryId: countryId ?? this.countryId,
+      timezone: timezone ?? this.timezone,
       role: role ?? this.role,
       profileCompleted: profileCompleted ?? this.profileCompleted,
       preferences: preferences ?? this.preferences,
@@ -70,6 +74,7 @@ class UserModel {
       phoneCountryCode: json['phoneCountryCode'],
       countryName: json['countryName'],
       countryId: json['countryId'],
+      timezone: json['timezone'],
       role: json['role'] ?? 'user',
       profileCompleted: json['profileCompleted'] ?? false,
       preferences: prefs != null
@@ -93,6 +98,7 @@ class UserModel {
         'phoneCountryCode': phoneCountryCode,
         'countryName': countryName,
         'countryId': countryId,
+        'timezone': timezone,
         'role': role,
         'profileCompleted': profileCompleted,
         'preferences': preferences.toJson(),

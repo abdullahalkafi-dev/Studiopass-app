@@ -73,21 +73,20 @@ class AboutScreen extends StatelessWidget {
                           ),
                         ),
                         SizedBox(height: 12.h),
-                        Row(
+                        Wrap(
+                          spacing: 6.w,
+                          runSpacing: 6.h,
                           children: [
                             _buildSocialIcon(Icons.close, Colors.white),
-                            SizedBox(width: 6.w),
                             _buildSocialIcon(Icons.facebook, const Color(0xFF1877F2)),
-                            SizedBox(width: 6.w),
                             _buildSocialIcon(Icons.business, const Color(0xFF0A66C2)),
-                            SizedBox(width: 6.w),
                             _buildSocialIcon(Icons.camera_alt, const Color(0xFFE4405F)),
                           ],
                         ),
                       ],
                     ),
                   ),
-                  SizedBox(width: 16.w),
+                  SizedBox(width: 10.w),
                   // Customer Care
                   Expanded(
                     child: Column(
@@ -102,9 +101,9 @@ class AboutScreen extends StatelessWidget {
                           ),
                         ),
                         SizedBox(height: 12.h),
-                            _buildContactRow(context, '+235 8065445798'),
-                            SizedBox(height: 8.h),
-                            _buildContactRow(context, '+235 8065445768'),
+                        _buildContactRow(context, '+235 8065445798'),
+                        SizedBox(height: 8.h),
+                        _buildContactRow(context, '+235 8065445768'),
                       ],
                     ),
                   ),
@@ -119,13 +118,13 @@ class AboutScreen extends StatelessWidget {
 
   Widget _buildSocialIcon(IconData icon, Color color) {
     return Container(
-      width: 32.w,
-      height: 32.w,
+      width: 28.w,
+      height: 28.w,
       decoration: BoxDecoration(
         color: color.withOpacity(0.2),
         shape: BoxShape.circle,
       ),
-      child: Icon(icon, color: color, size: 16.w),
+      child: Icon(icon, color: color, size: 14.w),
     );
   }
 
@@ -133,13 +132,16 @@ class AboutScreen extends StatelessWidget {
     final colors = AppColorScheme.of(context);
     return Row(
       children: [
-        Icon(Icons.phone, color: AppColors.primary, size: 16.w),
-        SizedBox(width: 8.w),
-        Text(
-          phone,
-          style: TextStyle(
-            color: colors.textSecondary,
-            fontSize: 13.sp,
+        Icon(Icons.phone, color: AppColors.primary, size: 14.w),
+        SizedBox(width: 6.w),
+        Expanded(
+          child: Text(
+            phone,
+            style: TextStyle(
+              color: colors.textSecondary,
+              fontSize: 12.sp,
+            ),
+            overflow: TextOverflow.ellipsis,
           ),
         ),
       ],

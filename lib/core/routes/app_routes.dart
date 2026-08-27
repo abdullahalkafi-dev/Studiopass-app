@@ -6,6 +6,7 @@ abstract class AppRoutes {
   static const String login = '/login';
   static const String otp = '/otp';
   static const String search = '/search';
+  static const String notifications = '/notifications';
 
   // Station
   static const String stationDetail = '/station/:id';
@@ -15,6 +16,19 @@ abstract class AppRoutes {
 
   // Polls
   static const String polls = '/polls';
+
+  // Channel Polls
+  static const String channelPolls = '/channel-polls';
+  static const String channelPollDetail = '/channel-polls/:id';
+  static const String channelPollResult = '/channel-polls/:id/results';
+
+  // Challenges
+  static const String challenges = '/challenges';
+  static const String challengeDetail = '/challenges/:id';
+  static const String challengeQuiz = '/challenges/:id/quiz';
+  static const String challengeFastest = '/challenges/:id/fastest';
+  static const String challengeQuestionOfDay = '/challenges/:id/question-of-day';
+  static const String challengeResult = '/challenges/:id/result';
 
   // Listener Statements
   static const String statements = '/statements';
@@ -26,6 +40,7 @@ abstract class AppRoutes {
   static const String about = '/profile/about';
   static const String paymentHistory = '/profile/payment-history';
   static const String subscriptions = '/profile/subscriptions';
+  static const String supportChat = '/support-chat';
 
   // Calls
   static const String call = '/call';

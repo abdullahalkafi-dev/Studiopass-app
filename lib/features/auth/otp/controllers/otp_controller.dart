@@ -9,6 +9,7 @@ import 'package:studiopass/core/services/shared_prefs.dart';
 
 class OtpController extends GetxController {
   final otpController = TextEditingController();
+  final focusNode = FocusNode();
   var timerCount = 30.obs;
   var canResend = false.obs;
 
@@ -23,6 +24,23 @@ class OtpController extends GetxController {
     countryCode = Get.arguments['countryCode'] ?? '';
     countryName = Get.arguments['countryName'] ?? '';
     startTimer();
+  }
+
+  @override
+  void onReady() {
+    super.onReady();
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (!focusNode.hasFocus) {
+        focusNode.requestFocus();
+      }
+    });
+  }
+
+  @override
+  void onClose() {
+    otpController.dispose();
+    focusNode.dispose();
+    super.onClose();
   }
 
   void startTimer() {
@@ -89,7 +107,7 @@ class OtpController extends GetxController {
         debugPrint("Verification Error: $e");
       }
     } else {
-        _showError("Please enter a valid 4-digit code");
+      _showError("Please enter a valid 4-digit code");
     }
   }
 
@@ -108,7 +126,6 @@ class OtpController extends GetxController {
           Get.snackbar(
             "Success",
             "OTP resent successfully",
-            snackPosition: SnackPosition.BOTTOM,
             backgroundColor: Colors.green,
             colorText: Colors.white,
           );
@@ -125,7 +142,6 @@ class OtpController extends GetxController {
     Get.snackbar(
       "Error",
       message,
-      snackPosition: SnackPosition.BOTTOM,
       backgroundColor: Colors.redAccent,
       colorText: Colors.white,
     );

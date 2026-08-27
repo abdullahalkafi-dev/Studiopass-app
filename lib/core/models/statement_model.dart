@@ -1,6 +1,5 @@
 class StatementModel {
   final String id;
-  final String statementId;
   final String? userId;
   final String type;
   final String msisdn;
@@ -21,7 +20,6 @@ class StatementModel {
 
   StatementModel({
     required this.id,
-    required this.statementId,
     this.userId,
     required this.type,
     required this.msisdn,
@@ -49,7 +47,6 @@ class StatementModel {
   factory StatementModel.fromJson(Map<String, dynamic> json) {
     return StatementModel(
       id: json['_id'] ?? json['id'] ?? '',
-      statementId: json['statementId'] ?? '',
       userId: json['user'] is Map ? json['user']['_id'] : json['user'],
       type: json['type'] ?? 'Message',
       msisdn: json['msisdn'] ?? '',

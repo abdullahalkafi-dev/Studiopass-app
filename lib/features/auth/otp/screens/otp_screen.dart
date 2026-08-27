@@ -17,13 +17,46 @@ class OtpScreen extends GetView<OtpController> {
       width: 72.w,
       height: 72.h,
       textStyle: TextStyle(
-        fontSize: 24.sp,
+        fontSize: 26.sp,
         color: colors.textPrimary,
         fontWeight: FontWeight.bold,
       ),
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: colors.inputBackground,
         borderRadius: BorderRadius.circular(16.r),
+        border: Border.all(
+          color: colors.border,
+          width: 1.5,
+        ),
+      ),
+    );
+
+    final focusedPinTheme = defaultPinTheme.copyWith(
+      decoration: defaultPinTheme.decoration!.copyWith(
+        border: Border.all(
+          color: AppColors.primary,
+          width: 2.0,
+        ),
+        color: colors.surface,
+      ),
+    );
+
+    final submittedPinTheme = defaultPinTheme.copyWith(
+      decoration: defaultPinTheme.decoration!.copyWith(
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.5),
+          width: 1.5,
+        ),
+        color: colors.surface,
+      ),
+    );
+
+    final errorPinTheme = defaultPinTheme.copyWith(
+      decoration: defaultPinTheme.decoration!.copyWith(
+        border: Border.all(
+          color: AppColors.error,
+          width: 2.0,
+        ),
       ),
     );
 
@@ -43,7 +76,7 @@ class OtpScreen extends GetView<OtpController> {
           children: [
             SizedBox(height: 20.h),
             Text(
-                "Enter 4-digit code",
+              "Enter 4-digit code",
               style: TextStyle(
                 color: colors.textPrimary,
                 fontSize: 32.sp,
@@ -71,13 +104,16 @@ class OtpScreen extends GetView<OtpController> {
             Center(
               child: Pinput(
                 controller: controller.otpController,
+                focusNode: controller.focusNode,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                showCursor: true,
+                isCursorAnimationEnabled: true,
                 length: 4,
                 defaultPinTheme: defaultPinTheme,
-                focusedPinTheme: defaultPinTheme.copyWith(
-                  decoration: defaultPinTheme.decoration!.copyWith(
-                    border: Border.all(color: AppColors.primary, width: 2),
-                  ),
-                ),
+                focusedPinTheme: focusedPinTheme,
+                submittedPinTheme: submittedPinTheme,
+                errorPinTheme: errorPinTheme,
                 onCompleted: (pin) => controller.verifyOtp(),
               ),
             ),

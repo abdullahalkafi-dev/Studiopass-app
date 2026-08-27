@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/features/statement/controllers/statement_controller.dart';
 
 class StatementDetailScreen extends StatelessWidget {
@@ -10,12 +11,13 @@ class StatementDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = Get.find<StatementController>();
     controller.fetchStatementById(statementId);
+    final colors = AppColorScheme.of(context);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Statement Details', style: TextStyle(fontWeight: FontWeight.w600)),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
+        backgroundColor: colors.surface,
+        foregroundColor: colors.textPrimary,
         elevation: 0,
       ),
       body: Obx(() {
@@ -25,7 +27,7 @@ class StatementDetailScreen extends StatelessWidget {
 
         final s = controller.selectedStatement.value;
         if (s == null) {
-          return const Center(child: Text('Statement not found'));
+          return Center(child: Text('Statement not found', style: TextStyle(color: colors.textSecondary)));
         }
 
         return SingleChildScrollView(
@@ -75,16 +77,15 @@ class StatementDetailScreen extends StatelessWidget {
               const SizedBox(height: 20),
 
               // Details
-              _buildDetail('Statement ID', s.statementId),
-              _buildDetail('Ticket', s.ticket),
-              _buildDetail('MSISDN', s.maskedMsisdn),
-              _buildDetail('Station', s.mediaStation),
-              _buildDetail('Station Ref', s.stationRef),
-              if (s.showName != null) _buildDetail('Show', s.showName!),
-              _buildDetail('Type', s.type),
-              _buildDetail('Credits Used', '${s.creditsUsed}'),
-              _buildDetail('Currency', s.currency),
-              _buildDetail('Date', '${s.createdAt.day}/${s.createdAt.month}/${s.createdAt.year} ${s.createdAt.hour}:${s.createdAt.minute.toString().padLeft(2, '0')}'),
+              _buildDetail(context, 'Ticket', s.ticket),
+              _buildDetail(context, 'MSISDN', s.maskedMsisdn),
+              _buildDetail(context, 'Station', s.mediaStation),
+              _buildDetail(context, 'Station Ref', s.stationRef),
+              if (s.showName != null) _buildDetail(context, 'Show', s.showName!),
+              _buildDetail(context, 'Type', s.type),
+              _buildDetail(context, 'Credits Used', '${s.creditsUsed}'),
+              _buildDetail(context, 'Currency', s.currency),
+              _buildDetail(context, 'Date', _formatDateTime(s.createdAt)),
             ],
           ),
         );
@@ -92,19 +93,29 @@ class StatementDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildDetail(String label, String value) {
+  Widget _buildDetail(BuildContext context, String label, String value) {
+    final colors = AppColorScheme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Colors.grey[200]!)),
+        border: Border(bottom: BorderSide(color: colors.border)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(fontSize: 13, color: Colors.grey[600])),
-          Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+          Text(label, style: TextStyle(fontSize: 13, color: colors.textSecondary)),
+          Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: colors.textPrimary)),
         ],
       ),
     );
+  }
+
+  String _formatDateTime(DateTime date) {
+    final local = date.toLocal();
+    final hour = local.hour;
+    final minute = local.minute.toString().padLeft(2, '0');
+    final ampm = hour >= 12 ? 'PM' : 'AM';
+    final h12 = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
+    return '${local.day}/${local.month}/${local.year} $h12:$minute $ampm';
   }
 }

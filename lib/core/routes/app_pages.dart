@@ -14,6 +14,8 @@ import '../../features/main/screens/main_screen.dart';
 import '../../features/main/bindings/main_binding.dart';
 import '../../features/search/screens/search_screen.dart';
 import '../../features/search/bindings/search_binding.dart';
+import '../../features/notification/screens/notification_screen.dart';
+import '../../features/notification/bindings/notification_binding.dart';
 import '../../features/station/screens/station_detail_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/account_information_screen.dart';
@@ -22,6 +24,7 @@ import '../../features/profile/screens/about_screen.dart';
 import '../../features/profile/screens/payment_history_screen.dart';
 import '../../features/profile/screens/subscriptions_screen.dart';
 import '../../features/profile/bindings/profile_binding.dart';
+import '../../features/support/screens/support_chat_screen.dart';
 import '../../features/chat/screens/chat_conversation_screen.dart';
 import '../../features/chat/bindings/chat_binding.dart';
 import '../../features/poll/screens/poll_list_screen.dart';
@@ -29,6 +32,16 @@ import '../../features/statement/screens/statement_list_screen.dart';
 import '../../features/call/screens/call_screen.dart';
 import '../../features/call/screens/call_queue_screen.dart';
 import '../../features/call/bindings/call_binding.dart';
+import '../../features/challenge/screens/challenge_list_screen.dart';
+import '../../features/challenge/bindings/challenge_binding.dart';
+import '../../features/challenge/screens/quiz_challenge_screen.dart';
+import '../../features/challenge/screens/fastest_answer_screen.dart';
+import '../../features/challenge/screens/question_of_day_screen.dart';
+import '../../features/challenge/screens/challenge_result_screen.dart';
+import '../../features/channel_poll/screens/channel_poll_list_screen.dart';
+import '../../features/channel_poll/bindings/channel_poll_binding.dart';
+import '../../features/channel_poll/screens/category_detail_screen.dart';
+import '../../features/channel_poll/screens/poll_result_screen.dart';
 
 class AppPages {
   static final List<GetPage> pages = [
@@ -66,6 +79,12 @@ class AppPages {
       name: AppRoutes.search,
       page: () => const SearchScreen(),
       binding: SearchBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.notifications,
+      page: () => const NotificationScreen(),
+      binding: NotificationBinding(),
+      transition: Transition.rightToLeft,
     ),
     // Station detail
     GetPage(
@@ -135,6 +154,73 @@ class AppPages {
       name: AppRoutes.callQueue,
       page: () => const CallQueueScreen(),
       binding: CallBinding(),
+      transition: Transition.rightToLeft,
+    ),
+    // Channel Polls
+    GetPage(
+      name: AppRoutes.channelPolls,
+      page: () => const ChannelPollListScreen(stationId: '', stationName: ''),
+      binding: ChannelPollBinding(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
+      name: AppRoutes.channelPollDetail,
+      page: () => CategoryDetailScreen(
+        pollId: Get.parameters['id'] ?? '',
+        pollTitle: Get.parameters['title'] ?? 'Poll Detail',
+      ),
+      binding: ChannelPollBinding(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
+      name: AppRoutes.channelPollResult,
+      page: () => PollResultScreen(
+        pollId: Get.parameters['id'] ?? '',
+        pollTitle: Get.parameters['title'] ?? 'Poll Results',
+      ),
+      binding: ChannelPollBinding(),
+      transition: Transition.rightToLeft,
+    ),
+    // Challenges
+    GetPage(
+      name: AppRoutes.challenges,
+      page: () => const ChallengeListScreen(stationId: '', stationName: ''),
+      binding: ChallengeBinding(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
+      name: AppRoutes.challengeDetail,
+      page: () => QuizChallengeScreen(challengeId: Get.parameters['id'] ?? ''),
+      binding: ChallengeBinding(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
+      name: AppRoutes.challengeQuiz,
+      page: () => QuizChallengeScreen(challengeId: Get.parameters['id'] ?? ''),
+      binding: ChallengeBinding(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
+      name: AppRoutes.challengeFastest,
+      page: () => FastestAnswerScreen(challengeId: Get.parameters['id'] ?? ''),
+      binding: ChallengeBinding(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
+      name: AppRoutes.challengeQuestionOfDay,
+      page: () => QuestionOfDayScreen(challengeId: Get.parameters['id'] ?? ''),
+      binding: ChallengeBinding(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
+      name: AppRoutes.challengeResult,
+      page: () => ChallengeResultScreen(challengeId: Get.parameters['id'] ?? ''),
+      binding: ChallengeBinding(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
+      name: AppRoutes.supportChat,
+      page: () => const SupportChatScreen(),
       transition: Transition.rightToLeft,
     ),
   ];

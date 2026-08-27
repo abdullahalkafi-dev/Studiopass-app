@@ -164,7 +164,7 @@ class ProfileScreen extends GetView<ProfileController> {
         context,
         icon: Icons.help_outline,
         title: 'Customer Care',
-        onTap: () {},
+        onTap: () => Get.toNamed(AppRoutes.supportChat),
       ),
       _buildDivider(context),
       _buildMenuItem(

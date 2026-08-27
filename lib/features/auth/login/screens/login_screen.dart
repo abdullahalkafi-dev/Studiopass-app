@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:shimmer/shimmer.dart';
@@ -61,7 +62,7 @@ class LoginScreen extends GetView<LoginController> {
               child: controller.isLoadingLocation.value
                 ? Shimmer.fromColors(
                     baseColor: colors.skeleton,
-                    highlightColor: colors.skeleton.withOpacity(0.5),
+                    highlightColor: colors.skeleton.withValues(alpha: 0.5),
                     child: Container(
                       width: 150.w,
                       height: 20.h,
@@ -102,12 +103,12 @@ class LoginScreen extends GetView<LoginController> {
                   decoration: BoxDecoration(
                     color: colors.inputBackground,
                     borderRadius: BorderRadius.circular(12.r),
-                    border: Border.all(color: AppColors.primary.withOpacity(0.5)),
+                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.5)),
                   ),
                   child: controller.isLoadingLocation.value
                     ? Shimmer.fromColors(
                         baseColor: colors.skeleton,
-                        highlightColor: colors.skeleton.withOpacity(0.5),
+                        highlightColor: colors.skeleton.withValues(alpha: 0.5),
                         child: Container(
                           decoration: BoxDecoration(
                             color: colors.skeleton,
@@ -148,6 +149,9 @@ class LoginScreen extends GetView<LoginController> {
                             child: TextFormField(
                               controller: controller.phoneController,
                               keyboardType: TextInputType.phone,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
                               style: TextStyle(color: colors.textPrimary, fontSize: 18),
                               decoration: InputDecoration(
                                 hintText: 'Mobile Number',

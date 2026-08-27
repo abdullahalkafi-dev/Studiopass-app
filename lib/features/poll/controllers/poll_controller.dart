@@ -92,6 +92,7 @@ class PollController extends GetxController {
   Future<void> refreshPolls({String? stationId, String? status}) async {
     currentPage = 1;
     hasMore.value = true;
+    polls.clear();
     await fetchPolls(stationId: stationId, status: status);
   }
 
@@ -116,7 +117,6 @@ class PollController extends GetxController {
       Get.snackbar(
         'Already Voted',
         'You have already cast your vote in this poll.',
-        snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.orange[100],
         colorText: Colors.orange[900],
       );
@@ -140,7 +140,7 @@ class PollController extends GetxController {
         Get.snackbar(
           'Vote Recorded',
           'Your vote has been counted!',
-          snackPosition: SnackPosition.BOTTOM,
+
           backgroundColor: Colors.green[100],
           colorText: Colors.green[900],
         );
@@ -153,7 +153,7 @@ class PollController extends GetxController {
         Get.snackbar(
           'Already Voted',
           'You have already cast your vote in this poll.',
-          snackPosition: SnackPosition.BOTTOM,
+
           backgroundColor: Colors.orange[100],
           colorText: Colors.orange[900],
         );
@@ -161,7 +161,7 @@ class PollController extends GetxController {
         Get.snackbar(
           'Error',
           'Failed to record vote. Please try again.',
-          snackPosition: SnackPosition.BOTTOM,
+
         );
       }
     }

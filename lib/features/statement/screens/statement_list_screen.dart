@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/features/statement/controllers/statement_controller.dart';
 import 'package:studiopass/features/statement/screens/statement_detail_screen.dart';
 
@@ -9,12 +10,13 @@ class StatementListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = Get.put(StatementController());
+    final colors = AppColorScheme.of(context);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Listener Statements', style: TextStyle(fontWeight: FontWeight.w600)),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
+        backgroundColor: colors.surface,
+        foregroundColor: colors.textPrimary,
         elevation: 0,
       ),
       body: Column(
@@ -24,11 +26,11 @@ class StatementListScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Row(
               children: [
-                _buildKpi('Interactions', controller.totalInteractions.value, Icons.show_chart, const Color(0xFF00B2FF)),
+                _buildKpi(context, 'Interactions', controller.totalInteractions.value, Icons.show_chart, const Color(0xFF00B2FF)),
                 const SizedBox(width: 8),
-                _buildKpi('Messages', controller.totalMessages.value, Icons.message, Colors.purple),
+                _buildKpi(context, 'Messages', controller.totalMessages.value, Icons.message, Colors.purple),
                 const SizedBox(width: 8),
-                _buildKpi('Calls', controller.totalCalls.value, Icons.phone, Colors.green),
+                _buildKpi(context, 'Calls', controller.totalCalls.value, Icons.phone, Colors.green),
               ],
             ),
           )),
@@ -46,9 +48,9 @@ class StatementListScreen extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.receipt_long, size: 48, color: Colors.grey[400]),
+                      Icon(Icons.receipt_long, size: 48, color: colors.textSecondary),
                       const SizedBox(height: 12),
-                      Text('No statements yet', style: TextStyle(fontSize: 16, color: Colors.grey[600])),
+                      Text('No statements yet', style: TextStyle(fontSize: 16, color: colors.textSecondary)),
                     ],
                   ),
                 );
@@ -67,9 +69,9 @@ class StatementListScreen extends StatelessWidget {
                         margin: const EdgeInsets.only(bottom: 10),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: colors.cardBackground,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.grey[200]!),
+                          border: Border.all(color: colors.border),
                         ),
                         child: Row(
                           children: [
@@ -95,12 +97,12 @@ class StatementListScreen extends StatelessWidget {
                                 children: [
                                   Text(
                                     s.mediaStation,
-                                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: colors.textPrimary),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     s.showName ?? s.type,
-                                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                                    style: TextStyle(fontSize: 12, color: colors.textSecondary),
                                   ),
                                 ],
                               ),
@@ -118,8 +120,8 @@ class StatementListScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  _formatDate(s.createdAt),
-                                  style: TextStyle(fontSize: 10, color: Colors.grey[400]),
+                                  _formatDateTime(s.createdAt),
+                                  style: TextStyle(fontSize: 10, color: colors.textSecondary),
                                 ),
                               ],
                             ),
@@ -137,7 +139,8 @@ class StatementListScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildKpi(String label, int value, IconData icon, Color color) {
+  Widget _buildKpi(BuildContext context, String label, int value, IconData icon, Color color) {
+    final colors = AppColorScheme.of(context);
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(12),
@@ -155,14 +158,19 @@ class StatementListScreen extends StatelessWidget {
               value.toString(),
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: color),
             ),
-            Text(label, style: TextStyle(fontSize: 10, color: Colors.grey[600])),
+            Text(label, style: TextStyle(fontSize: 10, color: colors.textSecondary)),
           ],
         ),
       ),
     );
   }
 
-  String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year}';
+  String _formatDateTime(DateTime date) {
+    final local = date.toLocal();
+    final hour = local.hour;
+    final minute = local.minute.toString().padLeft(2, '0');
+    final ampm = hour >= 12 ? 'PM' : 'AM';
+    final h12 = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
+    return '${local.day}/${local.month}/${local.year} $h12:$minute $ampm';
   }
 }

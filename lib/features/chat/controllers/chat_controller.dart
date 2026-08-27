@@ -30,8 +30,25 @@ class ChatController extends GetxController {
 
   final messageController = TextEditingController();
   final searchController = TextEditingController();
+  final scrollController = ScrollController();
   StreamSubscription? _socketSubscription;
   Worker? _showWorker;
+
+  void scrollToBottom({bool animated = true}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (scrollController.hasClients) {
+        if (animated) {
+          scrollController.animateTo(
+            scrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          );
+        } else {
+          scrollController.jumpTo(scrollController.position.maxScrollExtent);
+        }
+      }
+    });
+  }
 
   @override
   void onInit() {
@@ -60,6 +77,7 @@ class ChatController extends GetxController {
     if (activeStationId.value.isNotEmpty) {
       SocketService.leaveStation(activeStationId.value);
     }
+    scrollController.dispose();
     super.onClose();
   }
 
@@ -72,7 +90,7 @@ class ChatController extends GetxController {
         Get.snackbar(
           'Show Started',
           '${ShowService.to.showName ?? "Show"} is now live!',
-          snackPosition: SnackPosition.TOP,
+
           duration: const Duration(seconds: 3),
           backgroundColor: const Color(0xFF00B2FF).withValues(alpha: 0.9),
           colorText: Colors.white,
@@ -83,7 +101,7 @@ class ChatController extends GetxController {
         Get.snackbar(
           'Show Ended',
           'Messaging resumes when the next show starts.',
-          snackPosition: SnackPosition.TOP,
+
           duration: const Duration(seconds: 5),
           backgroundColor: Colors.orange.withValues(alpha: 0.9),
           colorText: Colors.white,
@@ -110,6 +128,7 @@ class ChatController extends GetxController {
           final alreadyExists = messages.any((m) => m.id == newMessage.id);
           if (!alreadyExists) {
             messages.add(newMessage);
+            scrollToBottom(animated: true);
           }
         }
         _updateConversationLastMessage(newMessage);
@@ -178,7 +197,7 @@ class ChatController extends GetxController {
       Get.snackbar(
         'Balance Error',
         'Could not fetch credit balance. Please check your connection.',
-        snackPosition: SnackPosition.BOTTOM,
+
       );
     }
   }
@@ -247,6 +266,7 @@ class ChatController extends GetxController {
         messages.value = messageList
             .map((e) => MessageModel.fromJson(e as Map<String, dynamic>))
             .toList();
+        scrollToBottom(animated: false);
       }
     } catch (e) {
       debugPrint('Error fetching messages: $e');
@@ -325,17 +345,17 @@ class ChatController extends GetxController {
     final text = messageController.text.trim();
     if (text.isEmpty && imageUrl == null) return;
 
-    if (!ShowService.to.isActive.value) {
+    if (!ShowService.to.isChannel.value && !ShowService.to.isActive.value) {
       Get.snackbar(
         'Show Offline',
         'Messaging is only available during live shows.',
-        snackPosition: SnackPosition.BOTTOM,
+
       );
       return;
     }
 
     if (remainingMessages.value <= 0) {
-      _showQuotaModal();
+      showQuotaModal();
       return;
     }
 
@@ -354,8 +374,12 @@ class ChatController extends GetxController {
         final newBalance = result['data']['remainingBalance'];
         if (messageData != null) {
           final newMessage = MessageModel.fromJson(messageData);
-          messages.add(newMessage);
+          final alreadyExists = messages.any((m) => m.id == newMessage.id);
+          if (!alreadyExists) {
+            messages.add(newMessage);
+          }
           _updateConversationLastMessage(newMessage);
+          scrollToBottom(animated: true);
         }
         if (newBalance != null) {
           remainingMessages.value = newBalance;
@@ -373,8 +397,7 @@ class ChatController extends GetxController {
       } else {
         userMessage = 'Failed to send message. Please try again.';
       }
-      Get.snackbar('Error', userMessage,
-          snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar('Error', userMessage);
     } finally {
       isSending.value = false;
     }
@@ -392,8 +415,7 @@ class ChatController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error uploading image: $e');
-      Get.snackbar('Error', 'Failed to upload image.',
-          snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar('Error', 'Failed to upload image.');
     }
     return null;
   }
@@ -429,7 +451,7 @@ class ChatController extends GetxController {
     }
   }
 
-  void _showQuotaModal() {
+  void showQuotaModal({String? message}) {
     Get.dialog(
       Dialog(
         backgroundColor: Colors.transparent,
@@ -467,7 +489,7 @@ class ChatController extends GetxController {
               ),
               const SizedBox(height: 8),
               Text(
-                'You\'ve used all your message credits.\nTop-up to keep messaging.',
+                message ?? 'You\'ve used all your credits.\nTop-up to keep messaging and calling.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.6),

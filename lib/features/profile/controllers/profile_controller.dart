@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/services/api_service.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
+import 'package:studiopass/core/services/socket_service.dart';
+import 'package:studiopass/core/services/notification_service.dart';
 import 'package:studiopass/core/models/user_model.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/core/controllers/theme_controller.dart';
@@ -21,10 +23,7 @@ class ProfileController extends GetxController {
   /// Resolves avatar URLs — handles MinIO paths, relative paths, and full URLs
   static String resolveAvatarUrl(String? avatar) {
     if (avatar == null || avatar.isEmpty) return '';
-    if (avatar.startsWith('http')) return avatar;
-    // MinIO paths are stored as "bucket/filename" (e.g. "studiopass/xxx.webp")
-    final minioUrl = dotenv.get('MINIO_URL', fallback: 'http://localhost:9000');
-    return '$minioUrl/$avatar';
+    return ApiEndpoints.minioImageUrl(avatar);
   }
 
   @override
@@ -56,6 +55,7 @@ class ProfileController extends GetxController {
       if (result['success'] == true) {
         final user = UserModel.fromJson(result['data']);
         userProfile.value = user;
+        update();
         // Update local storage
         await SharedPrefs.updateUserData(result['data']);
         // Show completion modal if needed
@@ -95,8 +95,7 @@ class ProfileController extends GetxController {
           selectedImageFile.value = null;
           await fetchProfile();
           Get.back();
-          Get.snackbar('Success', 'Profile updated successfully',
-              snackPosition: SnackPosition.BOTTOM);
+          Get.snackbar('Success', 'Profile updated successfully');
           return;
         }
       } else if (avatarPath != null) {
@@ -104,14 +103,12 @@ class ProfileController extends GetxController {
         selectedImageFile.value = null;
         await fetchProfile();
         Get.back();
-        Get.snackbar('Success', 'Profile updated successfully',
-            snackPosition: SnackPosition.BOTTOM);
+        Get.snackbar('Success', 'Profile updated successfully');
         return;
       }
     } catch (e) {
       debugPrint("Error updating profile: $e");
-      Get.snackbar('Error', 'Failed to update profile',
-          snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar('Error', 'Failed to update profile');
     } finally {
       isSaving.value = false;
     }
@@ -192,7 +189,9 @@ class ProfileController extends GetxController {
     }
   }
 
-  void logout() {
+  void logout() async {
+    await NotificationService.clearTokenOnLogout();
+    SocketService.disconnect();
     SharedPrefs.clear();
     userProfile.value = null;
     Get.offAllNamed(AppRoutes.login);

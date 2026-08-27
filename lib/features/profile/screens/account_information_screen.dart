@@ -116,7 +116,7 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
                   } : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
-                    disabledBackgroundColor: AppColors.primary.withOpacity(0.4),
+                    disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.4),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16.r),
                     ),
@@ -169,7 +169,7 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
               height: 120.w,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.primary.withOpacity(0.2),
+                color: AppColors.primary.withValues(alpha: 0.2),
               ),
               clipBehavior: Clip.antiAlias,
               child: localFile != null
@@ -178,7 +178,7 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
                       ? Image.network(
                           avatarUrl,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _buildDefaultAvatar(context),
+                          errorBuilder: (context, error, stackTrace) => _buildDefaultAvatar(context),
                         )
                       : _buildDefaultAvatar(context),
             ),
@@ -206,7 +206,7 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
     final colors = AppColorScheme.of(context);
 
     return Container(
-      color: AppColors.primary.withOpacity(0.3),
+      color: AppColors.primary.withValues(alpha: 0.3),
       child: Icon(Icons.person, color: colors.textOnPrimary, size: 48.w),
     );
   }
@@ -215,11 +215,15 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
     final colors = AppColorScheme.of(context);
 
     return Container(
+      width: double.infinity,
       decoration: BoxDecoration(
         color: colors.cardBackground,
         borderRadius: BorderRadius.circular(20.r),
       ),
-      child: Column(children: children),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
     );
   }
 
@@ -243,19 +247,33 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
               fontSize: 14.sp,
             ),
           ),
-          SizedBox(height: 4.h),
-          TextField(
-            controller: controller,
-            style: TextStyle(
-              color: colors.textPrimary,
-              fontSize: 16.sp,
-              fontWeight: FontWeight.w500,
-            ),
-            decoration: const InputDecoration(
-              border: InputBorder.none,
-              isDense: true,
-              contentPadding: EdgeInsets.zero,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  style: TextStyle(
+                    color: colors.textPrimary,
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ),
+              if (editable)
+                Padding(
+                  padding: EdgeInsets.only(left: 8.w),
+                  child: Icon(
+                    Icons.edit_outlined,
+                    color: AppColors.primary,
+                    size: 18.sp,
+                  ),
+                ),
+            ],
           ),
         ],
       ),
@@ -269,28 +287,31 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
   }) {
     final colors = AppColorScheme.of(context);
 
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: colors.textSecondary,
-              fontSize: 14.sp,
+    return SizedBox(
+      width: double.infinity,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                color: colors.textSecondary,
+                fontSize: 14.sp,
+              ),
             ),
-          ),
-          SizedBox(height: 4.h),
-          Text(
-            value,
-            style: TextStyle(
-              color: colors.textPrimary,
-              fontSize: 16.sp,
-              fontWeight: FontWeight.w500,
+            SizedBox(height: 4.h),
+            Text(
+              value,
+              style: TextStyle(
+                color: colors.textPrimary,
+                fontSize: 16.sp,
+                fontWeight: FontWeight.w500,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

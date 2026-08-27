@@ -5,11 +5,13 @@ import 'package:firebase_core/firebase_core.dart';
 
 import 'core/services/location_service.dart';
 import 'core/services/notification_service.dart';
+import 'core/services/connectivity_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/routes/app_pages.dart';
 import 'core/routes/app_routes.dart';
 import 'core/services/shared_prefs.dart';
 import 'core/controllers/theme_controller.dart';
+import 'features/call/controllers/call_controller.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 void main() async {
@@ -20,6 +22,16 @@ void main() async {
   try {
     await Firebase.initializeApp();
     await NotificationService.initialize();
+
+    // Show in-app toast for socket notifications when app is in foreground
+    NotificationService.onNotificationToast = (title, body) {
+      Get.snackbar(
+        title,
+        body,
+        duration: const Duration(seconds: 3),
+        margin: const EdgeInsets.all(12),
+      );
+    };
   } catch (e) {
     debugPrint('Firebase init skipped: $e');
   }
@@ -27,6 +39,8 @@ void main() async {
   await SharedPrefs.init();
   Get.put(LocationService());
   Get.put(ThemeController());
+  Get.put(ConnectivityService());
+  Get.put(CallController(), permanent: true);
   runApp(const MyApp());
 }
 

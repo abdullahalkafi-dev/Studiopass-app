@@ -49,3 +49,7 @@ app.*.map.json
 
 AGENTS.md
 flutter-update-track.md
+
+# Firebase (client config — download from Firebase Console)
+/android/app/google-services.json
+/ios/Runner/GoogleService-Info.plist

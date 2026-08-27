@@ -7,6 +7,7 @@ import 'package:studiopass/core/services/location_service.dart';
 import 'package:studiopass/core/services/api_service.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/core/utils/phone_validator.dart';
 
 class LoginController extends GetxController {
   final phoneController = TextEditingController();
@@ -71,8 +72,8 @@ class LoginController extends GetxController {
   var isLoading = false.obs;
 
   void onNext() async {
-    final phone = phoneController.text.trim();
-    if (phone.isEmpty) {
+    final rawPhone = phoneController.text.trim();
+    if (rawPhone.isEmpty) {
       _showError("Please enter your mobile number");
       return;
     }
@@ -83,10 +84,23 @@ class LoginController extends GetxController {
       return;
     }
 
+    // Local pre-network country validation
+    final validation = PhoneValidator.validatePhoneNumber(
+      rawPhone,
+      iso: country.countryCode,
+      dialCode: "+${country.phoneCode}",
+      countryName: country.name,
+    );
+
+    if (!validation.isValid || validation.cleanNational == null) {
+      _showError(validation.error ?? "Invalid phone number for ${country.name}");
+      return;
+    }
+
     isLoading.value = true;
     try {
       final body = {
-        "phone": phone,
+        "phone": validation.cleanNational!,
         "countryCode": "+${country.phoneCode}",
         "countryName": country.name,
       };
@@ -98,9 +112,10 @@ class LoginController extends GetxController {
         Get.toNamed(
           AppRoutes.otp,
           arguments: {
-            "phone": phone,
+            "phone": validation.cleanNational!,
             "countryCode": "+${country.phoneCode}",
             "countryName": country.name,
+            "fullPhone": validation.fullPhone ?? "+${country.phoneCode}${validation.cleanNational!}",
           },
         );
       } else {
@@ -118,7 +133,6 @@ class LoginController extends GetxController {
     Get.snackbar(
       "Error",
       message,
-      snackPosition: SnackPosition.BOTTOM,
       backgroundColor: Colors.redAccent,
       colorText: Colors.white,
     );

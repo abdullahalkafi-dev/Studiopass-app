@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/app_contents.dart';
@@ -24,7 +23,7 @@ class SplashScreen extends GetView<SplashController> {
             height: double.infinity,
           ),
           // Dark Overlay for readability
-          Container(color: Colors.black.withOpacity(0.6)),
+          Container(color: Colors.black.withValues(alpha: 0.6)),
           // Centered Logo with Animation
           Center(
             child: TweenAnimationBuilder<double>(
@@ -36,7 +35,7 @@ class SplashScreen extends GetView<SplashController> {
               },
               child: Image.asset(
                 AppAssets.appLogo,
-                width: 250.w,
+                width: 435.w,
               ),
             ),
           ),

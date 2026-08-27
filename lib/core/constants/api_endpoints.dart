@@ -1,3 +1,5 @@
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+
 class ApiEndpoints {
   // Auth Endpoints
   static const String register = '/auth/initiate';
@@ -15,6 +17,12 @@ class ApiEndpoints {
   static const String userProfile = '/user/profile';
   static const String userPreferences = '/user/profile/preferences';
   static const String userFcmToken = '/user/profile/fcm-token';
+
+  // Notifications
+  static const String notifications = '/notification';
+  static const String notificationUnreadCount = '/notification/unread-count';
+  static String notificationMarkRead(String id) => '/notification/$id/read';
+  static const String notificationMarkAllRead = '/notification/read-all';
 
   // Country
   static const String countries = '/country';
@@ -51,4 +59,48 @@ class ApiEndpoints {
   static const String callEnd = '/call/end';
   static const String callCancel = '/call/cancel';
   static const String callHistory = '/call/history';
+
+  // Status
+  static String statusFeed(String countryId) => '/status/feed?countryId=$countryId';
+  static String statusView(String statusId) => '/status/$statusId/view';
+
+  // Challenges
+  static const String challenges = '/challenge';
+  static String challengeById(String id) => '/challenge/$id';
+  static String challengeParticipate(String id) => '/challenge/$id/participate';
+  static String challengeResult(String id) => '/challenge/$id/result';
+
+  // Channel Polls
+  static const String channelPolls = '/channel-poll';
+  static String channelPollById(String id) => '/channel-poll/$id';
+  static String channelPollVote(String id) => '/channel-poll/$id/vote';
+  static String channelPollResults(String id) => '/channel-poll/$id/results';
+
+  // MinIO Media Helper
+  static String minioImageUrl(String path) {
+    if (path.isEmpty) return '';
+
+    // Handle full HTTP URLs containing raw IP or port 9000
+    if (path.startsWith('http')) {
+      if (path.contains(':9000/studiopass/')) {
+        return path.replaceFirst(RegExp(r'^http://[^/]+:9000/studiopass/'), 'https://joura.info/studiopass/');
+      }
+      if (path.contains('72.60.26.180')) {
+        return path.replaceFirst(RegExp(r'^http://72\.60\.26\.180(:9000)?/'), 'https://joura.info/');
+      }
+      if (path.startsWith('http://')) {
+        return path.replaceFirst('http://', 'https://');
+      }
+      return path;
+    }
+
+    final cleanPath = path.startsWith('studiopass/')
+        ? path.replaceFirst('studiopass/', '')
+        : (path.startsWith('/') ? path.substring(1) : path);
+
+    final minioUrl = dotenv.get('MINIO_URL', fallback: 'https://joura.info/studiopass');
+    final cleanBase = minioUrl.endsWith('/') ? minioUrl.substring(0, minioUrl.length - 1) : minioUrl;
+
+    return '$cleanBase/$cleanPath';
+  }
 }

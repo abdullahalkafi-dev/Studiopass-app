@@ -6,29 +6,34 @@ import 'package:studiopass/core/services/shared_prefs.dart';
 
 class SocketService {
   static io.Socket? _socket;
-  static final StreamController<Map<String, dynamic>> _messageController =
+  static Timer? _pingTimer;
+  static StreamController<Map<String, dynamic>> _messageController =
       StreamController<Map<String, dynamic>>.broadcast();
-  static final StreamController<Map<String, dynamic>> _userMessageController =
+  static StreamController<Map<String, dynamic>> _userMessageController =
       StreamController<Map<String, dynamic>>.broadcast();
-  static final StreamController<Map<String, dynamic>> _showStartedController =
+  static StreamController<Map<String, dynamic>> _showStartedController =
       StreamController<Map<String, dynamic>>.broadcast();
-  static final StreamController<Map<String, dynamic>> _showEndedController =
+  static StreamController<Map<String, dynamic>> _showEndedController =
       StreamController<Map<String, dynamic>>.broadcast();
-  static final StreamController<Map<String, dynamic>> _messageApprovedController =
+  static StreamController<Map<String, dynamic>> _messageApprovedController =
       StreamController<Map<String, dynamic>>.broadcast();
-  static final StreamController<Map<String, dynamic>> _messageRejectedController =
+  static StreamController<Map<String, dynamic>> _messageRejectedController =
       StreamController<Map<String, dynamic>>.broadcast();
-  static final StreamController<Map<String, dynamic>> _messageSentToOutputController =
+  static StreamController<Map<String, dynamic>> _messageSentToOutputController =
       StreamController<Map<String, dynamic>>.broadcast();
-  static final StreamController<Map<String, dynamic>> _incomingCallController =
+  static StreamController<Map<String, dynamic>> _incomingCallController =
       StreamController<Map<String, dynamic>>.broadcast();
-  static final StreamController<Map<String, dynamic>> _callAcceptedController =
+  static StreamController<Map<String, dynamic>> _callAcceptedController =
       StreamController<Map<String, dynamic>>.broadcast();
-  static final StreamController<Map<String, dynamic>> _callEndedController =
+  static StreamController<Map<String, dynamic>> _callEndedController =
       StreamController<Map<String, dynamic>>.broadcast();
-  static final StreamController<Map<String, dynamic>> _callRemovedController =
+  static StreamController<Map<String, dynamic>> _callRemovedController =
       StreamController<Map<String, dynamic>>.broadcast();
-  static final StreamController<Map<String, dynamic>> _callCancelledController =
+  static StreamController<Map<String, dynamic>> _callCancelledController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  static StreamController<Map<String, dynamic>> _notificationController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  static StreamController<Map<String, dynamic>> _supportMessageController =
       StreamController<Map<String, dynamic>>.broadcast();
 
   /// Track current station room for reconnect rejoin
@@ -46,6 +51,8 @@ class SocketService {
   static Stream<Map<String, dynamic>> get onCallEnded => _callEndedController.stream;
   static Stream<Map<String, dynamic>> get onCallRemoved => _callRemovedController.stream;
   static Stream<Map<String, dynamic>> get onCallCancelled => _callCancelledController.stream;
+  static Stream<Map<String, dynamic>> get onNotification => _notificationController.stream;
+  static Stream<Map<String, dynamic>> get onSupportMessage => _supportMessageController.stream;
 
   /// Socket URL — strip /api/v1 from BASE_URL since socket.io connects to root
   static String get _baseUrl {
@@ -56,9 +63,21 @@ class SocketService {
   static bool get isConnected => _socket?.connected ?? false;
 
   static void connect() {
+    // Recreate controllers if they were closed (e.g., after dispose)
+    if (_messageController.isClosed || _callAcceptedController.isClosed) {
+      _recreateControllers();
+    }
+
     if (_socket != null) {
-      debugPrint('[Socket] Socket already exists (id: ${_socket!.id}, connected: ${_socket!.connected}), skipping');
-      return;
+      // If socket exists but is disconnected, dispose and recreate
+      if (!(_socket!.connected)) {
+        debugPrint('[Socket] Socket exists but disconnected, recreating...');
+        _socket?.dispose();
+        _socket = null;
+      } else {
+        debugPrint('[Socket] Socket already connected (id: ${_socket!.id}), skipping');
+        return;
+      }
     }
 
     final token = SharedPrefs.getToken();
@@ -77,12 +96,15 @@ class SocketService {
           .enableAutoConnect()
           .enableReconnection()
           .setReconnectionDelay(3000)
+          .setReconnectionDelayMax(30000)
+          .setReconnectionAttempts(10)
           .setAuth({'token': token})
           .build(),
     );
 
     _socket!.onConnect((_) {
       debugPrint('[Socket] Connected: ${_socket!.id}');
+      _startPing();
 
       // Rejoin station room on reconnect
       if (_currentStationId != null && _currentStationId!.isNotEmpty) {
@@ -93,20 +115,27 @@ class SocketService {
 
     _socket!.onDisconnect((reason) {
       debugPrint('[Socket] Disconnected: $reason');
+      _stopPing();
     });
 
     _socket!.onConnectError((error) {
       debugPrint('[Socket] Connection error: $error');
     });
 
+    _socket!.onReconnectAttempt((_) {
+      debugPrint('[Socket] Reconnect attempt, updating auth token...');
+      final freshToken = SharedPrefs.getToken();
+      if (freshToken != null && freshToken.isNotEmpty) {
+        _socket?.auth = {'token': freshToken};
+        if (_socket?.io.options != null) {
+          _socket!.io.options!['auth'] = {'token': freshToken};
+        }
+      }
+    });
+
     _socket!.onReconnect((_) {
       debugPrint('[Socket] Reconnected: ${_socket!.id}');
-
-      // Rejoin station room after reconnection
-      if (_currentStationId != null && _currentStationId!.isNotEmpty) {
-        debugPrint('[Socket] Rejoining station room after reconnect: $_currentStationId');
-        _socket!.emit('join-station', _currentStationId);
-      }
+      // onConnect already handles rejoin-station on reconnect
     });
 
     _socket!.onReconnectError((error) {
@@ -206,6 +235,35 @@ class SocketService {
         _callCancelledController.add(data);
       }
     });
+
+    // ─── Notification & Support Events ──────────────────────────────────
+    _socket!.on('new-notification', (data) {
+      debugPrint('[Socket] new-notification: $data');
+      if (data is Map<String, dynamic>) {
+        _notificationController.add(data);
+      }
+    });
+
+    _socket!.on('new-support-message', (data) {
+      debugPrint('[Socket] new-support-message: $data');
+      if (data is Map<String, dynamic>) {
+        _supportMessageController.add(data);
+      }
+    });
+  }
+
+  static void joinSupportConversation(String conversationId) {
+    if (_socket?.connected ?? false) {
+      _socket!.emit('join-support-conversation', conversationId);
+      debugPrint('[Socket] Joined support conversation $conversationId');
+    }
+  }
+
+  static void leaveSupportConversation(String conversationId) {
+    if (_socket?.connected ?? false) {
+      _socket!.emit('leave-support-conversation', conversationId);
+      debugPrint('[Socket] Left support conversation $conversationId');
+    }
   }
 
   static void joinStation(String stationId) {
@@ -233,6 +291,7 @@ class SocketService {
 
   static void disconnect() {
     debugPrint('[Socket] Disconnecting');
+    _stopPing();
     _currentStationId = null;
     _socket?.disconnect();
     _socket?.dispose();
@@ -240,6 +299,7 @@ class SocketService {
   }
 
   static void dispose() {
+    _stopPing();
     _messageController.close();
     _userMessageController.close();
     _showStartedController.close();
@@ -252,6 +312,38 @@ class SocketService {
     _callEndedController.close();
     _callRemovedController.close();
     _callCancelledController.close();
+    _notificationController.close();
     disconnect();
+  }
+
+  /// Send periodic ping to refresh operator online status on server (Redis 60s TTL)
+  static void _startPing() {
+    _stopPing();
+    _pingTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_socket?.connected == true) {
+        _socket!.emit('ping');
+      }
+    });
+  }
+
+  static void _stopPing() {
+    _pingTimer?.cancel();
+    _pingTimer = null;
+  }
+
+  static void _recreateControllers() {
+    _messageController = StreamController<Map<String, dynamic>>.broadcast();
+    _userMessageController = StreamController<Map<String, dynamic>>.broadcast();
+    _showStartedController = StreamController<Map<String, dynamic>>.broadcast();
+    _showEndedController = StreamController<Map<String, dynamic>>.broadcast();
+    _messageApprovedController = StreamController<Map<String, dynamic>>.broadcast();
+    _messageRejectedController = StreamController<Map<String, dynamic>>.broadcast();
+    _messageSentToOutputController = StreamController<Map<String, dynamic>>.broadcast();
+    _incomingCallController = StreamController<Map<String, dynamic>>.broadcast();
+    _callAcceptedController = StreamController<Map<String, dynamic>>.broadcast();
+    _callEndedController = StreamController<Map<String, dynamic>>.broadcast();
+    _callRemovedController = StreamController<Map<String, dynamic>>.broadcast();
+    _callCancelledController = StreamController<Map<String, dynamic>>.broadcast();
+    _notificationController = StreamController<Map<String, dynamic>>.broadcast();
   }
 }

@@ -4,7 +4,6 @@ import 'package:get/get.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/services/api_service.dart';
-import '../widgets/call_bar.dart';
 import '../controllers/call_controller.dart';
 
 class CallListScreen extends StatefulWidget {
@@ -21,11 +20,29 @@ class _CallListScreenState extends State<CallListScreen> {
   String? _error;
   int _page = 1;
   bool _hasMore = true;
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _fetchCalls();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      if (_hasMore && !_isFetching) {
+        _fetchCalls();
+      }
+    }
   }
 
   Future<void> _fetchCalls({bool refresh = false}) async {
@@ -93,8 +110,6 @@ class _CallListScreenState extends State<CallListScreen> {
                 ],
               ),
             ),
-            // Active call bar (if any)
-            const CallBar(),
             // Call list
             Expanded(
               child: _buildBody(colors),
@@ -150,11 +165,11 @@ class _CallListScreenState extends State<CallListScreen> {
       onRefresh: () => _fetchCalls(refresh: true),
       color: AppColors.primary,
       child: ListView.builder(
+        controller: _scrollController,
         padding: EdgeInsets.symmetric(horizontal: 16.w),
         itemCount: _calls.length + (_hasMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index == _calls.length) {
-            _fetchCalls();
             return Center(
               child: Padding(
                 padding: EdgeInsets.all(16.r),
@@ -175,7 +190,7 @@ class _CallListScreenState extends State<CallListScreen> {
     final stationName = station?['name'] ?? 'Unknown Station';
     final status = call['status'] ?? 'unknown';
     final startedAt = call['startedAt'] ?? '';
-    final duration = call['duration'] ?? 0;
+    final duration = ((call['duration'] ?? 0) as num).toInt();
     final creditsUsed = call['creditsUsed'] ?? 0;
 
     final statusColor = switch (status) {
@@ -188,6 +203,7 @@ class _CallListScreenState extends State<CallListScreen> {
 
     final statusLabel = switch (status) {
       'answered' => 'Answered',
+      'completed' => 'completed',
       'missed' => 'Missed',
       'cancelled' => 'Cancelled',
       'queued' => 'Queued',
@@ -202,8 +218,12 @@ class _CallListScreenState extends State<CallListScreen> {
     String timeStr = '';
     if (startedAt.isNotEmpty) {
       try {
-        final dt = DateTime.parse(startedAt);
-        timeStr = '${dt.day}/${dt.month}/${dt.year} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+        final dt = DateTime.parse(startedAt).toLocal();
+        final h = dt.hour;
+        final m = dt.minute.toString().padLeft(2, '0');
+        final period = h >= 12 ? 'PM' : 'AM';
+        final h12 = h == 0 ? 12 : (h > 12 ? h - 12 : h);
+        timeStr = '${dt.day}/${dt.month}/${dt.year} $h12:$m $period';
       } catch (_) {
         timeStr = startedAt;
       }
@@ -245,6 +265,7 @@ class _CallListScreenState extends State<CallListScreen> {
                 ),
                 SizedBox(height: 2.h),
                 Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       durationText,
@@ -256,9 +277,13 @@ class _CallListScreenState extends State<CallListScreen> {
                     ),
                     SizedBox(width: 8.w),
                     Text(
-                      '$creditsUsed credits',
+                      status == 'cancelled' || status == 'missed'
+                          ? 'Refunded'
+                          : '$creditsUsed credits',
                       style: TextStyle(
-                        color: colors.textSecondary,
+                        color: status == 'cancelled' || status == 'missed'
+                            ? Colors.green
+                            : colors.textSecondary,
                         fontSize: 11.sp,
                       ),
                     ),
@@ -268,33 +293,36 @@ class _CallListScreenState extends State<CallListScreen> {
             ),
           ),
           // Status + time
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.h),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(6.r),
-                ),
-                child: Text(
-                  statusLabel,
-                  style: TextStyle(
-                    color: statusColor,
-                    fontSize: 10.sp,
-                    fontWeight: FontWeight.w600,
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.h),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(6.r),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: TextStyle(
+                      color: statusColor,
+                      fontSize: 10.sp,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
-              SizedBox(height: 4.h),
-              Text(
-                timeStr,
-                style: TextStyle(
-                  color: colors.textSecondary,
-                  fontSize: 10.sp,
+                SizedBox(height: 4.h),
+                Text(
+                  timeStr,
+                  style: TextStyle(
+                    color: colors.textSecondary,
+                    fontSize: 10.sp,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

@@ -35,6 +35,18 @@ class HomeController extends GetxController {
       fetchTVs();
     } else if (index == 2 && channelsList.isEmpty) {
       fetchChannels();
+    } else if (index == 3) {
+      fetchAllForFollowed();
+    }
+  }
+
+  Future<void> fetchAllForFollowed() async {
+    final futures = <Future>[];
+    if (radioList.isEmpty) futures.add(fetchRadios());
+    if (tvList.isEmpty) futures.add(fetchTVs());
+    if (channelsList.isEmpty) futures.add(fetchChannels());
+    if (futures.isNotEmpty) {
+      await Future.wait(futures);
     }
   }
 
@@ -94,10 +106,25 @@ class HomeController extends GetxController {
     }
   }
 
-  /// Get list of followed stations (for Favourites section)
+  /// Get list of followed stations for current category
   List<StationModel> get followedStations {
     final currentList = _getCurrentList();
     return currentList.where((s) => s.isFollowing).toList();
+  }
+
+  /// Get list of all followed stations across all categories (Radios, TVs, Channels)
+  List<StationModel> get allFollowedStations {
+    final seen = <String>{};
+    final list = <StationModel>[];
+    for (final l in [radioList, tvList, channelsList]) {
+      for (final s in l) {
+        if (s.isFollowing && !seen.contains(s.id)) {
+          seen.add(s.id);
+          list.add(s);
+        }
+      }
+    }
+    return list;
   }
 
   List<StationModel> _getCurrentList() {

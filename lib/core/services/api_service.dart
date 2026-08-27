@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
+import 'package:get/get.dart';
 import 'shared_prefs.dart';
 
 class ApiService {
@@ -12,6 +14,53 @@ class ApiService {
     'BASE_URL',
     fallback: 'http://10.0.2.2:5003/api/v1',
   );
+
+  // Token refresh mutex — prevents concurrent refresh attempts
+  static Completer<bool>? _refreshLock;
+
+  // ── API Logger ──────────────────────────────────────────────────────────
+  static void _logRequest(String method, String endpoint, {dynamic body}) {
+    if (!kDebugMode) return;
+    final bodyStr = body != null ? _prettyJson(body) : '';
+    debugPrint(
+      '──────────────────────────────────────────────────\n'
+      '📤 $method $endpoint\n'
+      '${bodyStr.isNotEmpty ? '   Body: $bodyStr' : ''}'
+      '\n──────────────────────────────────────────────────',
+    );
+  }
+
+  static void _logResponse(String method, String endpoint, http.Response response, int ms) {
+    if (!kDebugMode) return;
+    final status = response.statusCode;
+    final icon = status >= 200 && status < 300 ? '✅' : status == 401 ? '🔒' : '❌';
+    final body = _tryPrettyJson(response.body);
+    debugPrint(
+      '──────────────────────────────────────────────────\n'
+      '$icon $status $method $endpoint (${ms}ms)\n'
+      '   $body\n'
+      '──────────────────────────────────────────────────',
+    );
+  }
+
+  static String _prettyJson(dynamic data) {
+    try {
+      final object = data is String ? jsonDecode(data) : data;
+      return const JsonEncoder.withIndent('   ').convert(object);
+    } catch (_) {
+      return data.toString();
+    }
+  }
+
+  static String _tryPrettyJson(String raw) {
+    try {
+      final object = jsonDecode(raw);
+      return const JsonEncoder.withIndent('   ').convert(object);
+    } catch (_) {
+      return raw;
+    }
+  }
+  // ────────────────────────────────────────────────────────────────────────
 
   // Default Headers
   static Map<String, String> _getHeaders() {
@@ -25,20 +74,47 @@ class ApiService {
 
   // Handle 401 Unauthorized — try refresh, then redirect to login
   static Future<bool> _handle401() async {
-    final refreshed = await refreshAccessToken();
-    if (refreshed) return true; // Token refreshed, retry caller should re-invoke
-    // Refresh failed — clear session and redirect to login
-    await SharedPrefs.clearSession();
-    return false;
+    if (_refreshLock != null) {
+      // Another refresh is already in progress — wait for it
+      return await _refreshLock!.future;
+    }
+
+    _refreshLock = Completer<bool>();
+    try {
+      final refreshed = await refreshAccessToken();
+      if (refreshed) {
+        _refreshLock!.complete(true);
+        return true;
+      }
+      _refreshLock!.complete(false);
+      await SharedPrefs.clearSession();
+      try {
+        Get.offAllNamed('/login');
+      } catch (_) {}
+      return false;
+    } catch (e) {
+      _refreshLock!.completeError(e);
+      rethrow;
+    } finally {
+      _refreshLock = null;
+    }
   }
 
   // GET Request
   static Future<http.Response> get(String endpoint) async {
     final url = Uri.parse('$baseUrl$endpoint');
+    _logRequest('GET', endpoint);
+    final sw = Stopwatch()..start();
     var response = await http.get(url, headers: _getHeaders());
+    sw.stop();
+    _logResponse('GET', endpoint, response, sw.elapsedMilliseconds);
     if (response.statusCode == 401) {
       if (await _handle401()) {
+        _logRequest('GET', endpoint);
+        final sw2 = Stopwatch()..start();
         response = await http.get(url, headers: _getHeaders());
+        sw2.stop();
+        _logResponse('GET', endpoint, response, sw2.elapsedMilliseconds);
       }
     }
     return response;
@@ -47,10 +123,18 @@ class ApiService {
   // POST Request
   static Future<http.Response> post(String endpoint, dynamic body) async {
     final url = Uri.parse('$baseUrl$endpoint');
+    _logRequest('POST', endpoint, body: body);
+    final sw = Stopwatch()..start();
     var response = await http.post(url, headers: _getHeaders(), body: jsonEncode(body));
+    sw.stop();
+    _logResponse('POST', endpoint, response, sw.elapsedMilliseconds);
     if (response.statusCode == 401) {
       if (await _handle401()) {
+        _logRequest('POST', endpoint, body: body);
+        final sw2 = Stopwatch()..start();
         response = await http.post(url, headers: _getHeaders(), body: jsonEncode(body));
+        sw2.stop();
+        _logResponse('POST', endpoint, response, sw2.elapsedMilliseconds);
       }
     }
     return response;
@@ -59,10 +143,18 @@ class ApiService {
   // PUT Request
   static Future<http.Response> put(String endpoint, dynamic body) async {
     final url = Uri.parse('$baseUrl$endpoint');
+    _logRequest('PUT', endpoint, body: body);
+    final sw = Stopwatch()..start();
     var response = await http.put(url, headers: _getHeaders(), body: jsonEncode(body));
+    sw.stop();
+    _logResponse('PUT', endpoint, response, sw.elapsedMilliseconds);
     if (response.statusCode == 401) {
       if (await _handle401()) {
+        _logRequest('PUT', endpoint, body: body);
+        final sw2 = Stopwatch()..start();
         response = await http.put(url, headers: _getHeaders(), body: jsonEncode(body));
+        sw2.stop();
+        _logResponse('PUT', endpoint, response, sw2.elapsedMilliseconds);
       }
     }
     return response;
@@ -71,10 +163,18 @@ class ApiService {
   // DELETE Request
   static Future<http.Response> delete(String endpoint) async {
     final url = Uri.parse('$baseUrl$endpoint');
+    _logRequest('DELETE', endpoint);
+    final sw = Stopwatch()..start();
     var response = await http.delete(url, headers: _getHeaders());
+    sw.stop();
+    _logResponse('DELETE', endpoint, response, sw.elapsedMilliseconds);
     if (response.statusCode == 401) {
       if (await _handle401()) {
+        _logRequest('DELETE', endpoint);
+        final sw2 = Stopwatch()..start();
         response = await http.delete(url, headers: _getHeaders());
+        sw2.stop();
+        _logResponse('DELETE', endpoint, response, sw2.elapsedMilliseconds);
       }
     }
     return response;
@@ -83,26 +183,42 @@ class ApiService {
   // PATCH Request
   static Future<http.Response> patch(String endpoint, dynamic body) async {
     final url = Uri.parse('$baseUrl$endpoint');
+    _logRequest('PATCH', endpoint, body: body);
+    final sw = Stopwatch()..start();
     var response = await http.patch(url, headers: _getHeaders(), body: jsonEncode(body));
+    sw.stop();
+    _logResponse('PATCH', endpoint, response, sw.elapsedMilliseconds);
     if (response.statusCode == 401) {
       if (await _handle401()) {
+        _logRequest('PATCH', endpoint, body: body);
+        final sw2 = Stopwatch()..start();
         response = await http.patch(url, headers: _getHeaders(), body: jsonEncode(body));
+        sw2.stop();
+        _logResponse('PATCH', endpoint, response, sw2.elapsedMilliseconds);
       }
     }
     return response;
   }
 
   // Multipart file upload
-  static Future<http.Response> uploadFile(String endpoint, File file, {String fieldName = 'image'}) async {
+  static Future<http.Response> uploadFile(String endpoint, File file, {String fieldName = 'image', Map<String, String>? fields}) async {
     final url = Uri.parse('$baseUrl$endpoint');
     final token = SharedPrefs.getToken();
     final request = http.MultipartRequest('POST', url);
     if (token != null) {
       request.headers['Authorization'] = 'Bearer $token';
     }
+    if (fields != null) {
+      request.fields.addAll(fields);
+    }
     request.files.add(await http.MultipartFile.fromPath(fieldName, file.path));
+    _logRequest('UPLOAD', endpoint, body: {'field': fieldName, 'file': file.path, 'fields': fields});
+    final sw = Stopwatch()..start();
     final streamedResponse = await request.send();
-    return await http.Response.fromStream(streamedResponse);
+    final response = await http.Response.fromStream(streamedResponse);
+    sw.stop();
+    _logResponse('UPLOAD', endpoint, response, sw.elapsedMilliseconds);
+    return response;
   }
 
   // Error Handling Helper (Optional but recommended)
@@ -121,22 +237,27 @@ class ApiService {
 
     try {
       final url = Uri.parse('$baseUrl${ApiEndpoints.refreshAccessToken}');
+      _logRequest('REFRESH', ApiEndpoints.refreshAccessToken);
+      final sw = Stopwatch()..start();
       final response = await http.post(
         url,
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({"refreshToken": refreshToken}),
       );
+      sw.stop();
+      _logResponse('REFRESH', ApiEndpoints.refreshAccessToken, response, sw.elapsedMilliseconds);
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['success'] == true) {
           final newAccessToken = data['data']['accessToken'];
-          // Update only the access token in session
+          final newRefreshToken = data['data']['refreshToken'] ?? refreshToken;
+          // Update both the access token and rotated refresh token in session
           final userData = SharedPrefs.getUserData();
           if (userData != null) {
             await SharedPrefs.saveSession(
               accessToken: newAccessToken,
-              refreshToken: refreshToken,
+              refreshToken: newRefreshToken,
               userData: userData,
             );
             return true;

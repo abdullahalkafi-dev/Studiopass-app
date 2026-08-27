@@ -70,5 +70,9 @@
 	<string>This app needs access to location to set your country code automatically.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
 	<string>This app needs access to location to set your country code automatically.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>This app needs microphone access for voice calls with radio stations.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>This app needs camera access to scan QR codes for station connection.</string>
 </dict>
 </plist>

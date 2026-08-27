@@ -1,3 +1,5 @@
+import 'package:studiopass/core/constants/api_endpoints.dart';
+
 class MessageModel {
   final String id;
   final String conversationId;
@@ -49,17 +51,31 @@ class MessageModel {
     );
   }
 
+  static String _extractStationId(Map<String, dynamic> json) {
+    final raw = json['conversationId'] ?? json['stationId'] ?? json['station'];
+    if (raw == null) return '';
+    if (raw is Map) {
+      return raw['_id']?.toString() ?? raw['id']?.toString() ?? '';
+    }
+    return raw.toString();
+  }
+
   factory MessageModel.fromJson(Map<String, dynamic> json) {
+    final rawImg = json['imageUrl'] ?? json['image'];
+    final parsedImg = (rawImg != null && rawImg.toString().isNotEmpty)
+        ? ApiEndpoints.minioImageUrl(rawImg.toString())
+        : null;
+
     return MessageModel(
-      id: json['id'] ?? json['_id'] ?? '',
-      conversationId: json['conversationId'] ?? json['stationId'] ?? '',
-      senderId: json['senderId'] ?? json['senderType'] ?? '',
+      id: (json['id'] ?? json['_id'] ?? '').toString(),
+      conversationId: _extractStationId(json),
+      senderId: (json['senderId'] ?? json['senderType'] ?? '').toString(),
       text: json['text'] ?? json['content'],
-      imageUrl: json['imageUrl'],
+      imageUrl: parsedImg,
       timestamp: json['timestamp'] != null
-          ? DateTime.parse(json['timestamp'])
+          ? DateTime.tryParse(json['timestamp'].toString()) ?? DateTime.now()
           : (json['createdAt'] != null
-              ? DateTime.parse(json['createdAt'])
+              ? DateTime.tryParse(json['createdAt'].toString()) ?? DateTime.now()
               : DateTime.now()),
       isRead: json['isRead'] ?? json['isReplied'] ?? false,
       isSentByMe: json['isSentByMe'] ?? (json['senderType'] == 'user'),

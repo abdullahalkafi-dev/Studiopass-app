@@ -7,6 +7,7 @@ import 'package:studiopass/core/services/show_service.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 import 'package:studiopass/features/home/controllers/home_controller.dart';
 import 'package:studiopass/features/call/controllers/call_controller.dart';
+import 'package:studiopass/features/call/widgets/call_bar.dart';
 import '../controllers/chat_controller.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/chat_input_bar.dart';
@@ -28,6 +29,7 @@ class ChatConversationScreen extends GetView<ChatController> {
       body: SafeArea(
         child: Column(
           children: [
+            const CallBar(),
             _buildHeader(context, colors, conversation, conversationId),
             _buildShowBanner(colors),
             Expanded(child: _buildMessageList(colors)),
@@ -43,6 +45,7 @@ class ChatConversationScreen extends GetView<ChatController> {
     return Obx(() {
       final showService = ShowService.to;
       if (!showService.hasLoaded.value) return const SizedBox.shrink();
+      if (showService.isChannel.value) return const SizedBox.shrink();
 
       final isActive = showService.isActive.value;
       final showName = showService.showName;
@@ -147,9 +150,12 @@ class ChatConversationScreen extends GetView<ChatController> {
           ),
           const Spacer(),
           Obx(() {
+            if (ShowService.to.isChannel.value) {
+              return const SizedBox.shrink();
+            }
             final isShowActive = ShowService.to.isActive.value;
             return GestureDetector(
-              onTap: isShowActive ? () => _initiateCall(conversationId, stationName) : null,
+              onTap: isShowActive ? () => _initiateCall(stationId, stationName) : null,
               child: Icon(
                 Icons.phone,
                 color: isShowActive ? colors.textPrimary : colors.textSecondary.withValues(alpha: 0.4),
@@ -192,12 +198,19 @@ class ChatConversationScreen extends GetView<ChatController> {
   }
 
   Future<void> _initiateCall(String stationId, String stationDisplayName) async {
+    if (ShowService.to.isChannel.value) return;
+
     if (!ShowService.to.isActive.value) {
       Get.snackbar(
         'Show Offline',
         'Calls are only available during live shows.',
-        snackPosition: SnackPosition.BOTTOM,
+
       );
+      return;
+    }
+
+    if (controller.remainingMessages.value <= 0) {
+      controller.showQuotaModal();
       return;
     }
 
@@ -209,12 +222,20 @@ class ChatConversationScreen extends GetView<ChatController> {
     // Navigate to queue screen immediately (shows loading state)
     Get.toNamed('/call/queue');
 
-    // Fire request — if it fails, CallController handles the error and pops back
+    // Fire request — if it fails, pop back to chat
     await callController.requestCall(
       stationId: stationId,
       stationDisplayName: stationDisplayName,
       activeShowName: showName,
     );
+
+    // If request failed (state went back to idle), pop back from queue screen
+    if (callController.state.value != CallState.queued &&
+        callController.state.value != CallState.connecting) {
+      if (Get.currentRoute == '/call/queue') {
+        Get.back();
+      }
+    }
   }
 
   Widget _buildBalanceBar(dynamic colors) {
@@ -272,6 +293,7 @@ class ChatConversationScreen extends GetView<ChatController> {
                 ],
               )
             : ListView.builder(
+                controller: controller.scrollController,
                 padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
                 itemCount: controller.messages.length,
                 itemBuilder: (context, index) {

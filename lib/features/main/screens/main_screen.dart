@@ -7,6 +7,7 @@ import '../../profile/screens/profile_screen.dart';
 import '../../chat/screens/chat_list_screen.dart';
 import '../../call/screens/call_list_screen.dart';
 import '../../call/widgets/call_bar.dart';
+import '../../status/screens/status_list_screen.dart';
 
 class MainScreen extends GetView<MainController> {
   const MainScreen({super.key});
@@ -27,7 +28,7 @@ class MainScreen extends GetView<MainController> {
                   children: [
                     const HomeScreen(),
                     const ChatListScreen(),
-                    _buildPlaceholder('Status Screen'),
+                    const StatusListScreen(),
                     const CallListScreen(),
                     const ProfileScreen(),
                   ],
@@ -38,15 +39,6 @@ class MainScreen extends GetView<MainController> {
         ),
       ),
       bottomNavigationBar: const CustomBottomNavBar(),
-    );
-  }
-
-  Widget _buildPlaceholder(String title) {
-    return Center(
-      child: Text(
-        title,
-        style: const TextStyle(fontSize: 24),
-      ),
     );
   }
 }

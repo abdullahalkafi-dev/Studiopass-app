@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/app_contents.dart';
 import '../../../../core/widgets/custom_button.dart';
 import '../../../../core/widgets/slide_up_animation.dart';
@@ -29,7 +27,7 @@ class OnboardingScreen extends GetView<OnboardingController> {
           ),
           // Subtle Dark Overlay
           Container(
-            color: Colors.black.withOpacity(0.4),
+            color: Colors.black.withValues(alpha: 0.4),
           ),
           // Content
           Column(
@@ -69,26 +67,42 @@ class OnboardingScreen extends GetView<OnboardingController> {
                     padding: EdgeInsets.symmetric(horizontal: 30.w, vertical: 40.h),
                     child: Column(
                       children: [
+                        // Two-Tone Welcome Header
                         SlideUpAnimation(
                           delay: const Duration(milliseconds: 400),
-                          child: Text(
-                            AppStrings.welcome,
-                            style: AppTextStyles.h1.copyWith(
-                              color: Colors.black,
-                              fontSize: 32.sp,
-                              letterSpacing: 1.2,
+                          child: RichText(
+                            textAlign: TextAlign.center,
+                            text: TextSpan(
+                              style: TextStyle(
+                                fontSize: 30.sp,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF1E293B),
+                                letterSpacing: -0.5,
+                              ),
+                              children: [
+                                const TextSpan(text: "Welcome to "),
+                                TextSpan(
+                                  text: "StudioPass",
+                                  style: TextStyle(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                        SizedBox(height: 16.h),
+                        SizedBox(height: 14.h),
                         SlideUpAnimation(
                           delay: const Duration(milliseconds: 600),
                           child: Text(
                             AppStrings.welcomeSubtitle,
                             textAlign: TextAlign.center,
-                            style: AppTextStyles.bodyLarge.copyWith(
-                              color: Colors.black87,
-                              fontWeight: FontWeight.w500,
+                            style: TextStyle(
+                              fontSize: 14.5.sp,
+                              color: const Color(0xFF64748B),
+                              fontWeight: FontWeight.w400,
+                              height: 1.4,
                             ),
                           ),
                         ),
@@ -124,7 +138,10 @@ class OnboardingScreen extends GetView<OnboardingController> {
         RichText(
           textAlign: TextAlign.center,
           text: TextSpan(
-            style: AppTextStyles.bodySmall.copyWith(color: Colors.black54),
+            style: TextStyle(
+              fontSize: 12.sp,
+              color: Colors.black54,
+            ),
             children: [
               const TextSpan(text: 'By using Studio pass you agree to the '),
               TextSpan(
@@ -141,7 +158,10 @@ class OnboardingScreen extends GetView<OnboardingController> {
         RichText(
           textAlign: TextAlign.center,
           text: TextSpan(
-            style: AppTextStyles.bodySmall.copyWith(color: Colors.black54),
+            style: TextStyle(
+              fontSize: 12.sp,
+              color: Colors.black54,
+            ),
             children: [
               const TextSpan(text: 'You can check the '),
               TextSpan(

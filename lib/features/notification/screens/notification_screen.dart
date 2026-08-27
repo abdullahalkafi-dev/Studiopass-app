@@ -1,0 +1,284 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:get/get.dart';
+import 'package:studiopass/core/theme/app_colors.dart';
+import '../controllers/notification_controller.dart';
+import '../models/notification_model.dart';
+
+class NotificationScreen extends StatelessWidget {
+  const NotificationScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+    final controller = Get.isRegistered<NotificationController>()
+        ? Get.find<NotificationController>()
+        : Get.put(NotificationController());
+
+    return Scaffold(
+      backgroundColor: colors.background,
+      appBar: AppBar(
+        title: Text(
+          'Notifications',
+          style: TextStyle(
+            fontSize: 18.sp,
+            fontWeight: FontWeight.bold,
+            color: colors.textPrimary,
+          ),
+        ),
+        backgroundColor: colors.surface,
+        foregroundColor: colors.textPrimary,
+        elevation: 0.5,
+        actions: [
+          Obx(() {
+            if (controller.notifications.isEmpty) return const SizedBox.shrink();
+            final hasUnread = controller.unreadCount.value > 0 ||
+                controller.notifications.any((n) => !n.isRead);
+            if (!hasUnread) return const SizedBox.shrink();
+
+            return TextButton(
+              onPressed: () => controller.markAllAsRead(),
+              child: Text(
+                'Mark all read',
+                style: TextStyle(
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primary,
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+      body: Obx(() {
+        if (controller.isLoading.value && controller.notifications.isEmpty) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          );
+        }
+
+        if (controller.notifications.isEmpty) {
+          return RefreshIndicator(
+            onRefresh: () => controller.fetchNotifications(isRefresh: true),
+            color: AppColors.primary,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                SizedBox(height: 120.h),
+                Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: EdgeInsets.all(20.r),
+                        decoration: BoxDecoration(
+                          color: colors.textSecondary.withOpacity(0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.notifications_none_rounded,
+                          size: 48.sp,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      SizedBox(height: 16.h),
+                      Text(
+                        'No notifications yet',
+                        style: TextStyle(
+                          fontSize: 16.sp,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      SizedBox(height: 6.h),
+                      Text(
+                        "You'll see your updates and alerts here.",
+                        style: TextStyle(
+                          fontSize: 13.sp,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return RefreshIndicator(
+          onRefresh: () => controller.fetchNotifications(isRefresh: true),
+          color: AppColors.primary,
+          child: ListView.separated(
+            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+            itemCount: controller.notifications.length,
+            separatorBuilder: (_, index) => SizedBox(height: 10.h),
+            itemBuilder: (context, index) {
+              final notification = controller.notifications[index];
+              return _buildNotificationItem(context, notification, colors, controller);
+            },
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildNotificationItem(
+    BuildContext context,
+    NotificationModel notification,
+    AppColorScheme colors,
+    NotificationController controller,
+  ) {
+    final isUnread = !notification.isRead;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => controller.markAsRead(notification.id),
+        borderRadius: BorderRadius.circular(14.r),
+        child: Container(
+          padding: EdgeInsets.all(14.r),
+          decoration: BoxDecoration(
+            color: isUnread
+                ? AppColors.primary.withOpacity(0.08)
+                : colors.surface,
+            borderRadius: BorderRadius.circular(14.r),
+            border: Border.all(
+              color: isUnread
+                  ? AppColors.primary.withOpacity(0.3)
+                  : colors.textSecondary.withOpacity(0.1),
+              width: isUnread ? 1.5 : 1.0,
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Icon Badge
+              Container(
+                width: 40.w,
+                height: 40.w,
+                decoration: BoxDecoration(
+                  color: _getIconBackgroundColor(notification.type, colors),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  _getIconData(notification.type),
+                  color: _getIconColor(notification.type, colors),
+                  size: 20.sp,
+                ),
+              ),
+              SizedBox(width: 12.w),
+              // Content
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            notification.title,
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: isUnread
+                                  ? FontWeight.bold
+                                  : FontWeight.w600,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (isUnread) ...[
+                          SizedBox(width: 6.w),
+                          Container(
+                            width: 8.w,
+                            height: 8.w,
+                            decoration: const BoxDecoration(
+                              color: AppColors.primary,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    SizedBox(height: 4.h),
+                    Text(
+                      notification.body,
+                      style: TextStyle(
+                        fontSize: 13.sp,
+                        color: isUnread
+                            ? colors.textPrimary.withOpacity(0.9)
+                            : colors.textSecondary,
+                        height: 1.3,
+                      ),
+                    ),
+                    SizedBox(height: 8.h),
+                    Text(
+                      _formatTimeAgo(notification.createdAt),
+                      style: TextStyle(
+                        fontSize: 11.sp,
+                        color: colors.textSecondary.withOpacity(0.8),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  IconData _getIconData(String type) {
+    switch (type) {
+      case 'announcement':
+        return Icons.campaign_rounded;
+      case 'reply':
+        return Icons.chat_bubble_rounded;
+      case 'system':
+      default:
+        return Icons.notifications_active_rounded;
+    }
+  }
+
+  Color _getIconBackgroundColor(String type, AppColorScheme colors) {
+    switch (type) {
+      case 'announcement':
+        return Colors.orange.withOpacity(0.15);
+      case 'reply':
+        return Colors.blue.withOpacity(0.15);
+      case 'system':
+      default:
+        return AppColors.primary.withOpacity(0.15);
+    }
+  }
+
+  Color _getIconColor(String type, AppColorScheme colors) {
+    switch (type) {
+      case 'announcement':
+        return Colors.orange.shade700;
+      case 'reply':
+        return Colors.blue.shade700;
+      case 'system':
+      default:
+        return AppColors.primary;
+    }
+  }
+
+  String _formatTimeAgo(DateTime dateTime) {
+    final now = DateTime.now();
+    final difference = now.difference(dateTime);
+
+    if (difference.inSeconds < 60) {
+      return 'Just now';
+    } else if (difference.inMinutes < 60) {
+      return '${difference.inMinutes}m ago';
+    } else if (difference.inHours < 24) {
+      return '${difference.inHours}h ago';
+    } else if (difference.inDays < 7) {
+      return '${difference.inDays}d ago';
+    } else {
+      return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
+    }
+  }
+}

@@ -30,20 +30,20 @@ class BroadcastItemCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: EdgeInsets.all(8.w),
+        padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 7.h),
         decoration: BoxDecoration(
           color: colors.cardBackground,
-          borderRadius: BorderRadius.circular(15.r),
-          border: Border.all(color: colors.border),
+          borderRadius: BorderRadius.circular(12.r),
+          border: Border.all(color: colors.border.withOpacity(0.6), width: 0.8),
         ),
         child: Row(
           children: [
             // Logo Container
             Container(
-              width: 84.w,
-              height: 84.w,
+              width: 54.w,
+              height: 54.w,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12.r),
+                borderRadius: BorderRadius.circular(10.r),
               ),
               clipBehavior: Clip.antiAlias,
               child: logoUrl.isNotEmpty
@@ -53,13 +53,14 @@ class BroadcastItemCard extends StatelessWidget {
                       errorBuilder: (context, error, stackTrace) =>
                           Icon(Icons.broken_image, color: colors.textSecondary),
                     )
-                  : Icon(Icons.radio, color: colors.textSecondary, size: 40.w),
+                  : Icon(Icons.radio, color: colors.textSecondary, size: 28.w),
             ),
-            SizedBox(width: 16.w),
+            SizedBox(width: 10.w),
             // Info Section
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Row(
                     children: [
@@ -68,40 +69,72 @@ class BroadcastItemCard extends StatelessWidget {
                           station.name,
                           style: TextStyle(
                             color: colors.textPrimary,
-                            fontSize: 18.sp,
+                            fontSize: 15.sp,
                             fontWeight: FontWeight.bold,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       if (station.isVerified) ...[
-                        SizedBox(width: 6.w),
+                        SizedBox(width: 4.w),
                         Icon(
                           Icons.verified,
                           color: AppColors.primary,
-                          size: 18.sp,
+                          size: 14.sp,
+                        ),
+                      ],
+                      if (station.hasActiveChallenge) ...[
+                        SizedBox(width: 4.w),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 4.w,
+                            vertical: 1.h,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(4.r),
+                            border: Border.all(
+                              color: Colors.amber,
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.emoji_events, size: 9.sp, color: Colors.amber[800]),
+                              SizedBox(width: 2.w),
+                              Text(
+                                'LIVE',
+                                style: TextStyle(
+                                  color: Colors.amber[900],
+                                  fontSize: 7.5.sp,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                       if (showTypeBadge) ...[
                         const Spacer(),
                         Container(
                           padding: EdgeInsets.symmetric(
-                            horizontal: 8.w,
-                            vertical: 2.h,
+                            horizontal: 6.w,
+                            vertical: 1.5.h,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.primary.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(8.r),
+                            color: AppColors.primary.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(6.r),
                             border: Border.all(
-                              color: AppColors.primary.withOpacity(0.5),
-                              width: 1,
+                              color: AppColors.primary.withOpacity(0.4),
+                              width: 0.8,
                             ),
                           ),
                           child: Text(
                             station.category.toUpperCase(),
                             style: TextStyle(
                               color: AppColors.primary,
-                              fontSize: 10.sp,
+                              fontSize: 9.sp,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -109,55 +142,63 @@ class BroadcastItemCard extends StatelessWidget {
                       ],
                     ],
                   ),
-                  SizedBox(height: 4.h),
-                  Text(
-                    station.category == 'radio'
-                        ? 'ON AIR: ${station.category}'
-                        : station.category,
-                    style: TextStyle(
-                      color: colors.textSecondary,
-                      fontSize: 12.sp,
+                  if (station.category != 'channel' &&
+                      station.category != 'channels' &&
+                      station.isLive &&
+                      station.currentShowName != null &&
+                      station.currentShowName!.isNotEmpty) ...[
+                    SizedBox(height: 2.h),
+                    Text(
+                      'ON AIR: ${station.currentShowName}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colors.textSecondary,
+                        fontSize: 11.sp,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: 12.h),
+                  ],
+                  SizedBox(height: 5.h),
                   // Action Button
                   GestureDetector(
                     onTap: onMessageTap,
                     child: AbsorbPointer(
                       child: Container(
                         padding: EdgeInsets.symmetric(
-                          horizontal: 14.w,
-                          vertical: 8.h,
+                          horizontal: 9.w,
+                          vertical: 3.h,
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.primary.withOpacity(0.1),
                           border: Border.all(
                             color: AppColors.primary,
-                            width: 1.5,
+                            width: 1,
                           ),
-                          borderRadius: BorderRadius.circular(10.r),
+                          borderRadius: BorderRadius.circular(6.r),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              actionText ?? 'Message',
-                              style: TextStyle(
-                                color: AppColors.primary,
-                                fontSize: 13.sp,
-                                fontWeight: FontWeight.bold,
+                        child: () {
+                          final label = _getActionLabel();
+                          final iconData = _getActionIcon(label);
+                          return Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                label,
+                                style: TextStyle(
+                                  color: AppColors.primary,
+                                  fontSize: 11.5.sp,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                            SizedBox(width: 6.w),
-                            Icon(
-                              actionText == 'Vote'
-                                  ? Icons.how_to_vote_outlined
-                                  : Icons.chat_bubble_outline,
-                              color: AppColors.primary,
-                              size: 16.sp,
-                            ),
-                          ],
-                        ),
+                              SizedBox(width: 4.w),
+                              Icon(
+                                iconData,
+                                color: AppColors.primary,
+                                size: 13.sp,
+                              ),
+                            ],
+                          );
+                        }(),
                       ),
                     ),
                   ),
@@ -168,9 +209,10 @@ class BroadcastItemCard extends StatelessWidget {
             GestureDetector(
               onTap: onFollowTap,
               child: Padding(
-                padding: EdgeInsets.all(8.w),
+                padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 250),
@@ -188,17 +230,17 @@ class BroadcastItemCard extends StatelessWidget {
                         color: station.isFollowing
                             ? Colors.redAccent
                             : colors.textSecondary,
-                        size: 32.sp,
+                        size: 20.sp,
                       ),
                     ),
-                    SizedBox(height: 4.h),
+                    SizedBox(height: 2.h),
                     AnimatedDefaultTextStyle(
                       duration: const Duration(milliseconds: 250),
                       style: TextStyle(
                         color: station.isFollowing
                             ? Colors.redAccent
                             : colors.textSecondary,
-                        fontSize: 13.sp,
+                        fontSize: 10.5.sp,
                         fontWeight: station.isFollowing
                             ? FontWeight.bold
                             : FontWeight.normal,
@@ -213,6 +255,26 @@ class BroadcastItemCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _getActionLabel() {
+    if (actionText != null && actionText!.isNotEmpty) {
+      return actionText!;
+    }
+    if (station.category == 'channel') {
+      if (station.channelType == 'polls') return 'Vote';
+      if (station.channelType == 'challenges') return 'Challenges';
+    }
+    return 'Message';
+  }
+
+  IconData _getActionIcon(String label) {
+    if (label == 'Vote') {
+      return Icons.how_to_vote_outlined;
+    } else if (label == 'Challenges') {
+      return Icons.emoji_events_outlined;
+    }
+    return Icons.chat_bubble_outline;
   }
 
   String _formatCount(int count) {

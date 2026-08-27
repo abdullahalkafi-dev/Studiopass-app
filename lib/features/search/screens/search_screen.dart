@@ -6,8 +6,39 @@ import '../../../core/routes/app_routes.dart';
 import '../../../core/widgets/broadcast_item_card.dart';
 import '../controllers/global_search_controller.dart';
 
+import '../../../core/models/station_model.dart';
+import '../../../features/chat/controllers/chat_controller.dart';
+import '../../../features/channel_poll/screens/channel_poll_list_screen.dart';
+import '../../../features/challenge/screens/challenge_list_screen.dart';
+
 class SearchScreen extends GetView<GlobalSearchController> {
   const SearchScreen({super.key});
+
+  void _handleStationAction(StationModel station) {
+    if (station.category == 'channel') {
+      if (station.channelType == 'polls') {
+        Get.to(() => ChannelPollListScreen(
+              stationId: station.id,
+              stationName: station.name,
+            ));
+        return;
+      }
+      if (station.channelType == 'challenges') {
+        Get.to(() => ChallengeListScreen(
+              stationId: station.id,
+              stationName: station.name,
+            ));
+        return;
+      }
+    }
+    final chatController = Get.find<ChatController>();
+    chatController.openStationChat(
+      station.id,
+      station.name,
+      station.logo,
+      station.isVerified,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +87,7 @@ class SearchScreen extends GetView<GlobalSearchController> {
                       AppRoutes.stationDetail,
                       arguments: results[index],
                     ),
+                    onMessageTap: () => _handleStationAction(results[index]),
                   );
                 },
               );

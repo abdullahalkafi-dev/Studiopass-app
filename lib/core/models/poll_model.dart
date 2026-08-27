@@ -1,12 +1,14 @@
 class PollOption {
   final String label;
+  final String? imageUrl;
   final int votes;
 
-  PollOption({required this.label, this.votes = 0});
+  PollOption({required this.label, this.imageUrl, this.votes = 0});
 
   factory PollOption.fromJson(Map<String, dynamic> json) {
     return PollOption(
       label: json['label'] ?? '',
+      imageUrl: json['imageUrl'] ?? json['image'],
       votes: json['votes'] ?? 0,
     );
   }
