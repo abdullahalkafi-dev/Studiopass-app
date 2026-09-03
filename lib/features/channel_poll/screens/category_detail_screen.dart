@@ -54,13 +54,47 @@ class CategoryDetailScreen extends StatelessWidget {
           return const Center(child: Text('Poll not found'));
         }
 
-        return ListView.builder(
-          padding: EdgeInsets.all(16.w),
-          itemCount: poll.categories.length,
-          itemBuilder: (context, catIndex) {
-            final category = poll.categories[catIndex];
-            return _buildCategorySection(category, catIndex, poll, colors, controller);
-          },
+        final isScheduled = poll.status == 'scheduled';
+        return Column(
+          children: [
+            if (isScheduled)
+              Container(
+                width: double.infinity,
+                margin: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 0),
+                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(10.r),
+                  border: Border.all(color: Colors.amber.withOpacity(0.3)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.schedule, color: Colors.amber[800], size: 18.sp),
+                    SizedBox(width: 8.w),
+                    Expanded(
+                      child: Text(
+                        'Voting opens on ${_formatDate(poll.startDate)}. Stay tuned for the broadcast!',
+                        style: TextStyle(
+                          fontSize: 12.sp,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.amber[900],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Expanded(
+              child: ListView.builder(
+                padding: EdgeInsets.all(16.w),
+                itemCount: poll.categories.length,
+                itemBuilder: (context, catIndex) {
+                  final category = poll.categories[catIndex];
+                  return _buildCategorySection(category, catIndex, poll, colors, controller);
+                },
+              ),
+            ),
+          ],
         );
       }),
     );
@@ -159,7 +193,21 @@ class CategoryDetailScreen extends StatelessWidget {
     ChannelPollController controller,
   ) {
     return GestureDetector(
-      onTap: isActive ? () async {
+      onTap: () async {
+        final poll = controller.currentPoll.value;
+        if (!isActive) {
+          if (poll != null && poll.status == 'scheduled') {
+            Get.snackbar(
+              'Poll Upcoming',
+              'Voting will open when the broadcast begins at ${_formatDate(poll.startDate)}.',
+              snackPosition: SnackPosition.BOTTOM,
+              backgroundColor: Colors.amber[800],
+              colorText: Colors.white,
+            );
+          }
+          return;
+        }
+
         if (categoryHasVoted) {
           Get.snackbar(
             'Already Voted',
@@ -171,7 +219,6 @@ class CategoryDetailScreen extends StatelessWidget {
           return;
         }
 
-        final poll = controller.currentPoll.value;
         if (poll == null) return;
 
         if (poll.billingMode == 'credits') {
@@ -350,5 +397,13 @@ class CategoryDetailScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _formatDate(DateTime dt) {
+    final local = dt.toLocal();
+    final h = local.hour > 12 ? local.hour - 12 : (local.hour == 0 ? 12 : local.hour);
+    final m = local.minute.toString().padLeft(2, '0');
+    final period = local.hour >= 12 ? 'PM' : 'AM';
+    return '${local.day}/${local.month}/${local.year} $h:$m $period';
   }
 }

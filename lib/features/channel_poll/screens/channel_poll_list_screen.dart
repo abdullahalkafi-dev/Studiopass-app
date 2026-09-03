@@ -106,7 +106,9 @@ class ChannelPollListScreen extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: isActive
                                 ? Colors.green.withOpacity(0.1)
-                                : Colors.grey.withOpacity(0.1),
+                                : (poll.status == 'scheduled'
+                                    ? Colors.amber.withOpacity(0.15)
+                                    : Colors.grey.withOpacity(0.1)),
                             borderRadius: BorderRadius.circular(4.r),
                           ),
                           child: Text(
@@ -114,7 +116,11 @@ class ChannelPollListScreen extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 9.sp,
                               fontWeight: FontWeight.w700,
-                              color: isActive ? Colors.green[700] : Colors.grey[600],
+                              color: isActive
+                                  ? Colors.green[700]
+                                  : (poll.status == 'scheduled'
+                                      ? Colors.amber[800]
+                                      : Colors.grey[600]),
                             ),
                           ),
                         ),
@@ -136,7 +142,11 @@ class ChannelPollListScreen extends StatelessWidget {
                         ),
                         const Spacer(),
                         Text(
-                          _formatDate(poll.startDate),
+                          poll.status == 'scheduled'
+                              ? 'Starts ${_formatDate(poll.startDate)}'
+                              : (isActive
+                                  ? 'Closes ${_formatDate(poll.endDate)}'
+                                  : 'Ended ${_formatDate(poll.endDate)}'),
                           style: TextStyle(fontSize: 10.sp, color: colors.textSecondary),
                         ),
                       ],
@@ -176,14 +186,16 @@ class ChannelPollListScreen extends StatelessWidget {
                           style: TextStyle(fontSize: 11.sp, color: colors.textSecondary),
                         ),
                         const Spacer(),
-                        Text(
-                          poll.status == 'completed' ? 'View Results' : 'Vote Now',
-                          style: TextStyle(
-                            fontSize: 11.sp,
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w600,
+                          Text(
+                            poll.status == 'completed'
+                                ? 'View Results'
+                                : (poll.status == 'scheduled' ? 'Upcoming' : 'Vote Now'),
+                            style: TextStyle(
+                              fontSize: 11.sp,
+                              color: poll.status == 'scheduled' ? Colors.amber[800] : AppColors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ],
