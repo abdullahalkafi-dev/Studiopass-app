@@ -175,6 +175,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
       if (incomingCallId != null &&
           incomingCallId == callId.value &&
           state.value == CallState.queued) {
+        _stopWaitingAudio();
         final chName = data['channelName'] as String? ?? '';
         final opName = data['operatorName'] as String? ?? 'Operator';
 
@@ -197,7 +198,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
         final msg = data['message'] as String? ?? '';
         _endCallCleanup();
         if (reason == 'timeout') {
-          Get.snackbar('Call', msg.isNotEmpty ? msg : 'No operator available. Please try again later.');
+          Get.snackbar('Call', msg.isNotEmpty ? msg : 'The station was unable to take your call. Please try again later.');
         } else if (reason == 'join_timeout') {
           Get.snackbar('Call', msg.isNotEmpty ? msg : 'Connection could not be established.');
         } else if (reason == 'operator_disconnected') {
@@ -257,6 +258,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
         callId.value = data['callId'] ?? '';
         channelName.value = data['channelName'] ?? '';
         state.value = CallState.queued;
+        _startWaitingAudio();
 
         final remaining = data['remainingBalance'];
         if (remaining != null) {
@@ -480,6 +482,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
     }
 
     _isEndingCall = true;
+    _stopWaitingAudio();
     final callIdVal = callId.value;
     state.value = CallState.idle;
 
@@ -496,6 +499,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
   // ─── Cancel Call ─────────────────────────────────────────────────────────
 
   Future<void> cancelCall() async {
+    _stopWaitingAudio();
     if (state.value == CallState.idle) {
       _endCallCleanup();
       return;
@@ -523,6 +527,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
   // ─── Cleanup (re-entrancy safe) ─────────────────────────────────────────
 
   void _endCallCleanup({bool isDisposing = false}) {
+    _stopWaitingAudio();
     if (_isCleaningUp) return;
     _isCleaningUp = true;
 

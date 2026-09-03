@@ -100,7 +100,7 @@ class CallQueueScreen extends GetView<CallController> {
                   Text(
                     controller.state.value == CallState.connecting
                         ? 'Connecting to'
-                        : 'Connecting to',
+                        : 'Waiting in Queue for',
                     style: TextStyle(color: colors.textSecondary, fontSize: 14.sp),
                   ),
                   SizedBox(height: 8.h),
@@ -131,9 +131,29 @@ class CallQueueScreen extends GetView<CallController> {
                         SizedBox(width: 8.w),
                         Text(
                           controller.state.value == CallState.connecting
-                              ? 'Connecting to operator...'
-                              : 'Waiting for operator...',
-                          style: TextStyle(color: Colors.orange, fontSize: 13.sp, fontWeight: FontWeight.w500),
+                              ? 'Connecting to studio...'
+                              : 'Waiting in Studio Queue',
+                          style: TextStyle(color: Colors.orange, fontSize: 13.sp, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: 20.h),
+                  Container(
+                    padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 14.h),
+                    decoration: BoxDecoration(
+                      color: colors.cardBackground,
+                      borderRadius: BorderRadius.circular(14.r),
+                      border: Border.all(color: colors.divider.withValues(alpha: 0.5)),
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(Icons.volume_up_outlined, color: AppColors.primary, size: 22.r),
+                        SizedBox(height: 8.h),
+                        Text(
+                          'Thank you for calling. Please wait while the station completes the current call. Your call will be connected once accepted.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: colors.textSecondary, fontSize: 12.sp, height: 1.4),
                         ),
                       ],
                     ),
