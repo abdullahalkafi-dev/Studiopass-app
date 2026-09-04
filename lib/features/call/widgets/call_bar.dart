@@ -4,7 +4,7 @@ import 'package:get/get.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import '../controllers/call_controller.dart';
 
-/// Persistent call bar shown at the top of the screen during an active call.
+/// Persistent call bar shown at the top of the screen during an active or queued call.
 /// Tapping it expands to the full CallScreen.
 class CallBar extends GetView<CallController> {
   const CallBar({super.key});
@@ -13,6 +13,28 @@ class CallBar extends GetView<CallController> {
   Widget build(BuildContext context) {
     return Obx(() {
       if (!controller.isActive) return const SizedBox.shrink();
+
+      final state = controller.state.value;
+      final isQueuedOrRequesting = state == CallState.queued || state == CallState.requesting;
+      final isConnecting = state == CallState.connecting;
+
+      final Color barBg = isQueuedOrRequesting
+          ? const Color(0xFF231F14)
+          : const Color(0xFF0F5132);
+
+      final Color borderColor = isQueuedOrRequesting
+          ? Colors.amber.withValues(alpha: 0.45)
+          : const Color(0xFF25D366).withValues(alpha: 0.4);
+
+      final Color iconBg = isQueuedOrRequesting
+          ? Colors.amber
+          : const Color(0xFF25D366);
+
+      final String subtitleText = isQueuedOrRequesting
+          ? 'Calling... • Tap to return'
+          : isConnecting
+              ? 'Connecting... • Tap to return'
+              : 'Connected • ${controller.durationFormatted} • Tap to return';
 
       return GestureDetector(
         onTap: () {
@@ -24,15 +46,13 @@ class CallBar extends GetView<CallController> {
           margin: EdgeInsets.symmetric(horizontal: 12.w, vertical: 4.h),
           padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
           decoration: BoxDecoration(
-            color: const Color(0xFF0F5132), // WhatsApp active call dark green
+            color: barBg,
             borderRadius: BorderRadius.circular(14.r),
-            border: Border.all(
-              color: const Color(0xFF25D366).withValues(alpha: 0.35),
-              width: 1,
-            ),
+            border: Border.all(color: borderColor, width: 1),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF25D366).withValues(alpha: 0.25),
+                color: (isQueuedOrRequesting ? Colors.amber : const Color(0xFF25D366))
+                    .withValues(alpha: 0.22),
                 blurRadius: 10,
                 offset: const Offset(0, 3),
               ),
@@ -40,22 +60,22 @@ class CallBar extends GetView<CallController> {
           ),
           child: Row(
             children: [
-              // Pulsing Call Indicator
+              // Indicator Icon
               Container(
                 padding: EdgeInsets.all(6.r),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Color(0xFF25D366),
+                  color: iconBg,
                 ),
                 child: Icon(
                   Icons.call_rounded,
                   size: 14.sp,
-                  color: Colors.white,
+                  color: isQueuedOrRequesting ? Colors.black87 : Colors.white,
                 ),
               ),
               SizedBox(width: 10.w),
 
-              // Call Station & Duration Info
+              // Station & Subtitle Info
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -74,11 +94,11 @@ class CallBar extends GetView<CallController> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      controller.state.value == CallState.connecting
-                          ? 'Connecting...'
-                          : 'Tap to return • ${controller.durationFormatted}',
+                      subtitleText,
                       style: TextStyle(
-                        color: const Color(0xFFD1E7DD),
+                        color: isQueuedOrRequesting
+                            ? Colors.amberAccent.withValues(alpha: 0.9)
+                            : const Color(0xFFD1E7DD),
                         fontSize: 11.5.sp,
                         fontWeight: FontWeight.w400,
                       ),
@@ -95,9 +115,15 @@ class CallBar extends GetView<CallController> {
               ),
               SizedBox(width: 6.w),
 
-              // End Call Button
+              // End / Cancel Call Button
               GestureDetector(
-                onTap: () => controller.endCall(),
+                onTap: () {
+                  if (isQueuedOrRequesting) {
+                    controller.cancelCall();
+                  } else {
+                    controller.endCall();
+                  }
+                },
                 child: Container(
                   width: 34.r,
                   height: 34.r,

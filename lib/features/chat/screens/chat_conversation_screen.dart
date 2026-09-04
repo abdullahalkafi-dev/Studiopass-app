@@ -4,6 +4,8 @@ import 'package:get/get.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/models/station_model.dart';
 import 'package:studiopass/core/services/show_service.dart';
+import 'package:studiopass/core/widgets/custom_progress_dialog.dart';
+import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 import 'package:studiopass/features/home/controllers/home_controller.dart';
 import 'package:studiopass/features/call/controllers/call_controller.dart';
@@ -155,7 +157,7 @@ class ChatConversationScreen extends GetView<ChatController> {
             }
             final isShowActive = ShowService.to.isActive.value;
             return GestureDetector(
-              onTap: isShowActive ? () => _initiateCall(stationId, stationName) : null,
+              onTap: isShowActive ? () => _initiateCall(stationId, stationName, rawLogo) : null,
               child: Icon(
                 Icons.phone,
                 color: isShowActive ? colors.textPrimary : colors.textSecondary.withValues(alpha: 0.4),
@@ -197,14 +199,13 @@ class ChatConversationScreen extends GetView<ChatController> {
     return null;
   }
 
-  Future<void> _initiateCall(String stationId, String stationDisplayName) async {
+  Future<void> _initiateCall(String stationId, String stationDisplayName, [String? stationLogo]) async {
     if (ShowService.to.isChannel.value) return;
 
     if (!ShowService.to.isActive.value) {
       Get.snackbar(
         'Show Offline',
         'Calls are only available during live shows.',
-
       );
       return;
     }
@@ -219,22 +220,20 @@ class ChatConversationScreen extends GetView<ChatController> {
         ? Get.find<CallController>()
         : Get.put(CallController());
 
-    // Navigate to queue screen immediately (shows loading state)
-    Get.toNamed('/call/queue');
+    CustomProgressDialog.show();
 
-    // Fire request — if it fails, pop back to chat
-    await callController.requestCall(
+    final isQueued = await callController.requestCall(
       stationId: stationId,
       stationDisplayName: stationDisplayName,
       activeShowName: showName,
+      stationLogoUrl: stationLogo,
+      onRetry: () => _initiateCall(stationId, stationDisplayName, stationLogo),
     );
 
-    // If request failed (state went back to idle), pop back from queue screen
-    if (callController.state.value != CallState.queued &&
-        callController.state.value != CallState.connecting) {
-      if (Get.currentRoute == '/call/queue') {
-        Get.back();
-      }
+    CustomProgressDialog.hide();
+
+    if (isQueued) {
+      Get.toNamed(AppRoutes.call);
     }
   }
 

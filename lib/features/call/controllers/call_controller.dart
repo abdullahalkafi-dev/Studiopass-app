@@ -10,7 +10,9 @@ import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/core/services/api_service.dart';
 import 'package:studiopass/core/services/socket_service.dart';
 import 'package:studiopass/core/services/notification_service.dart';
+import 'package:studiopass/core/widgets/custom_progress_dialog.dart';
 import 'package:studiopass/features/chat/controllers/chat_controller.dart';
+import 'call_history_controller.dart';
 
 enum CallState {
   idle,
@@ -31,6 +33,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
   final uid = 0.obs;
   final stationId = ''.obs;
   final stationName = ''.obs;
+  final stationLogo = ''.obs;
   final showName = ''.obs;
   final operatorName = ''.obs;
   final duration = 0.obs;
@@ -46,6 +49,8 @@ class CallController extends GetxController with WidgetsBindingObserver {
 
   // ─── Waiting Audio Player ────────────────────────────────────────────────
   AudioPlayer? _waitingAudioPlayer;
+  Timer? _waitingAudioRepeatTimer;
+  StreamSubscription? _audioPlayerCompleteSub;
 
   // ─── Re-entrancy guard ──────────────────────────────────────────────────
   bool _isCleaningUp = false;
@@ -68,11 +73,29 @@ class CallController extends GetxController with WidgetsBindingObserver {
   // ─── Waiting Audio Control ───────────────────────────────────────────────
   Future<void> _startWaitingAudio() async {
     try {
-      _waitingAudioPlayer ??= AudioPlayer();
-      await _waitingAudioPlayer!.setReleaseMode(ReleaseMode.loop);
+      await _stopWaitingAudio();
+      _waitingAudioPlayer = AudioPlayer();
+      await _waitingAudioPlayer!.setReleaseMode(ReleaseMode.stop);
       await _waitingAudioPlayer!.setVolume(1.0);
+
+      _audioPlayerCompleteSub = _waitingAudioPlayer!.onPlayerComplete.listen((_) {
+        debugPrint('[Call] Waiting audio prompt finished. Pausing 3.5s before repeating...');
+        _waitingAudioRepeatTimer?.cancel();
+        if (state.value == CallState.queued || state.value == CallState.requesting) {
+          _waitingAudioRepeatTimer = Timer(const Duration(milliseconds: 3500), () async {
+            if (state.value == CallState.queued || state.value == CallState.requesting) {
+              try {
+                await _waitingAudioPlayer?.play(AssetSource('audio/call_waiting.mp3'));
+              } catch (e) {
+                debugPrint('[Call] Error replaying waiting audio: $e');
+              }
+            }
+          });
+        }
+      });
+
       await _waitingAudioPlayer!.play(AssetSource('audio/call_waiting.mp3'));
-      debugPrint('[Call] Playing waiting queue audio prompt in loop');
+      debugPrint('[Call] Started playing waiting queue audio prompt');
     } catch (e) {
       debugPrint('[Call] Failed to play waiting audio: $e');
     }
@@ -80,6 +103,10 @@ class CallController extends GetxController with WidgetsBindingObserver {
 
   Future<void> _stopWaitingAudio() async {
     try {
+      _waitingAudioRepeatTimer?.cancel();
+      _waitingAudioRepeatTimer = null;
+      _audioPlayerCompleteSub?.cancel();
+      _audioPlayerCompleteSub = null;
       if (_waitingAudioPlayer != null) {
         await _waitingAudioPlayer!.stop();
         await _waitingAudioPlayer!.dispose();
@@ -174,7 +201,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
       final incomingCallId = data['callId'] as String?;
       if (incomingCallId != null &&
           incomingCallId == callId.value &&
-          state.value == CallState.queued) {
+          (state.value == CallState.queued || state.value == CallState.requesting)) {
         _stopWaitingAudio();
         final chName = data['channelName'] as String? ?? '';
         final opName = data['operatorName'] as String? ?? 'Operator';
@@ -182,10 +209,6 @@ class CallController extends GetxController with WidgetsBindingObserver {
         channelName.value = chName;
         operatorName.value = opName;
         state.value = CallState.connecting;
-
-        if (Get.currentRoute == '/call/queue') {
-          Get.toNamed('/call');
-        }
 
         _joinCallAndGetToken();
       }
@@ -225,24 +248,40 @@ class CallController extends GetxController with WidgetsBindingObserver {
       if (cancelledCallId != null &&
           cancelledCallId == callId.value &&
           (state.value == CallState.queued || state.value == CallState.connecting)) {
+        try {
+          if (Get.isRegistered<ChatController>()) {
+            Get.find<ChatController>().remainingMessages.value++;
+          }
+        } catch (_) {}
         _endCallCleanup();
-        Get.snackbar('Call', 'Call cancelled.');
+        Get.snackbar('Call', 'Call cancelled. Credit refunded.');
       }
     });
   }
 
   // ─── Request Call ────────────────────────────────────────────────────────
 
-  Future<void> requestCall({
+  Future<bool> requestCall({
     required String stationId,
     required String stationDisplayName,
     required String activeShowName,
+    String? stationLogoUrl,
+    VoidCallback? onRetry,
   }) async {
-    if (state.value != CallState.idle) return;
+    if (state.value != CallState.idle) return false;
+
+    // Upfront Microphone Permission Check
+    final micStatus = await Permission.microphone.request();
+    if (!micStatus.isGranted) {
+      debugPrint('[Call] Microphone permission denied upfront');
+      Get.snackbar('Microphone Required', 'Microphone permission is required to make voice calls.');
+      return false;
+    }
 
     state.value = CallState.requesting;
     this.stationId.value = stationId;
     stationName.value = stationDisplayName;
+    stationLogo.value = stationLogoUrl ?? '';
     showName.value = activeShowName;
     errorMessage.value = '';
 
@@ -267,13 +306,17 @@ class CallController extends GetxController with WidgetsBindingObserver {
             chatController.remainingMessages.value = remaining;
           } catch (_) {}
         }
+        return true;
       } else {
         state.value = CallState.idle;
         errorMessage.value = result['message'] ?? 'Failed to request call';
+        CustomProgressDialog.hide();
         Get.snackbar('Call', errorMessage.value);
+        return false;
       }
     } catch (e) {
       state.value = CallState.idle;
+      CustomProgressDialog.hide();
       final errorMsg = e.toString();
       if (errorMsg.contains('Insufficient credits')) {
         errorMessage.value = 'You don\'t have enough credits to make a call.';
@@ -287,7 +330,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
         Get.snackbar('Call', errorMessage.value);
       } else if (errorMsg.contains('No operators online')) {
         errorMessage.value = 'No operators online. Please try again later.';
-        Get.snackbar('Call', errorMessage.value);
+        showOperatorUnavailableModal(onRetry: onRetry);
       } else if (errorMsg.contains('already have an active call')) {
         errorMessage.value = 'You already have an active call.';
         Get.snackbar('Call', errorMessage.value);
@@ -295,7 +338,120 @@ class CallController extends GetxController with WidgetsBindingObserver {
         errorMessage.value = 'Failed to request call. Please try again.';
         Get.snackbar('Call', errorMessage.value);
       }
+      return false;
     }
+  }
+
+  void showOperatorUnavailableModal({VoidCallback? onRetry}) {
+    Get.dialog(
+      Dialog(
+        backgroundColor: Colors.transparent,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 26),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1A1D2E),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.1),
+              width: 1,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFB800).withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.headset_mic_rounded,
+                  color: Color(0xFFFFB800),
+                  size: 30,
+                ),
+              ),
+              const SizedBox(height: 18),
+              const Text(
+                'Presenter Away',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Our studio presenter or operator is currently away from the console or getting ready for the next show segment.\n\nPlease hold on and try calling again in a moment!',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.7),
+                  fontSize: 13,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => Get.back(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF00B2FF),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        elevation: 0,
+                      ),
+                      child: const Text(
+                        'Got it',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (onRetry != null) ...[
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          Get.back();
+                          onRetry();
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.2),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text(
+                          'Try Again',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      barrierDismissible: true,
+    );
   }
 
   // ─── Get Token + Join Agora ─────────────────────────────────────────────
@@ -335,7 +491,8 @@ class CallController extends GetxController with WidgetsBindingObserver {
     } catch (e) {
       debugPrint('[Call] Failed to get token: $e');
       _endCallCleanup();
-      Get.snackbar('Call', 'Failed to connect. Please try again.');
+      final errorStr = e.toString().replaceFirst('Exception: ', '');
+      Get.snackbar('Call', errorStr.isNotEmpty ? errorStr : 'Failed to connect. Please try again.');
     }
   }
 
@@ -368,6 +525,19 @@ class CallController extends GetxController with WidgetsBindingObserver {
       if (_engineCleanupFuture != null) {
         await _engineCleanupFuture;
         _engineCleanupFuture = null;
+      }
+
+      if (_engine != null) {
+        try {
+          if (_eventHandler != null) {
+            _engine!.unregisterEventHandler(_eventHandler!);
+          }
+          await _engine!.leaveChannel();
+          await _engine!.release();
+        } catch (oldErr) {
+          debugPrint('[Agora] Pre-join cleanup warning: $oldErr');
+        }
+        _engine = null;
       }
 
       _engine = createAgoraRtcEngine();
@@ -408,6 +578,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
           };
           if (fatalTypes.contains(errType)) {
             _endCallCleanup();
+            Get.snackbar('Call', 'Connection error ($errType). Please try again.');
           } else {
             debugPrint('[Agora] Transient error, keeping call alive: $errType');
           }
@@ -417,7 +588,13 @@ class CallController extends GetxController with WidgetsBindingObserver {
 
       await _engine!.enableAudio();
       await _engine!.enableLocalAudio(true);
-      await _engine!.setEnableSpeakerphone(isSpeakerOn.value);
+
+      try {
+        await _engine!.setEnableSpeakerphone(isSpeakerOn.value);
+      } catch (spkErr) {
+        debugPrint('[Agora] Non-fatal speakerphone route warning: $spkErr');
+      }
+
       await _engine!.joinChannel(
         token: tok,
         channelId: channel,
@@ -429,9 +606,9 @@ class CallController extends GetxController with WidgetsBindingObserver {
         ),
       );
     } catch (e) {
-      debugPrint('[Agora] Failed to join: $e');
+      debugPrint('[Agora] Failed to join channel: $e');
       _endCallCleanup();
-      Get.snackbar('Call', 'Failed to connect. Please try again.');
+      Get.snackbar('Call', 'Unable to establish audio connection. Please try again.');
     }
   }
 
@@ -512,6 +689,11 @@ class CallController extends GetxController with WidgetsBindingObserver {
 
     try {
       await ApiService.post(ApiEndpoints.callCancel, {'callId': callId.value});
+      try {
+        if (Get.isRegistered<ChatController>()) {
+          Get.find<ChatController>().remainingMessages.value++;
+        }
+      } catch (_) {}
     } catch (e) {
       debugPrint('[Call] Failed to cancel call: $e');
     }
@@ -544,6 +726,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
     uid.value = 0;
     stationId.value = '';
     stationName.value = '';
+    stationLogo.value = '';
     showName.value = '';
     operatorName.value = '';
     duration.value = 0;
@@ -556,9 +739,23 @@ class CallController extends GetxController with WidgetsBindingObserver {
 
     if (!isDisposing) {
       _listenSocketEvents();
-      // Navigate to main screen only if currently viewing call or queue screen
-      if (Get.currentRoute == AppRoutes.call || Get.currentRoute == AppRoutes.callQueue) {
-        Get.offAllNamed(AppRoutes.main);
+
+      // Refresh Call History immediately upon call end
+      try {
+        if (Get.isRegistered<CallHistoryController>()) {
+          Get.find<CallHistoryController>().fetchCalls(refresh: true);
+        }
+      } catch (_) {}
+
+      // Dismiss any open call dialogs and pop call screen cleanly
+      try {
+        Get.until((route) => route.settings.name != AppRoutes.call && route.settings.name != AppRoutes.callQueue);
+      } catch (_) {
+        if (Get.currentRoute == AppRoutes.call || Get.currentRoute == AppRoutes.callQueue) {
+          if (Get.context != null && Navigator.canPop(Get.context!)) {
+            Get.back();
+          }
+        }
       }
     }
 
@@ -624,6 +821,5 @@ class CallController extends GetxController with WidgetsBindingObserver {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
-  bool get isActive => state.value == CallState.active ||
-      state.value == CallState.connecting;
+  bool get isActive => state.value != CallState.idle;
 }

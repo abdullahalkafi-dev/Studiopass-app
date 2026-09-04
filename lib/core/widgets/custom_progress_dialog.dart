@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 class CustomProgressDialog extends StatelessWidget {
   final bool isSuccess;
   final String? message;
+  static bool _isOpen = false;
 
   const CustomProgressDialog({
     super.key,
@@ -14,14 +15,19 @@ class CustomProgressDialog extends StatelessWidget {
   });
 
   static void show({bool isSuccess = false}) {
+    if (_isOpen) return;
+    _isOpen = true;
     Get.dialog(
       CustomProgressDialog(isSuccess: isSuccess),
       barrierDismissible: false,
-    );
+    ).then((_) {
+      _isOpen = false;
+    });
   }
 
   static void hide() {
-    if (Get.isDialogOpen ?? false) {
+    if (_isOpen && (Get.isDialogOpen ?? false)) {
+      _isOpen = false;
       Get.back();
     }
   }

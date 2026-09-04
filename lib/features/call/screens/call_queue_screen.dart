@@ -45,7 +45,11 @@ class CallQueueScreen extends GetView<CallController> {
             if (controller.state.value == CallState.idle) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (Get.currentRoute == '/call/queue') {
-                  Get.offAllNamed('/main');
+                  if (Navigator.canPop(context)) {
+                    Get.back();
+                  } else {
+                    Get.offAllNamed('/main');
+                  }
                 }
               });
             }

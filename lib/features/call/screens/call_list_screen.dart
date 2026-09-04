@@ -1,329 +1,619 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:get/get.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
-import 'package:studiopass/core/constants/api_endpoints.dart';
-import 'package:studiopass/core/services/api_service.dart';
+import 'package:studiopass/features/profile/controllers/profile_controller.dart';
+import '../controllers/call_history_controller.dart';
 
-class CallListScreen extends StatefulWidget {
+class CallListScreen extends GetView<CallHistoryController> {
   const CallListScreen({super.key});
-
-  @override
-  State<CallListScreen> createState() => _CallListScreenState();
-}
-
-class _CallListScreenState extends State<CallListScreen> {
-  List<Map<String, dynamic>> _calls = [];
-  bool _isLoading = true;
-  bool _isFetching = false;
-  String? _error;
-  int _page = 1;
-  bool _hasMore = true;
-  final ScrollController _scrollController = ScrollController();
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchCalls();
-    _scrollController.addListener(_onScroll);
-  }
-
-  @override
-  void dispose() {
-    _scrollController.removeListener(_onScroll);
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  void _onScroll() {
-    if (_scrollController.position.pixels >=
-        _scrollController.position.maxScrollExtent - 200) {
-      if (_hasMore && !_isFetching) {
-        _fetchCalls();
-      }
-    }
-  }
-
-  Future<void> _fetchCalls({bool refresh = false}) async {
-    if (refresh) {
-      _page = 1;
-      _hasMore = true;
-    }
-    if (!_hasMore || _isFetching) return;
-    _isFetching = true;
-
-    try {
-      setState(() {
-        if (_page == 1) _isLoading = true;
-        _error = null;
-      });
-
-      final response = await ApiService.get(
-        '${ApiEndpoints.callHistory}?page=$_page&limit=20',
-      );
-      final result = ApiService.handleResponse(response);
-
-      if (result['success'] == true) {
-        final data = result['data'] as List? ?? [];
-        final meta = result['meta'];
-        setState(() {
-          if (_page == 1) _calls = [];
-          _calls.addAll(data.cast<Map<String, dynamic>>());
-          _hasMore = meta != null && _page < (meta['totalPage'] ?? 1);
-          _page++;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      setState(() {
-        _error = 'Failed to load calls';
-        _isLoading = false;
-      });
-    } finally {
-      _isFetching = false;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColorScheme.of(context);
+    // Ensure controller is registered
+    final historyController = Get.isRegistered<CallHistoryController>()
+        ? Get.find<CallHistoryController>()
+        : Get.put(CallHistoryController());
 
     return Scaffold(
       backgroundColor: colors.background,
       body: SafeArea(
         child: Column(
           children: [
-            // Header
+            // ─── Header ──────────────────────────────────────────────────────────
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+              padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 8.h),
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
                     'Calls',
                     style: TextStyle(
                       color: colors.textPrimary,
-                      fontSize: 20.sp,
+                      fontSize: 22.sp,
                       fontWeight: FontWeight.bold,
+                      letterSpacing: -0.3,
                     ),
+                  ),
+                  IconButton(
+                    onPressed: () => historyController.fetchCalls(refresh: true),
+                    icon: Icon(
+                      Icons.refresh_rounded,
+                      color: colors.textSecondary,
+                      size: 22.r,
+                    ),
+                    tooltip: 'Refresh Call History',
                   ),
                 ],
               ),
             ),
-            // Call list
-            Expanded(
-              child: _buildBody(colors),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
-  Widget _buildBody(dynamic colors) {
-    if (_isLoading && _calls.isEmpty) {
-      return Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
-      );
-    }
+            // ─── WhatsApp Filter Tabs (All / Missed) ──────────────────────────────
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 6.h),
+              child: Obx(() {
+                final currentFilter = historyController.selectedFilter.value;
+                final allCount = historyController.calls.length;
+                final missedCount = historyController.missedCount;
 
-    if (_error != null && _calls.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.error_outline, size: 48.r, color: colors.textSecondary),
-            SizedBox(height: 12.h),
-            Text(_error!, style: TextStyle(color: colors.textSecondary, fontSize: 14.sp)),
-            SizedBox(height: 16.h),
-            TextButton(
-              onPressed: () => _fetchCalls(refresh: true),
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (_calls.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.phone_outlined, size: 48.r, color: colors.textSecondary),
-            SizedBox(height: 12.h),
-            Text(
-              'No calls yet',
-              style: TextStyle(color: colors.textSecondary, fontSize: 16.sp),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return RefreshIndicator(
-      onRefresh: () => _fetchCalls(refresh: true),
-      color: AppColors.primary,
-      child: ListView.builder(
-        controller: _scrollController,
-        padding: EdgeInsets.symmetric(horizontal: 16.w),
-        itemCount: _calls.length + (_hasMore ? 1 : 0),
-        itemBuilder: (context, index) {
-          if (index == _calls.length) {
-            return Center(
-              child: Padding(
-                padding: EdgeInsets.all(16.r),
-                child: CircularProgressIndicator(strokeWidth: 2.r),
-              ),
-            );
-          }
-
-          final call = _calls[index];
-          return _buildCallItem(call, colors);
-        },
-      ),
-    );
-  }
-
-  Widget _buildCallItem(Map<String, dynamic> call, dynamic colors) {
-    final station = call['station'] as Map<String, dynamic>?;
-    final stationName = station?['name'] ?? 'Unknown Station';
-    final status = call['status'] ?? 'unknown';
-    final startedAt = call['startedAt'] ?? '';
-    final duration = ((call['duration'] ?? 0) as num).toInt();
-    final creditsUsed = call['creditsUsed'] ?? 0;
-
-    final statusColor = switch (status) {
-      'answered' => Colors.green,
-      'missed' => Colors.orange,
-      'cancelled' => Colors.red,
-      'queued' => Colors.blue,
-      _ => colors.textSecondary,
-    };
-
-    final statusLabel = switch (status) {
-      'answered' => 'Answered',
-      'completed' => 'completed',
-      'missed' => 'Missed',
-      'cancelled' => 'Cancelled',
-      'queued' => 'Queued',
-      _ => status,
-    };
-
-    final durationText = duration > 0
-        ? '${(duration ~/ 60).toString().padLeft(2, '0')}:${(duration % 60).toString().padLeft(2, '0')}'
-        : '--:--';
-
-    // Format date
-    String timeStr = '';
-    if (startedAt.isNotEmpty) {
-      try {
-        final dt = DateTime.parse(startedAt).toLocal();
-        final h = dt.hour;
-        final m = dt.minute.toString().padLeft(2, '0');
-        final period = h >= 12 ? 'PM' : 'AM';
-        final h12 = h == 0 ? 12 : (h > 12 ? h - 12 : h);
-        timeStr = '${dt.day}/${dt.month}/${dt.year} $h12:$m $period';
-      } catch (_) {
-        timeStr = startedAt;
-      }
-    }
-
-    return Container(
-      margin: EdgeInsets.only(bottom: 8.h),
-      padding: EdgeInsets.all(12.w),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: colors.border, width: 0.5),
-      ),
-      child: Row(
-        children: [
-          // Station avatar
-          Container(
-            width: 40.r,
-            height: 40.r,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColors.primary.withValues(alpha: 0.1),
-            ),
-            child: Icon(Icons.phone, size: 18.r, color: AppColors.primary),
-          ),
-          SizedBox(width: 12.w),
-          // Details
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  stationName,
-                  style: TextStyle(
-                    color: colors.textPrimary,
-                    fontSize: 14.sp,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                SizedBox(height: 2.h),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                return Row(
                   children: [
-                    Text(
-                      durationText,
-                      style: TextStyle(
-                        color: colors.textSecondary,
-                        fontSize: 12.sp,
-                        fontFamily: 'JetBrains Mono',
-                      ),
+                    _buildFilterChip(
+                      label: 'All',
+                      count: allCount,
+                      isSelected: currentFilter == CallFilter.all,
+                      colors: colors,
+                      onTap: () => historyController.setFilter(CallFilter.all),
                     ),
                     SizedBox(width: 8.w),
-                    Text(
-                      status == 'cancelled' || status == 'missed'
-                          ? 'Refunded'
-                          : '$creditsUsed credits',
-                      style: TextStyle(
-                        color: status == 'cancelled' || status == 'missed'
-                            ? Colors.green
-                            : colors.textSecondary,
-                        fontSize: 11.sp,
-                      ),
+                    _buildFilterChip(
+                      label: 'Missed',
+                      count: missedCount,
+                      isSelected: currentFilter == CallFilter.missed,
+                      colors: colors,
+                      onTap: () => historyController.setFilter(CallFilter.missed),
                     ),
                   ],
-                ),
-              ],
+                );
+              }),
             ),
-          ),
-          // Status + time
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.h),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(6.r),
+
+            Divider(color: colors.border.withValues(alpha: 0.5), height: 12.h),
+
+            // ─── Call History List ────────────────────────────────────────────────
+            Expanded(
+              child: Obx(() {
+                if (historyController.isLoading.value && historyController.calls.isEmpty) {
+                  return Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  );
+                }
+
+                if (historyController.errorMessage.value.isNotEmpty &&
+                    historyController.calls.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24.w),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.error_outline_rounded,
+                              size: 48.r, color: colors.textSecondary),
+                          SizedBox(height: 12.h),
+                          Text(
+                            historyController.errorMessage.value,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: colors.textSecondary,
+                              fontSize: 14.sp,
+                            ),
+                          ),
+                          SizedBox(height: 16.h),
+                          ElevatedButton.icon(
+                            onPressed: () => historyController.fetchCalls(refresh: true),
+                            icon: const Icon(Icons.refresh, size: 16),
+                            label: const Text('Retry'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10.r),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                final displayCalls = historyController.filteredCalls;
+
+                if (displayCalls.isEmpty) {
+                  final isMissedFilter =
+                      historyController.selectedFilter.value == CallFilter.missed;
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: EdgeInsets.all(20.r),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: colors.cardBackground,
+                          ),
+                          child: Icon(
+                            isMissedFilter
+                                ? Icons.phone_missed_rounded
+                                : Icons.phone_outlined,
+                            size: 48.r,
+                            color: colors.textSecondary.withValues(alpha: 0.6),
+                          ),
+                        ),
+                        SizedBox(height: 16.h),
+                        Text(
+                          isMissedFilter ? 'No missed calls' : 'No calls yet',
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 17.sp,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        SizedBox(height: 6.h),
+                        Text(
+                          isMissedFilter
+                              ? 'You have not missed any station calls'
+                              : 'Call history with your favorite radio and TV stations will appear here',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: colors.textSecondary,
+                            fontSize: 13.sp,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return RefreshIndicator(
+                  onRefresh: () => historyController.fetchCalls(refresh: true),
+                  color: AppColors.primary,
+                  child: ListView.separated(
+                    padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+                    itemCount: displayCalls.length +
+                        (historyController.hasMore.value ? 1 : 0),
+                    separatorBuilder: (context, index) => Divider(
+                      color: colors.border.withValues(alpha: 0.35),
+                      height: 1.h,
+                      indent: 60.w,
+                    ),
+                    itemBuilder: (context, index) {
+                      if (index == displayCalls.length) {
+                        return Padding(
+                          padding: EdgeInsets.symmetric(vertical: 16.h),
+                          child: Center(
+                            child: SizedBox(
+                              width: 22.r,
+                              height: 22.r,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.r,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+
+                      final call = displayCalls[index];
+                      return _buildCallRow(context, call, colors, historyController);
+                    },
                   ),
-                  child: Text(
-                    statusLabel,
+                );
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ─── Filter Chip ───────────────────────────────────────────────────────────
+
+  Widget _buildFilterChip({
+    required String label,
+    required int count,
+    required bool isSelected,
+    required dynamic colors,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 6.h),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppColors.primary.withValues(alpha: 0.18)
+              : colors.cardBackground,
+          borderRadius: BorderRadius.circular(20.r),
+          border: Border.all(
+            color: isSelected
+                ? AppColors.primary
+                : colors.border.withValues(alpha: 0.6),
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? AppColors.primary : colors.textSecondary,
+                fontSize: 13.sp,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+              ),
+            ),
+            if (count > 0) ...[
+              SizedBox(width: 5.w),
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 1.h),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? AppColors.primary
+                      : colors.textSecondary.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(10.r),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    color: isSelected ? Colors.white : colors.textSecondary,
+                    fontSize: 11.sp,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ─── Call Row ──────────────────────────────────────────────────────────────
+
+  Widget _buildCallRow(
+    BuildContext context,
+    Map<String, dynamic> call,
+    dynamic colors,
+    CallHistoryController historyController,
+  ) {
+    final station = call['station'] as Map<String, dynamic>?;
+    final stationName = station?['name'] ?? 'Studio Station';
+    final rawLogo = station?['logo'] as String?;
+    final logoUrl = rawLogo != null && rawLogo.isNotEmpty
+        ? ProfileController.resolveAvatarUrl(rawLogo)
+        : '';
+    final status = (call['status'] ?? 'completed').toString().toLowerCase();
+    final rawDuration = call['duration'];
+    final durationStr = historyController.formatDuration(rawDuration);
+    final timeStr = historyController.formatCallTime(call);
+
+    final isConnected = status == 'answered' || status == 'completed';
+    final isMissed = status == 'missed' || status == 'rejected' || status == 'cancelled';
+
+    final Color statusColor = isConnected
+        ? const Color(0xFF25D366) // WhatsApp Green
+        : const Color(0xFFFF3B30); // iOS / WhatsApp Red
+
+    final String statusLabel = switch (status) {
+      'answered' || 'completed' => '',
+      'missed' => 'Missed · ',
+      'rejected' => 'Declined · ',
+      'cancelled' => 'Cancelled · ',
+      _ => '',
+    };
+
+    return InkWell(
+      onTap: () => _showCallDetailsSheet(context, call, colors, historyController),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: 10.h),
+        child: Row(
+          children: [
+            // ─── Station Avatar ──────────────────────────────────────────────
+            Container(
+              width: 48.r,
+              height: 48.r,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: colors.cardBackground,
+                border: Border.all(
+                  color: colors.border.withValues(alpha: 0.6),
+                  width: 1,
+                ),
+              ),
+              child: ClipOval(
+                child: logoUrl.isNotEmpty
+                    ? Image.network(
+                        logoUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            _buildAvatarFallback(stationName, colors),
+                      )
+                    : _buildAvatarFallback(stationName, colors),
+              ),
+            ),
+
+            SizedBox(width: 12.w),
+
+            // ─── Station Info & Status ───────────────────────────────────────
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    stationName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: statusColor,
-                      fontSize: 10.sp,
+                      color: colors.textPrimary,
+                      fontSize: 15.sp,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
-                SizedBox(height: 4.h),
-                Text(
-                  timeStr,
-                  style: TextStyle(
-                    color: colors.textSecondary,
-                    fontSize: 10.sp,
+                  SizedBox(height: 3.h),
+                  Row(
+                    children: [
+                      // Outgoing Arrow Icon (↗)
+                      Icon(
+                        Icons.call_made_rounded,
+                        size: 14.r,
+                        color: statusColor,
+                      ),
+                      SizedBox(width: 4.w),
+                      Expanded(
+                        child: Text(
+                          '$statusLabel$timeStr${durationStr.isNotEmpty ? ' · $durationStr' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: isMissed && statusLabel.isNotEmpty
+                                ? statusColor
+                                : colors.textSecondary,
+                            fontSize: 12.5.sp,
+                            fontWeight: isMissed && statusLabel.isNotEmpty
+                                ? FontWeight.w500
+                                : FontWeight.normal,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+
+            SizedBox(width: 8.w),
+
+            // ─── Direct Audio Call Redial Button ─────────────────────────────
+            IconButton(
+              onPressed: () => historyController.recallStation(call),
+              icon: Container(
+                padding: EdgeInsets.all(8.r),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.primary.withValues(alpha: 0.1),
+                ),
+                child: Icon(
+                  Icons.phone_rounded,
+                  color: AppColors.primary,
+                  size: 19.r,
+                ),
+              ),
+              tooltip: 'Call $stationName',
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _buildAvatarFallback(String stationName, dynamic colors) {
+    final initials = stationName.trim().isNotEmpty
+        ? stationName.trim().substring(0, 1).toUpperCase()
+        : 'S';
+    return Center(
+      child: Text(
+        initials,
+        style: TextStyle(
+          color: AppColors.primary,
+          fontSize: 18.sp,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  // ─── Call Details Bottom Sheet Modal ───────────────────────────────────────
+
+  void _showCallDetailsSheet(
+    BuildContext context,
+    Map<String, dynamic> call,
+    dynamic colors,
+    CallHistoryController historyController,
+  ) {
+    final station = call['station'] as Map<String, dynamic>?;
+    final stationName = station?['name'] ?? 'Studio Station';
+    final rawLogo = station?['logo'] as String?;
+    final logoUrl = rawLogo != null && rawLogo.isNotEmpty
+        ? ProfileController.resolveAvatarUrl(rawLogo)
+        : '';
+    final show = call['show'] as Map<String, dynamic>?;
+    final showName = show?['name'] ?? 'Live Broadcast';
+    final handledBy = call['handledBy'] as Map<String, dynamic>?;
+    final presenterName = handledBy?['fullName'] as String?;
+    final status = (call['status'] ?? 'completed').toString().toLowerCase();
+    final rawDuration = call['duration'];
+    final durationStr = historyController.formatDuration(rawDuration);
+    final timeStr = historyController.formatCallTime(call);
+    final creditsUsed = call['creditsUsed'] ?? 0;
+
+    final isConnected = status == 'answered' || status == 'completed';
+
+    Get.bottomSheet(
+      Container(
+        padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 28.h),
+        decoration: BoxDecoration(
+          color: colors.cardBackground,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+          border: Border.all(color: colors.border.withValues(alpha: 0.5)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Handle bar
+            Container(
+              width: 36.w,
+              height: 4.h,
+              decoration: BoxDecoration(
+                color: colors.textSecondary.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(2.r),
+              ),
+            ),
+            SizedBox(height: 20.h),
+
+            // Station Avatar
+            Container(
+              width: 68.r,
+              height: 68.r,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.primary, width: 2),
+              ),
+              child: ClipOval(
+                child: logoUrl.isNotEmpty
+                    ? Image.network(
+                        logoUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            _buildAvatarFallback(stationName, colors),
+                      )
+                    : _buildAvatarFallback(stationName, colors),
+              ),
+            ),
+            SizedBox(height: 12.h),
+
+            // Station Name
+            Text(
+              stationName,
+              style: TextStyle(
+                color: colors.textPrimary,
+                fontSize: 18.sp,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            SizedBox(height: 4.h),
+            Text(
+              showName,
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 13.sp,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+
+            SizedBox(height: 20.h),
+
+            // Metadata Card
+            Container(
+              padding: EdgeInsets.all(14.w),
+              decoration: BoxDecoration(
+                color: colors.background,
+                borderRadius: BorderRadius.circular(14.r),
+                border: Border.all(color: colors.border.withValues(alpha: 0.4)),
+              ),
+              child: Column(
+                children: [
+                  _buildDetailRow('Status', isConnected ? 'Connected' : status.capitalizeFirst ?? status, colors,
+                      valueColor: isConnected ? const Color(0xFF25D366) : const Color(0xFFFF3B30)),
+                  Divider(color: colors.border.withValues(alpha: 0.3), height: 16.h),
+                  _buildDetailRow('Date & Time', timeStr, colors),
+                  if (durationStr.isNotEmpty) ...[
+                    Divider(color: colors.border.withValues(alpha: 0.3), height: 16.h),
+                    _buildDetailRow('Duration', durationStr, colors),
+                  ],
+                  if (presenterName != null && presenterName.isNotEmpty) ...[
+                    Divider(color: colors.border.withValues(alpha: 0.3), height: 16.h),
+                    _buildDetailRow('Presenter', presenterName, colors),
+                  ],
+                  Divider(color: colors.border.withValues(alpha: 0.3), height: 16.h),
+                  _buildDetailRow(
+                    'Credits',
+                    isConnected ? '$creditsUsed credit deducted' : 'Credit refunded',
+                    colors,
+                    valueColor: isConnected ? colors.textPrimary : const Color(0xFF25D366),
+                  ),
+                ],
+              ),
+            ),
+
+            SizedBox(height: 22.h),
+
+            // Action: Redial Call Button
+            SizedBox(
+              width: double.infinity,
+              height: 48.h,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Get.back();
+                  historyController.recallStation(call);
+                },
+                icon: const Icon(Icons.phone, size: 18),
+                label: Text(
+                  'Call $stationName',
+                  style: TextStyle(
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14.r),
+                  ),
+                  elevation: 0,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      isScrollControlled: true,
+    );
+  }
+
+  Widget _buildDetailRow(String label, String value, dynamic colors, {Color? valueColor}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: colors.textSecondary,
+            fontSize: 13.sp,
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            color: valueColor ?? colors.textPrimary,
+            fontSize: 13.sp,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -203,36 +203,36 @@ class SocketService {
     // ─── Call Events ───────────────────────────────────────────────────────
     _socket!.on('incoming-call', (data) {
       debugPrint('[Socket] incoming-call: $data');
-      if (data is Map<String, dynamic>) {
-        _incomingCallController.add(data);
+      if (data is Map) {
+        _incomingCallController.add(Map<String, dynamic>.from(data));
       }
     });
 
     _socket!.on('call-accepted', (data) {
       debugPrint('[Socket] call-accepted: $data');
-      if (data is Map<String, dynamic>) {
-        _callAcceptedController.add(data);
+      if (data is Map) {
+        _callAcceptedController.add(Map<String, dynamic>.from(data));
       }
     });
 
     _socket!.on('call-ended', (data) {
       debugPrint('[Socket] call-ended: $data');
-      if (data is Map<String, dynamic>) {
-        _callEndedController.add(data);
+      if (data is Map) {
+        _callEndedController.add(Map<String, dynamic>.from(data));
       }
     });
 
     _socket!.on('call-removed', (data) {
       debugPrint('[Socket] call-removed: $data');
-      if (data is Map<String, dynamic>) {
-        _callRemovedController.add(data);
+      if (data is Map) {
+        _callRemovedController.add(Map<String, dynamic>.from(data));
       }
     });
 
     _socket!.on('call-cancelled', (data) {
       debugPrint('[Socket] call-cancelled: $data');
-      if (data is Map<String, dynamic>) {
-        _callCancelledController.add(data);
+      if (data is Map) {
+        _callCancelledController.add(Map<String, dynamic>.from(data));
       }
     });
 

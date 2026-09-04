@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/core/routes/app_routes.dart';
+import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 import '../controllers/call_controller.dart';
 
 class CallScreen extends StatefulWidget {
@@ -16,6 +18,7 @@ class _CallScreenState extends State<CallScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _rippleController;
   final CallController controller = Get.find<CallController>();
+  Worker? _stateWorker;
 
   @override
   void initState() {
@@ -24,10 +27,22 @@ class _CallScreenState extends State<CallScreen>
       vsync: this,
       duration: const Duration(milliseconds: 2400),
     )..repeat();
+
+    // Auto-dismiss screen and any open dialogs if call ends remotely
+    _stateWorker = ever(controller.state, (state) {
+      if (state == CallState.idle && mounted) {
+        try {
+          Get.until((route) => route.settings.name != AppRoutes.call);
+        } catch (_) {
+          if (Navigator.canPop(context)) Navigator.pop(context);
+        }
+      }
+    });
   }
 
   @override
   void dispose() {
+    _stateWorker?.dispose();
     _rippleController.dispose();
     super.dispose();
   }
@@ -41,14 +56,14 @@ class _CallScreenState extends State<CallScreen>
         body: Stack(
           fit: StackFit.expand,
           children: [
-            // Dark Gradient Mesh Backdrop
+            // ─── WhatsApp Dark Mesh Backdrop ──────────────────────────────────
             Container(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
                   center: Alignment.topCenter,
                   radius: 1.4,
                   colors: [
-                    AppColors.primary.withValues(alpha: 0.18),
+                    AppColors.primary.withValues(alpha: 0.16),
                     const Color(0xFF101D25),
                     const Color(0xFF0A1014),
                   ],
@@ -59,17 +74,17 @@ class _CallScreenState extends State<CallScreen>
             SafeArea(
               child: Column(
                 children: [
-                  // Top Header with Minimize & Live Encryption Badge
+                  // ─── Top Bar (Minimize & StudioPass Security Badge) ─────────────
                   _buildTopBar(context),
+
+                  const Spacer(flex: 1),
+
+                  // ─── Centerpiece: Station Avatar, Name, Show & Dynamic Status ────
+                  _buildCenterpiece(),
 
                   const Spacer(flex: 2),
 
-                  // Center Hero Avatar with Animated Ripple Rings
-                  _buildCenterpiece(),
-
-                  const Spacer(flex: 3),
-
-                  // WhatsApp-Style Floating Frosted Glass Bottom Dock
+                  // ─── Streamlined WhatsApp 3-Button Bottom Dock ──────────────────
                   _buildBottomDock(context),
                   SizedBox(height: 24.h),
                 ],
@@ -100,14 +115,14 @@ class _CallScreenState extends State<CallScreen>
               child: Icon(
                 Icons.keyboard_arrow_down_rounded,
                 color: Colors.white,
-                size: 28.sp,
+                size: 26.sp,
               ),
             ),
             onPressed: () => Get.back(),
             tooltip: 'Minimize call',
           ),
 
-          // Security & Live Status Badge
+          // Security & StudioPass Branding Badge
           Container(
             padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 6.h),
             decoration: BoxDecoration(
@@ -139,23 +154,8 @@ class _CallScreenState extends State<CallScreen>
             ),
           ),
 
-          // In-Call Chat Shortcut
-          IconButton(
-            icon: Container(
-              padding: EdgeInsets.all(6.r),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.1),
-              ),
-              child: Icon(
-                Icons.chat_outlined,
-                color: Colors.white,
-                size: 20.sp,
-              ),
-            ),
-            onPressed: controller.openInCallChat,
-            tooltip: 'Open Chat',
-          ),
+          // Balanced Right Spacer
+          SizedBox(width: 42.w),
         ],
       ),
     );
@@ -168,7 +168,9 @@ class _CallScreenState extends State<CallScreen>
       final state = controller.state.value;
       final station = controller.stationName.value;
       final show = controller.showName.value;
-      final op = controller.operatorName.value;
+      final rawLogo = controller.stationLogo.value;
+      final logoUrl = rawLogo.isNotEmpty ? ProfileController.resolveAvatarUrl(rawLogo) : '';
+
       final isActive = state == CallState.active;
       final isConnecting = state == CallState.connecting;
       final isQueued = state == CallState.queued;
@@ -177,62 +179,65 @@ class _CallScreenState extends State<CallScreen>
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Pulsing Avatar Ripple Rings
+          // ─── Pulsing Avatar Ripple Rings ──────────────────────────────────
           Stack(
             alignment: Alignment.center,
             children: [
-              if (isActive || isConnecting)
+              if (isActive || isConnecting || isQueued)
                 AnimatedBuilder(
                   animation: _rippleController,
                   builder: (context, child) {
                     return CustomPaint(
                       painter: _RipplePainter(
                         progress: _rippleController.value,
-                        color: AppColors.primary,
+                        color: isQueued ? Colors.amber : AppColors.primary,
                       ),
-                      size: Size(220.r, 220.r),
+                      size: Size(210.r, 210.r),
                     );
                   },
                 )
               else
-                SizedBox(width: 220.r, height: 220.r),
+                SizedBox(width: 210.r, height: 210.r),
 
-              // Avatar Circle
+              // Large Station Profile Picture / Logo
               Container(
-                width: 120.r,
-                height: 120.r,
+                width: 124.r,
+                height: 124.r,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      AppColors.primary,
-                      const Color(0xFF0077B6),
-                    ],
+                  color: const Color(0xFF1E2A32),
+                  border: Border.all(
+                    color: isQueued
+                        ? Colors.amber.withValues(alpha: 0.7)
+                        : AppColors.primary.withValues(alpha: 0.6),
+                    width: 3,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.4),
-                      blurRadius: 24,
+                      color: (isQueued ? Colors.amber : AppColors.primary)
+                          .withValues(alpha: 0.35),
+                      blurRadius: 26,
                       spreadRadius: 4,
                     ),
                   ],
                 ),
-                child: Center(
-                  child: Icon(
-                    Icons.radio_rounded,
-                    size: 56.r,
-                    color: Colors.white,
-                  ),
+                child: ClipOval(
+                  child: logoUrl.isNotEmpty
+                      ? Image.network(
+                          logoUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) =>
+                              _buildAvatarFallback(station),
+                        )
+                      : _buildAvatarFallback(station),
                 ),
               ),
             ],
           ),
 
-          SizedBox(height: 20.h),
+          SizedBox(height: 18.h),
 
-          // Station Name
+          // ─── Station Name (Most Important Information) ─────────────────────
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 24.w),
             child: Text(
@@ -240,7 +245,7 @@ class _CallScreenState extends State<CallScreen>
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Colors.white,
-                fontSize: 24.sp,
+                fontSize: 25.sp,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 0.3,
               ),
@@ -249,8 +254,8 @@ class _CallScreenState extends State<CallScreen>
 
           SizedBox(height: 6.h),
 
-          // Show Name or Operator Name Tag
-          if (show.isNotEmpty || op.isNotEmpty) ...[
+          // Active Show Name Badge
+          if (show.isNotEmpty) ...[
             Container(
               padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 4.h),
               decoration: BoxDecoration(
@@ -262,7 +267,7 @@ class _CallScreenState extends State<CallScreen>
                 ),
               ),
               child: Text(
-                show.isNotEmpty ? show : op,
+                show,
                 style: TextStyle(
                   color: const Color(0xFF64D2FF),
                   fontSize: 13.sp,
@@ -273,49 +278,82 @@ class _CallScreenState extends State<CallScreen>
             SizedBox(height: 16.h),
           ],
 
-          // Dynamic Status / Live Timer
+          // ─── Dynamic Call Status ──────────────────────────────────────────
           if (isActive) ...[
+            // Status: Connected + Call Timer
+            Text(
+              'Connected',
+              style: TextStyle(
+                color: const Color(0xFF25D366),
+                fontSize: 14.sp,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.5,
+              ),
+            ),
+            SizedBox(height: 6.h),
             Text(
               controller.durationFormatted,
               style: TextStyle(
                 color: Colors.white,
-                fontSize: 32.sp,
+                fontSize: 34.sp,
                 fontFamily: 'JetBrains Mono',
                 fontWeight: FontWeight.w400,
                 letterSpacing: 2,
               ),
             ),
-            SizedBox(height: 12.h),
+            SizedBox(height: 14.h),
             _buildAudioWaveform(),
           ] else if (isQueued) ...[
-            Container(
-              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
-              decoration: BoxDecoration(
-                color: Colors.amber.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(16.r),
-                border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 14.r,
-                    height: 14.r,
-                    child: const CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.amber,
-                    ),
+            // ─── WhatsApp Ringing / Waiting for Answer ───────────────────────
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 14.r,
+                  height: 14.r,
+                  child: const CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white70,
                   ),
-                  SizedBox(width: 10.w),
-                  Text(
-                    'In Waiting Queue — Hold on...',
-                    style: TextStyle(
-                      color: Colors.amberAccent,
-                      fontSize: 13.5.sp,
-                      fontWeight: FontWeight.w600,
-                    ),
+                ),
+                SizedBox(width: 8.w),
+                Text(
+                  'Ringing...',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18.sp,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.3,
                   ),
-                ],
+                ),
+              ],
+            ),
+            SizedBox(height: 16.h),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 28.w),
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 12.h),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E2A32).withValues(alpha: 0.9),
+                  borderRadius: BorderRadius.circular(16.r),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.25),
+                      blurRadius: 16,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Text(
+                  'The station is currently speaking with another caller. Please stay on the line while your call is being connected.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 12.5.sp,
+                    height: 1.4,
+                  ),
+                ),
               ),
             ),
           ] else if (isConnecting) ...[
@@ -332,7 +370,7 @@ class _CallScreenState extends State<CallScreen>
                 ),
                 SizedBox(width: 8.w),
                 Text(
-                  'Ringing...',
+                  'Connecting...',
                   style: TextStyle(
                     color: Colors.white70,
                     fontSize: 16.sp,
@@ -355,7 +393,7 @@ class _CallScreenState extends State<CallScreen>
                 ),
                 SizedBox(width: 8.w),
                 Text(
-                  'Connecting to Station...',
+                  'Calling...',
                   style: TextStyle(
                     color: Colors.white70,
                     fontSize: 16.sp,
@@ -370,6 +408,22 @@ class _CallScreenState extends State<CallScreen>
     });
   }
 
+  Widget _buildAvatarFallback(String stationName) {
+    final initials = stationName.trim().isNotEmpty
+        ? stationName.trim().substring(0, 1).toUpperCase()
+        : 'S';
+    return Center(
+      child: Text(
+        initials,
+        style: TextStyle(
+          color: AppColors.primary,
+          fontSize: 42.sp,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
   // ─── Subtle Live Audio Waveform Animation ────────────────────────────────
 
   Widget _buildAudioWaveform() {
@@ -380,8 +434,7 @@ class _CallScreenState extends State<CallScreen>
           mainAxisAlignment: MainAxisAlignment.center,
           children: List.generate(9, (index) {
             final t = _rippleController.value * 2 * math.pi;
-            final barHeight = 8.h +
-                math.sin(t + index * 0.7).abs() * 16.h;
+            final barHeight = 8.h + math.sin(t + index * 0.7).abs() * 16.h;
 
             return Container(
               margin: EdgeInsets.symmetric(horizontal: 2.5.w),
@@ -398,7 +451,7 @@ class _CallScreenState extends State<CallScreen>
     );
   }
 
-  // ─── Floating WhatsApp Bottom Dock ───────────────────────────────────────
+  // ─── Streamlined WhatsApp 3-Button Bottom Dock (Mute, Speaker, End Call) ───
 
   Widget _buildBottomDock(BuildContext context) {
     return Obx(() {
@@ -406,10 +459,10 @@ class _CallScreenState extends State<CallScreen>
       final isSpeakerOn = controller.isSpeakerOn.value;
 
       return Container(
-        margin: EdgeInsets.symmetric(horizontal: 24.w),
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
+        margin: EdgeInsets.symmetric(horizontal: 32.w),
+        padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 14.h),
         decoration: BoxDecoration(
-          color: const Color(0xFF1E2A32).withValues(alpha: 0.92),
+          color: const Color(0xFF1E2A32).withValues(alpha: 0.94),
           borderRadius: BorderRadius.circular(36.r),
           border: Border.all(
             color: Colors.white.withValues(alpha: 0.12),
@@ -417,8 +470,8 @@ class _CallScreenState extends State<CallScreen>
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.4),
-              blurRadius: 20,
+              color: Colors.black.withValues(alpha: 0.45),
+              blurRadius: 22,
               offset: const Offset(0, 8),
             ),
           ],
@@ -426,7 +479,16 @@ class _CallScreenState extends State<CallScreen>
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            // 1. Speaker Toggle
+            // 1. Mute Toggle
+            _buildDockButton(
+              icon: isMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
+              label: isMuted ? 'Muted' : 'Mute',
+              isActive: !isMuted,
+              isAlert: isMuted,
+              onTap: controller.toggleMute,
+            ),
+
+            // 2. Speaker Toggle
             _buildDockButton(
               icon: isSpeakerOn
                   ? Icons.volume_up_rounded
@@ -436,49 +498,46 @@ class _CallScreenState extends State<CallScreen>
               onTap: controller.toggleSpeaker,
             ),
 
-            // 2. Mic Mute Toggle
-            _buildDockButton(
-              icon: isMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
-              label: isMuted ? 'Muted' : 'Mute',
-              isActive: !isMuted,
-              isAlert: isMuted,
-              onTap: controller.toggleMute,
-            ),
-
-            // 3. In-Call Chat
-            _buildDockButton(
-              icon: Icons.chat_bubble_outline_rounded,
-              label: 'Chat',
-              isActive: false,
-              onTap: controller.openInCallChat,
-            ),
-
-            // 4. End Call Button (Circular Red)
+            // 3. End Call Button (Circular Red)
             GestureDetector(
               onTap: () => _confirmEndCall(context),
-              child: Container(
-                width: 54.r,
-                height: 54.r,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFFFF4B4B), Color(0xFFD61A1A)],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFFF4B4B).withValues(alpha: 0.45),
-                      blurRadius: 16,
-                      spreadRadius: 2,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 54.r,
+                    height: 54.r,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFFF4B4B), Color(0xFFD61A1A)],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFFFF4B4B).withValues(alpha: 0.45),
+                          blurRadius: 16,
+                          spreadRadius: 2,
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                child: Icon(
-                  Icons.call_end_rounded,
-                  size: 26.sp,
-                  color: Colors.white,
-                ),
+                    child: Icon(
+                      Icons.call_end_rounded,
+                      size: 26.sp,
+                      color: Colors.white,
+                    ),
+                  ),
+                  SizedBox(height: 6.h),
+                  Text(
+                    'End',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.75),
+                      fontSize: 11.sp,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -511,13 +570,13 @@ class _CallScreenState extends State<CallScreen>
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 46.r,
-            height: 46.r,
+            width: 52.r,
+            height: 52.r,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: bgColor,
             ),
-            child: Icon(icon, size: 22.sp, color: iconColor),
+            child: Icon(icon, size: 24.sp, color: iconColor),
           ),
           SizedBox(height: 6.h),
           Text(
@@ -595,8 +654,8 @@ class _RipplePainter extends CustomPainter {
 
     for (int i = 0; i < 3; i++) {
       final ringProgress = (progress + (i / 3.0)) % 1.0;
-      final radius = 60.0 + ringProgress * (maxRadius - 60.0);
-      final opacity = (1.0 - ringProgress).clamp(0.0, 1.0) * 0.4;
+      final radius = 55.0 + ringProgress * (maxRadius - 55.0);
+      final opacity = (1.0 - ringProgress).clamp(0.0, 1.0) * 0.35;
 
       final paint = Paint()
         ..color = color.withValues(alpha: opacity)
