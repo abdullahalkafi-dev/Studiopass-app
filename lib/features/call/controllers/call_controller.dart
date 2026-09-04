@@ -70,13 +70,42 @@ class CallController extends GetxController with WidgetsBindingObserver {
   StreamSubscription? _callCancelledSub;
   StreamSubscription? _incomingCallSub;
 
+  // ─── Apply Speaker / Earpiece to Waiting Audio ────────────────────────────
+  Future<void> _applySpeakerToWaitingAudio() async {
+    if (_waitingAudioPlayer == null) return;
+    try {
+      await _waitingAudioPlayer!.setAudioContext(
+        AudioContext(
+          android: AudioContextAndroid(
+            isSpeakerphoneOn: isSpeakerOn.value,
+            stayAwake: true,
+            contentType: AndroidContentType.speech,
+            usageType: AndroidUsageType.voiceCommunication,
+            audioFocus: AndroidAudioFocus.gainTransient,
+          ),
+          iOS: AudioContextIOS(
+            category: AVAudioSessionCategory.playAndRecord,
+            options: isSpeakerOn.value
+                ? const {AVAudioSessionOptions.defaultToSpeaker}
+                : const <AVAudioSessionOptions>{},
+          ),
+        ),
+      );
+      // Earpiece: soft comfortable tone (0.25); Loudspeaker: full volume (1.0)
+      await _waitingAudioPlayer!.setVolume(isSpeakerOn.value ? 1.0 : 0.25);
+      debugPrint('[Call] Waiting audio output: ${isSpeakerOn.value ? "Loudspeaker (1.0)" : "Earpiece (0.25)"}');
+    } catch (e) {
+      debugPrint('[Call] Error updating waiting audio speakerphone/volume: $e');
+    }
+  }
+
   // ─── Waiting Audio Control ───────────────────────────────────────────────
   Future<void> _startWaitingAudio() async {
     try {
       await _stopWaitingAudio();
       _waitingAudioPlayer = AudioPlayer();
       await _waitingAudioPlayer!.setReleaseMode(ReleaseMode.stop);
-      await _waitingAudioPlayer!.setVolume(1.0);
+      await _applySpeakerToWaitingAudio();
 
       _audioPlayerCompleteSub = _waitingAudioPlayer!.onPlayerComplete.listen((_) {
         debugPrint('[Call] Waiting audio prompt finished. Pausing 3.5s before repeating...');
@@ -632,9 +661,21 @@ class CallController extends GetxController with WidgetsBindingObserver {
   // ─── Toggle Speakerphone ─────────────────────────────────────────────────
 
   Future<void> toggleSpeaker() async {
-    if (_engine == null) return;
     isSpeakerOn.value = !isSpeakerOn.value;
-    await _engine!.setEnableSpeakerphone(isSpeakerOn.value);
+
+    // 1. If Agora engine is running (active call), update Agora speakerphone
+    if (_engine != null) {
+      try {
+        await _engine!.setEnableSpeakerphone(isSpeakerOn.value);
+      } catch (e) {
+        debugPrint('[Call] Non-fatal Agora speakerphone warning: $e');
+      }
+    }
+
+    // 2. If waiting audio is playing (queued/ringing screen), update its audio output & volume
+    if (_waitingAudioPlayer != null) {
+      await _applySpeakerToWaitingAudio();
+    }
   }
 
   // ─── In-Call Chat ────────────────────────────────────────────────────────

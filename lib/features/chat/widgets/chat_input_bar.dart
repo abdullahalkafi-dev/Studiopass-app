@@ -94,28 +94,50 @@ class ChatInputBar extends GetView<ChatController> {
             vertical: 10.h,
           ),
         ),
-        onSubmitted: (_) => controller.sendMessage(),
+        onSubmitted: (_) {
+          if (!controller.isSending.value && !controller.isCooldown.value) {
+            controller.sendMessage();
+          }
+        },
       ),
     );
   }
 
   Widget _buildSendButton() {
-    return GestureDetector(
-      onTap: () => controller.sendMessage(),
-      child: Container(
-        width: 44.w,
-        height: 44.w,
-        decoration: const BoxDecoration(
-          color: AppColors.primary,
-          shape: BoxShape.circle,
+    return Obx(() {
+      final isBusy = controller.isSending.value || controller.isCooldown.value;
+      return GestureDetector(
+        onTap: isBusy ? null : () => controller.sendMessage(),
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 200),
+          opacity: isBusy ? 0.55 : 1.0,
+          child: Container(
+            width: 44.w,
+            height: 44.w,
+            decoration: const BoxDecoration(
+              color: AppColors.primary,
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: isBusy
+                  ? SizedBox(
+                      width: 18.r,
+                      height: 18.r,
+                      child: const CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Icon(
+                      Icons.send,
+                      color: Colors.white,
+                      size: 20.r,
+                    ),
+            ),
+          ),
         ),
-        child: Icon(
-          Icons.send,
-          color: Colors.white,
-          size: 20.r,
-        ),
-      ),
-    );
+      );
+    });
   }
 
   Future<void> _pickImage(BuildContext context) async {

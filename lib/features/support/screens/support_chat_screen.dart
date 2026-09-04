@@ -305,11 +305,23 @@ class SupportChatScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.send),
-                    color: Theme.of(context).primaryColor,
-                    onPressed: () => controller.sendMessage(),
-                  ),
+                  Obx(() {
+                    final isBusy = controller.isSending.value || controller.isCooldown.value;
+                    return IconButton(
+                      icon: isBusy
+                          ? SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Theme.of(context).primaryColor,
+                              ),
+                            )
+                          : const Icon(Icons.send),
+                      color: Theme.of(context).primaryColor,
+                      onPressed: isBusy ? null : () => controller.sendMessage(),
+                    );
+                  }),
                 ],
               ),
             ],

@@ -23,6 +23,7 @@ class ChatController extends GetxController {
   var remainingMessages = 0.obs;
   var isLoading = false.obs;
   var isSending = false.obs;
+  var isCooldown = false.obs;
   var isSearchOpen = false.obs;
   var searchQuery = ''.obs;
   var currentPage = 1;
@@ -344,12 +345,12 @@ class ChatController extends GetxController {
   Future<void> sendMessage({String? imageUrl}) async {
     final text = messageController.text.trim();
     if (text.isEmpty && imageUrl == null) return;
+    if (isSending.value || isCooldown.value) return;
 
     if (!ShowService.to.isChannel.value && !ShowService.to.isActive.value) {
       Get.snackbar(
         'Show Offline',
         'Messaging is only available during live shows.',
-
       );
       return;
     }
@@ -360,6 +361,7 @@ class ChatController extends GetxController {
     }
 
     isSending.value = true;
+    isCooldown.value = true;
     try {
       final body = <String, dynamic>{
         'stationId': activeStationId.value,
@@ -400,6 +402,10 @@ class ChatController extends GetxController {
       Get.snackbar('Error', userMessage);
     } finally {
       isSending.value = false;
+      // 2-second cooldown delay to prevent double-clicks
+      Future.delayed(const Duration(seconds: 2), () {
+        isCooldown.value = false;
+      });
     }
   }
 

@@ -14,6 +14,7 @@ class SupportController extends GetxController {
   final RxList<SupportMessage> messages = <SupportMessage>[].obs;
   final RxBool isLoading = false.obs;
   final RxBool isSending = false.obs;
+  final RxBool isCooldown = false.obs;
 
   final TextEditingController messageInputController = TextEditingController();
   final ScrollController scrollController = ScrollController();
@@ -114,9 +115,11 @@ class SupportController extends GetxController {
   Future<void> sendMessage() async {
     final text = messageInputController.text.trim();
     if ((text.isEmpty && selectedImage.value == null) || activeConversation.value == null) return;
+    if (isSending.value || isCooldown.value) return;
 
     final convId = activeConversation.value!.id;
     isSending.value = true;
+    isCooldown.value = true;
     final fileToUpload = selectedImage.value;
     messageInputController.clear();
     clearImage();
@@ -133,6 +136,9 @@ class SupportController extends GetxController {
       }
     } finally {
       isSending.value = false;
+      Future.delayed(const Duration(seconds: 2), () {
+        isCooldown.value = false;
+      });
     }
   }
 
