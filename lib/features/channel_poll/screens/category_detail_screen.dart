@@ -258,7 +258,7 @@ class CategoryDetailScreen extends StatelessWidget {
             colorText: Colors.white,
           );
         }
-      } : null,
+      },
       child: Container(
         margin: EdgeInsets.only(bottom: 10.h),
         padding: EdgeInsets.all(12.w),

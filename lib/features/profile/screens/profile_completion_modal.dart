@@ -32,6 +32,8 @@ class ProfileCompletionModal extends GetView<ProfileController> {
           toolbarTitle: 'Crop Profile Picture',
           toolbarColor: AppColors.primary,
           toolbarWidgetColor: Colors.white,
+          statusBarLight: false,
+          activeControlsWidgetColor: AppColors.primary,
           initAspectRatio: CropAspectRatioPreset.square,
           lockAspectRatio: true,
           aspectRatioPresets: [

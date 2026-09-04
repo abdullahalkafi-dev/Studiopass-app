@@ -57,6 +57,8 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
           toolbarTitle: 'Crop Profile Picture',
           toolbarColor: AppColors.primary,
           toolbarWidgetColor: Colors.white,
+          statusBarLight: false,
+          activeControlsWidgetColor: AppColors.primary,
           initAspectRatio: CropAspectRatioPreset.square,
           lockAspectRatio: true,
           aspectRatioPresets: [
