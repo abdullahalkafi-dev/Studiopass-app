@@ -1,8 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
-import 'package:http/http.dart' as http;
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/services/api_service.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
@@ -10,7 +8,6 @@ import 'package:studiopass/core/services/socket_service.dart';
 import 'package:studiopass/core/services/notification_service.dart';
 import 'package:studiopass/core/models/user_model.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
-import 'package:studiopass/core/controllers/theme_controller.dart';
 import 'package:studiopass/features/profile/screens/profile_completion_modal.dart';
 
 class ProfileController extends GetxController {
@@ -73,66 +70,63 @@ class ProfileController extends GetxController {
     }
   }
 
-  Future<void> updateProfile({String? fullName, String? countryId, File? avatarFile}) async {
+  Future<bool> updateProfile({String? fullName, String? countryId, File? avatarFile}) async {
     isSaving.value = true;
     try {
-      // Upload avatar first if provided
-      String? avatarPath;
+      dynamic result;
+
       if (avatarFile != null) {
-        avatarPath = await _uploadAvatar(avatarFile);
+        // Single atomic multipart PATCH request with both image and profile text fields
+        final fields = <String, String>{};
+        if (fullName != null && fullName.isNotEmpty) fields['fullName'] = fullName;
+        if (countryId != null && countryId.isNotEmpty) fields['countryId'] = countryId;
+
+        final response = await ApiService.uploadFile(
+          ApiEndpoints.userProfile,
+          avatarFile,
+          method: 'PATCH',
+          fieldName: 'image',
+          fields: fields,
+        );
+        result = ApiService.handleResponse(response);
+      } else {
+        // JSON PATCH request if only text fields changed
+        final body = <String, dynamic>{};
+        if (fullName != null && fullName.isNotEmpty) body['fullName'] = fullName;
+        if (countryId != null && countryId.isNotEmpty) body['countryId'] = countryId;
+
+        if (body.isEmpty) {
+          // Nothing to update
+          return true;
+        }
+
+        final response = await ApiService.patch(ApiEndpoints.userProfile, body);
+        result = ApiService.handleResponse(response);
       }
 
-      // Build update body
-      final body = <String, dynamic>{};
-      if (fullName != null) body['fullName'] = fullName;
-      if (countryId != null) body['countryId'] = countryId;
-
-      if (body.isNotEmpty) {
-        final response = await ApiService.patch(ApiEndpoints.userProfile, body);
-        final result = ApiService.handleResponse(response);
-        if (result['success'] == true) {
-          // Re-fetch profile to get full updated data including avatar URL
-          selectedImageFile.value = null;
-          await fetchProfile();
-          Get.back();
-          Get.snackbar('Success', 'Profile updated successfully');
-          return;
-        }
-      } else if (avatarPath != null) {
-        // Avatar was uploaded separately, just re-fetch
+      if (result['success'] == true) {
         selectedImageFile.value = null;
+        if (result['data'] != null) {
+          final user = UserModel.fromJson(result['data']);
+          userProfile.value = user;
+          await SharedPrefs.updateUserData(result['data']);
+        }
         await fetchProfile();
-        Get.back();
         Get.snackbar('Success', 'Profile updated successfully');
-        return;
+        return true;
+      } else {
+        final errorMsg = result['message']?.toString() ?? 'Failed to update profile';
+        Get.snackbar('Error', errorMsg);
+        return false;
       }
     } catch (e) {
       debugPrint("Error updating profile: $e");
-      Get.snackbar('Error', 'Failed to update profile');
+      final cleanMessage = e.toString().replaceFirst('Exception: ', '').trim();
+      Get.snackbar('Error', cleanMessage.isNotEmpty ? cleanMessage : 'Failed to update profile');
+      return false;
     } finally {
       isSaving.value = false;
     }
-  }
-
-  Future<String?> _uploadAvatar(File imageFile) async {
-    try {
-      final token = SharedPrefs.getToken();
-      final request = http.MultipartRequest(
-        'PATCH',
-        Uri.parse('${ApiService.baseUrl}${ApiEndpoints.userProfile}'),
-      );
-      request.headers['Authorization'] = 'Bearer $token';
-      request.files.add(await http.MultipartFile.fromPath('image', imageFile.path));
-      final streamedResponse = await request.send();
-      final response = await http.Response.fromStream(streamedResponse);
-      final result = ApiService.handleResponse(response);
-      if (result['success'] == true) {
-        return result['data']['avatar'];
-      }
-    } catch (e) {
-      debugPrint("Error uploading avatar: $e");
-    }
-    return null;
   }
 
   Future<void> updatePreferences({String? theme, String? language}) async {

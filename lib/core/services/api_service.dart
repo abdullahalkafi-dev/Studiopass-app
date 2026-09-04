@@ -201,10 +201,16 @@ class ApiService {
   }
 
   // Multipart file upload
-  static Future<http.Response> uploadFile(String endpoint, File file, {String fieldName = 'image', Map<String, String>? fields}) async {
+  static Future<http.Response> uploadFile(
+    String endpoint,
+    File file, {
+    String method = 'POST',
+    String fieldName = 'image',
+    Map<String, String>? fields,
+  }) async {
     final url = Uri.parse('$baseUrl$endpoint');
     final token = SharedPrefs.getToken();
-    final request = http.MultipartRequest('POST', url);
+    final request = http.MultipartRequest(method, url);
     if (token != null) {
       request.headers['Authorization'] = 'Bearer $token';
     }
@@ -212,12 +218,12 @@ class ApiService {
       request.fields.addAll(fields);
     }
     request.files.add(await http.MultipartFile.fromPath(fieldName, file.path));
-    _logRequest('UPLOAD', endpoint, body: {'field': fieldName, 'file': file.path, 'fields': fields});
+    _logRequest('UPLOAD ($method)', endpoint, body: {'field': fieldName, 'file': file.path, 'fields': fields});
     final sw = Stopwatch()..start();
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
     sw.stop();
-    _logResponse('UPLOAD', endpoint, response, sw.elapsedMilliseconds);
+    _logResponse('UPLOAD ($method)', endpoint, response, sw.elapsedMilliseconds);
     return response;
   }
 
@@ -226,7 +232,14 @@ class ApiService {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return jsonDecode(response.body);
     } else {
-      throw Exception('API Error: ${response.statusCode} - ${response.body}');
+      String message = 'API Error: ${response.statusCode}';
+      try {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map && decoded['message'] != null) {
+          message = decoded['message'].toString();
+        }
+      } catch (_) {}
+      throw Exception(message);
     }
   }
 

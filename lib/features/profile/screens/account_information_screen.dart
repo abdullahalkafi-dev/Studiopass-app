@@ -151,15 +151,18 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
                 height: 56.h,
                 child: ElevatedButton(
                   onPressed: _hasChanges ? () async {
-                    await controller.updateProfile(
+                    final success = await controller.updateProfile(
                       fullName: nameController.text.isNotEmpty ? nameController.text : null,
                       avatarFile: controller.selectedImageFile.value,
                     );
-                    if (mounted) {
-                      setState(() {
-                        _initialName = nameController.text;
-                        _hasChanges = false;
-                      });
+                    if (success) {
+                      if (mounted) {
+                        setState(() {
+                          _initialName = nameController.text;
+                          _hasChanges = false;
+                        });
+                      }
+                      Get.back();
                     }
                   } : null,
                   style: ElevatedButton.styleFrom(
