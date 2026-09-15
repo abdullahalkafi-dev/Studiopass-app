@@ -81,141 +81,180 @@ class CallListScreen extends GetView<CallHistoryController> {
 
             Divider(color: colors.border.withValues(alpha: 0.5), height: 12.h),
 
-            // ─── Call History List ────────────────────────────────────────────────
+            // ─── Call History List (Swipeable Pages: All / Missed) ────────────────
             Expanded(
-              child: Obx(() {
-                if (historyController.isLoading.value && historyController.calls.isEmpty) {
-                  return Center(
-                    child: CircularProgressIndicator(color: AppColors.primary),
-                  );
-                }
-
-                if (historyController.errorMessage.value.isNotEmpty &&
-                    historyController.calls.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24.w),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.error_outline_rounded,
-                              size: 48.r, color: colors.textSecondary),
-                          SizedBox(height: 12.h),
-                          Text(
-                            historyController.errorMessage.value,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: colors.textSecondary,
-                              fontSize: 14.sp,
-                            ),
-                          ),
-                          SizedBox(height: 16.h),
-                          ElevatedButton.icon(
-                            onPressed: () => historyController.fetchCalls(refresh: true),
-                            icon: const Icon(Icons.refresh, size: 16),
-                            label: const Text('Retry'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10.r),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-
-                final displayCalls = historyController.filteredCalls;
-
-                if (displayCalls.isEmpty) {
-                  final isMissedFilter =
-                      historyController.selectedFilter.value == CallFilter.missed;
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: EdgeInsets.all(20.r),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: colors.cardBackground,
-                          ),
-                          child: Icon(
-                            isMissedFilter
-                                ? Icons.phone_missed_rounded
-                                : Icons.phone_outlined,
-                            size: 48.r,
-                            color: colors.textSecondary.withValues(alpha: 0.6),
-                          ),
-                        ),
-                        SizedBox(height: 16.h),
-                        Text(
-                          isMissedFilter ? 'No missed calls' : 'No calls yet',
-                          style: TextStyle(
-                            color: colors.textPrimary,
-                            fontSize: 17.sp,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        SizedBox(height: 6.h),
-                        Text(
-                          isMissedFilter
-                              ? 'You have not missed any station calls'
-                              : 'Call history with your favorite radio and TV stations will appear here',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: colors.textSecondary,
-                            fontSize: 13.sp,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                return RefreshIndicator(
-                  onRefresh: () => historyController.fetchCalls(refresh: true),
-                  color: AppColors.primary,
-                  child: ListView.separated(
-                    padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
-                    itemCount: displayCalls.length +
-                        (historyController.hasMore.value ? 1 : 0),
-                    separatorBuilder: (context, index) => Divider(
-                      color: colors.border.withValues(alpha: 0.35),
-                      height: 1.h,
-                      indent: 60.w,
-                    ),
-                    itemBuilder: (context, index) {
-                      if (index == displayCalls.length) {
-                        return Padding(
-                          padding: EdgeInsets.symmetric(vertical: 16.h),
-                          child: Center(
-                            child: SizedBox(
-                              width: 22.r,
-                              height: 22.r,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.r,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
-                        );
-                      }
-
-                      final call = displayCalls[index];
-                      return _buildCallRow(context, call, colors, historyController);
-                    },
+              child: PageView(
+                controller: historyController.pageController,
+                onPageChanged: (page) => historyController.onPageChanged(page),
+                children: [
+                  _buildCallsPageView(
+                    context,
+                    CallFilter.all,
+                    colors,
+                    historyController,
                   ),
-                );
-              }),
+                  _buildCallsPageView(
+                    context,
+                    CallFilter.missed,
+                    colors,
+                    historyController,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  Widget _buildCallsPageView(
+    BuildContext context,
+    CallFilter filter,
+    dynamic colors,
+    CallHistoryController historyController,
+  ) {
+    return Obx(() {
+      if (historyController.isLoading.value && historyController.calls.isEmpty) {
+        return Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        );
+      }
+
+      if (historyController.errorMessage.value.isNotEmpty &&
+          historyController.calls.isEmpty) {
+        return Center(
+          child: Padding(
+            padding: EdgeInsets.all(24.w),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.error_outline_rounded,
+                    size: 48.r, color: colors.textSecondary),
+                SizedBox(height: 12.h),
+                Text(
+                  historyController.errorMessage.value,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: colors.textSecondary,
+                    fontSize: 14.sp,
+                  ),
+                ),
+                SizedBox(height: 16.h),
+                ElevatedButton.icon(
+                  onPressed: () => historyController.fetchCalls(refresh: true),
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text('Retry'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10.r),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+
+      final displayCalls = historyController.getCallsForFilter(filter);
+
+      if (displayCalls.isEmpty) {
+        final isMissedFilter = filter == CallFilter.missed;
+        return RefreshIndicator(
+          onRefresh: () => historyController.fetchCalls(refresh: true),
+          color: AppColors.primary,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              SizedBox(height: 120.h),
+              Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(20.r),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: colors.cardBackground,
+                      ),
+                      child: Icon(
+                        isMissedFilter
+                            ? Icons.phone_missed_rounded
+                            : Icons.phone_outlined,
+                        size: 48.r,
+                        color: colors.textSecondary.withValues(alpha: 0.6),
+                      ),
+                    ),
+                    SizedBox(height: 16.h),
+                    Text(
+                      isMissedFilter ? 'No missed calls' : 'No calls yet',
+                      style: TextStyle(
+                        color: colors.textPrimary,
+                        fontSize: 17.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    SizedBox(height: 6.h),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 24.w),
+                      child: Text(
+                        isMissedFilter
+                            ? 'You have not missed any station calls'
+                            : 'Call history with your favorite radio and TV stations will appear here',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: colors.textSecondary,
+                          fontSize: 13.sp,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+
+      return RefreshIndicator(
+        onRefresh: () => historyController.fetchCalls(refresh: true),
+        color: AppColors.primary,
+        child: ListView.separated(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 80.h),
+          itemCount: displayCalls.length +
+              (historyController.hasMore.value && filter == CallFilter.all ? 1 : 0),
+          separatorBuilder: (context, index) => Divider(
+            color: colors.border.withValues(alpha: 0.35),
+            height: 1.h,
+            indent: 60.w,
+          ),
+          itemBuilder: (context, index) {
+            if (index == displayCalls.length) {
+              return Padding(
+                padding: EdgeInsets.symmetric(vertical: 16.h),
+                child: Center(
+                  child: SizedBox(
+                    width: 22.r,
+                    height: 22.r,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.r,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            final call = displayCalls[index];
+            return _buildCallRow(context, call, colors, historyController);
+          },
+        ),
+      );
+    });
   }
 
   // ─── Filter Chip ───────────────────────────────────────────────────────────

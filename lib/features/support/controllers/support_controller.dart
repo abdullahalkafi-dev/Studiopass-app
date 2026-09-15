@@ -102,7 +102,12 @@ class SupportController extends GetxController {
 
   Future<void> pickImage() async {
     final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+    final XFile? image = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 80,
+      maxWidth: 1280,
+      maxHeight: 1280,
+    );
     if (image != null) {
       selectedImage.value = File(image.path);
     }
@@ -136,7 +141,7 @@ class SupportController extends GetxController {
       }
     } finally {
       isSending.value = false;
-      Future.delayed(const Duration(seconds: 2), () {
+      Future.delayed(const Duration(seconds: 1), () {
         isCooldown.value = false;
       });
     }

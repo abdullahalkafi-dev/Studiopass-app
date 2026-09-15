@@ -15,6 +15,8 @@ class StatusController extends GetxController {
 
   final Set<String> _recordedViewsInSession = <String>{};
   String? _countryId;
+  DateTime? _lastFeedFetchAt;
+  static const Duration _feedTtl = Duration(seconds: 45);
 
   void toggleMute() {
     isMuted.value = !isMuted.value;
@@ -25,12 +27,17 @@ class StatusController extends GetxController {
     super.onInit();
     _countryId = SharedPrefs.getUserData()?['countryId'];
 
-    // Refresh when tab changes to Status (index 2)
+    // Refresh when tab changes to Status (index 2) — only if TTL expired
     try {
       final mainController = Get.find<MainController>();
       ever(mainController.selectedIndex, (int index) {
         if (index == 2) {
-          fetchFeed();
+          final last = _lastFeedFetchAt;
+          if (last == null ||
+              DateTime.now().difference(last) > _feedTtl ||
+              stationStatuses.isEmpty) {
+            fetchFeed();
+          }
         }
       });
     } catch (_) {}
@@ -124,6 +131,7 @@ class StatusController extends GetxController {
       final response = await ApiService.get(ApiEndpoints.statusFeed(_countryId!));
       final result = ApiService.handleResponse(response);
       if (result['success'] == true) {
+        _lastFeedFetchAt = DateTime.now();
         final List data = result['data'];
         final list = data
             .map((e) => StationWithStatuses.fromJson(e))

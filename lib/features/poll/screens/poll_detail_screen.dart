@@ -107,7 +107,10 @@ class PollDetailScreen extends StatelessWidget {
                     ? (optionVotes / poll.totalVotes * 100).round()
                     : 0;
                 return GestureDetector(
-                  onTap: (poll.isActive && !poll.isExpired && !controller.votedPollIds.contains(poll.id))
+                  onTap: (poll.isActive &&
+                          !poll.isExpired &&
+                          !controller.votedPollIds.contains(poll.id) &&
+                          !controller.isVoting.value)
                       ? () => controller.votePoll(poll.id, index)
                       : null,
                   child: Container(

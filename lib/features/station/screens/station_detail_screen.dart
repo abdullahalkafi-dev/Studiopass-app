@@ -86,9 +86,12 @@ class StationDetailScreen extends StatelessWidget {
 
         return RefreshIndicator(
           onRefresh: () async {
-            await homeController.fetchRadios();
-            await homeController.fetchTVs();
-            await homeController.fetchChannels();
+            // Parallel — was 3 sequential awaits (3× RTT)
+            await Future.wait([
+              homeController.fetchRadios(),
+              homeController.fetchTVs(),
+              homeController.fetchChannels(),
+            ]);
           },
           color: AppColors.primary,
           backgroundColor: colors.surface,
@@ -187,7 +190,7 @@ class StationDetailScreen extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
-                                  if (station.isVerified) ...[
+                                  if (station.isActive) ...[
                                     SizedBox(width: 6.w),
                                     Icon(
                                       Icons.verified,
@@ -364,7 +367,7 @@ class StationDetailScreen extends StatelessWidget {
                                             station.id,
                                             station.name,
                                             station.logo,
-                                            station.isVerified,
+                                            station.isActive,
                                           );
                                         },
                                         child: Padding(
@@ -1111,7 +1114,7 @@ class StationDetailScreen extends StatelessWidget {
               station.id,
               station.name,
               station.logo,
-              station.isVerified,
+              station.isActive,
             );
           },
           child: Container(

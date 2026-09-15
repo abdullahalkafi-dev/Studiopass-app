@@ -52,7 +52,10 @@ class StationsSection extends StatelessWidget {
             return BroadcastItemCard(
               station: station,
               showTypeBadge: showTypeBadge,
-              onTap: () => Get.toNamed(
+              onTap: onMessageTap != null
+                  ? () => onMessageTap!(station)
+                  : () => Get.toNamed(AppRoutes.stationDetail, arguments: station),
+              onDetailsTap: () => Get.toNamed(
                 AppRoutes.stationDetail,
                 arguments: station,
               ),

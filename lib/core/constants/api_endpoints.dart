@@ -33,6 +33,13 @@ class ApiEndpoints {
   static const String messageThread = '/message/thread';
   static const String messageThreads = '/message/threads';
   static const String messageUploadImage = '/message/upload-image';
+  static const String messageUploadAudio = '/message/upload-audio';
+  static String messageEdit(String id) => '/message/$id/edit';
+  static String messageDeleteForMe(String id) => '/message/$id/delete-for-me';
+  static String messageDeleteForEveryone(String id) => '/message/$id/delete-for-everyone';
+
+  // Stickers
+  static const String stickerLibrary = '/sticker/library';
 
   // Credits
   static const String creditBalance = '/credit/balance';

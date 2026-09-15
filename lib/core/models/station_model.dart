@@ -15,6 +15,7 @@ class StationModel {
   final bool isFollowing;
   final bool hasActiveChallenge;
   final int activeChallengeCount;
+  final bool isActive;
 
   StationModel({
     required this.id,
@@ -33,6 +34,7 @@ class StationModel {
     required this.isFollowing,
     this.hasActiveChallenge = false,
     this.activeChallengeCount = 0,
+    this.isActive = false,
   });
 
   StationModel copyWith({
@@ -52,6 +54,7 @@ class StationModel {
     bool? isFollowing,
     bool? hasActiveChallenge,
     int? activeChallengeCount,
+    bool? isActive,
   }) {
     return StationModel(
       id: id ?? this.id,
@@ -70,6 +73,7 @@ class StationModel {
       isFollowing: isFollowing ?? this.isFollowing,
       hasActiveChallenge: hasActiveChallenge ?? this.hasActiveChallenge,
       activeChallengeCount: activeChallengeCount ?? this.activeChallengeCount,
+      isActive: isActive ?? this.isActive,
     );
   }
 
@@ -86,6 +90,7 @@ class StationModel {
       countryName: json['country'] is Map ? json['country']['name'] : json['country'],
       isLive: json['isLive'] ?? false,
       currentShowName: json['currentShowName'] ?? json['activeShowName'],
+      isActive: json['isActive'] ?? false,
       isVerified: json['isVerified'] ?? false,
       followersCount: json['followersCount'] ?? 0,
       isFollowing: json['isFollowing'] ?? false,

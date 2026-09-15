@@ -12,6 +12,7 @@ import 'package:studiopass/core/services/socket_service.dart';
 import 'package:studiopass/core/services/notification_service.dart';
 import 'package:studiopass/core/widgets/custom_progress_dialog.dart';
 import 'package:studiopass/features/chat/controllers/chat_controller.dart';
+import 'package:studiopass/features/chat/services/voice_playback_manager.dart';
 import 'call_history_controller.dart';
 
 enum CallState {
@@ -231,6 +232,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
       if (incomingCallId != null &&
           incomingCallId == callId.value &&
           (state.value == CallState.queued || state.value == CallState.requesting)) {
+        VoicePlaybackManager.instance.stopAll();
         _stopWaitingAudio();
         final chName = data['channelName'] as String? ?? '';
         final opName = data['operatorName'] as String? ?? 'Operator';

@@ -12,7 +12,8 @@ class SplashController extends GetxController {
   }
 
   void _handleNavigation() async {
-    await Future.delayed(const Duration(seconds: 3));
+    // Brand moment only — 3s delay was pure dead time on slow networks
+    await Future.delayed(const Duration(milliseconds: 800));
 
     if (SharedPrefs.isLoggedIn()) {
       debugPrint("User is logged in. Attempting to refresh token...");

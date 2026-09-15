@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
@@ -114,7 +115,7 @@ class StatusListScreen extends GetView<StatusController> {
     // If ALL statuses viewed -> subtle grey ring
     final hasUnviewed = stationStatus.hasUnviewed;
     final ringColor = hasUnviewed
-        ? (station.isVerified ? AppColors.primary : AppColors.warning)
+        ? (station.isActive ? AppColors.primary : AppColors.warning)
         : colors.textSecondary.withValues(alpha: 0.35);
 
     final isLatestVideo = latestStatus?.isVideo ?? false;
@@ -150,10 +151,11 @@ class StatusListScreen extends GetView<StatusController> {
                   ),
                   child: ClipOval(
                     child: previewImage != null
-                        ? Image.network(
-                            _resolveMinioUrl(previewImage),
+                        ? CachedNetworkImage(
+                            imageUrl: _resolveMinioUrl(previewImage),
                             fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => _buildDefaultAvatar(colors),
+                            memCacheWidth: (64.w * MediaQuery.of(context).devicePixelRatio).round(),
+                            errorWidget: (context, url, error) => _buildDefaultAvatar(colors),
                           )
                         : _buildDefaultAvatar(colors),
                   ),
@@ -193,7 +195,7 @@ class StatusListScreen extends GetView<StatusController> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (station.isVerified) ...[
+                      if (station.isActive) ...[
                         SizedBox(width: 6.w),
                         Icon(Icons.verified, size: 18.w, color: AppColors.primary),
                       ],

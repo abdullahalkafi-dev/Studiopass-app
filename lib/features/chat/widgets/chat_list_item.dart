@@ -97,7 +97,7 @@ class ChatListItem extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        if (conversation.isVerified) ...[
+        if (conversation.isActive) ...[
           SizedBox(width: 4.w),
           Icon(
             Icons.verified,

@@ -21,6 +21,7 @@ class CallHistoryController extends GetxController {
   final isFetchingMore = false.obs;
   final errorMessage = ''.obs;
   final selectedFilter = CallFilter.all.obs;
+  late final PageController pageController;
 
   int _page = 1;
   final hasMore = true.obs;
@@ -28,13 +29,22 @@ class CallHistoryController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    pageController = PageController(
+      initialPage: selectedFilter.value == CallFilter.all ? 0 : 1,
+    );
     fetchCalls(refresh: true);
+  }
+
+  @override
+  void onClose() {
+    pageController.dispose();
+    super.onClose();
   }
 
   // ─── Filtered Calls ───────────────────────────────────────────────────────
 
-  List<Map<String, dynamic>> get filteredCalls {
-    if (selectedFilter.value == CallFilter.missed) {
+  List<Map<String, dynamic>> getCallsForFilter(CallFilter filter) {
+    if (filter == CallFilter.missed) {
       return calls.where((c) {
         final status = (c['status'] ?? '').toString().toLowerCase();
         return status == 'missed' || status == 'rejected' || status == 'cancelled';
@@ -42,6 +52,9 @@ class CallHistoryController extends GetxController {
     }
     return calls;
   }
+
+  List<Map<String, dynamic>> get filteredCalls =>
+      getCallsForFilter(selectedFilter.value);
 
   int get missedCount {
     return calls.where((c) {
@@ -52,6 +65,18 @@ class CallHistoryController extends GetxController {
 
   void setFilter(CallFilter filter) {
     selectedFilter.value = filter;
+    final targetPage = filter == CallFilter.all ? 0 : 1;
+    if (pageController.hasClients && pageController.page?.round() != targetPage) {
+      pageController.animateToPage(
+        targetPage,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    }
+  }
+
+  void onPageChanged(int page) {
+    selectedFilter.value = page == 0 ? CallFilter.all : CallFilter.missed;
   }
 
   // ─── Fetch Calls ──────────────────────────────────────────────────────────

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/models/conversation_model.dart';
 import 'package:studiopass/core/models/message_model.dart';
@@ -15,11 +16,12 @@ class ChatController extends GetxController {
   var conversations = <ConversationModel>[].obs;
   var messages = <MessageModel>[].obs;
   var selectedTab = 0.obs;
+  late final PageController pageController;
   var activeStationId = ''.obs;
   var activeMsisdn = ''.obs;
   var activeStationName = ''.obs;
   var activeStationLogo = ''.obs;
-  var activeStationVerified = false.obs;
+  var activeStationActive = false.obs;
   var remainingMessages = 0.obs;
   var isLoading = false.obs;
   var isSending = false.obs;
@@ -34,6 +36,12 @@ class ChatController extends GetxController {
   final scrollController = ScrollController();
   StreamSubscription? _socketSubscription;
   Worker? _showWorker;
+
+  /// Temp ids of in-flight optimistic sends — ignore socket echoes for these
+  final _pendingSendIds = <String>{};
+
+  /// Last known live state for the open chat (null = first load this session)
+  bool? _lastShowActive;
 
   void scrollToBottom({bool animated = true}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -54,10 +62,12 @@ class ChatController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    pageController = PageController(initialPage: selectedTab.value);
     _connectSocket();
     _setupShowListener();
     fetchCreditBalance();
     fetchConversations();
+    _cleanupOrphanedAudioFiles();
 
     // Refresh conversations when chat tab becomes active
     final mainController = Get.find<MainController>();
@@ -65,6 +75,28 @@ class ChatController extends GetxController {
       if (index == 1) {
         // Chat tab selected — refresh conversations
         refreshConversations();
+      }
+    });
+  }
+
+  void _cleanupOrphanedAudioFiles() {
+    Future.microtask(() async {
+      try {
+        final tempDir = await getTemporaryDirectory();
+        if (tempDir.existsSync()) {
+          final now = DateTime.now();
+          final files = tempDir.listSync();
+          for (final entity in files) {
+            if (entity is File && entity.path.contains('studiopass_vn_') && entity.path.endsWith('.m4a')) {
+              final stat = entity.statSync();
+              if (now.difference(stat.modified).inHours >= 24) {
+                entity.deleteSync();
+              }
+            }
+          }
+        }
+      } catch (e) {
+        debugPrint('[ChatController] Error cleaning up orphaned voice notes: $e');
       }
     });
   }
@@ -78,6 +110,7 @@ class ChatController extends GetxController {
     if (activeStationId.value.isNotEmpty) {
       SocketService.leaveStation(activeStationId.value);
     }
+    pageController.dispose();
     scrollController.dispose();
     super.onClose();
   }
@@ -86,26 +119,47 @@ class ChatController extends GetxController {
     _showWorker = ever(ShowService.to.isActive, (bool active) {
       if (activeStationId.value.isEmpty) return;
       if (ShowService.to.wasStoppedManually) return;
+
+      final previous = _lastShowActive;
+      _lastShowActive = active;
+
+      // First load after opening this chat — banner is the status.
+      // Only nag if offline (messaging blocked). Never nag when live.
+      if (previous == null) {
+        if (!active) {
+          Get.snackbar(
+            'Station Offline',
+            'Messaging resumes when the next show starts.',
+            duration: const Duration(seconds: 4),
+            backgroundColor: Colors.orange.withValues(alpha: 0.9),
+            colorText: Colors.white,
+            snackPosition: SnackPosition.BOTTOM,
+          );
+        }
+        return;
+      }
+
+      // Real transition while chat is open
+      if (previous == active) return;
+
       if (active) {
-        // Show started — refetch messages and credits
         Get.snackbar(
           'Show Started',
           '${ShowService.to.showName ?? "Show"} is now live!',
-
           duration: const Duration(seconds: 3),
           backgroundColor: const Color(0xFF00B2FF).withValues(alpha: 0.9),
           colorText: Colors.white,
+          snackPosition: SnackPosition.BOTTOM,
         );
         _refreshCurrentChat();
       } else {
-        // Show ended
         Get.snackbar(
           'Show Ended',
           'Messaging resumes when the next show starts.',
-
           duration: const Duration(seconds: 5),
           backgroundColor: Colors.orange.withValues(alpha: 0.9),
           colorText: Colors.white,
+          snackPosition: SnackPosition.BOTTOM,
         );
       }
     });
@@ -121,23 +175,69 @@ class ChatController extends GetxController {
   void _connectSocket() {
     SocketService.connect();
     _socketSubscription = SocketService.onNewMessage.listen((data) {
-      final messageData = data['message'];
-      if (messageData != null) {
-        final newMessage = MessageModel.fromJson(messageData);
-        if (newMessage.conversationId == activeStationId.value) {
-          // Deduplicate: skip if message ID already exists in the list
-          final alreadyExists = messages.any((m) => m.id == newMessage.id);
-          if (!alreadyExists) {
-            messages.add(newMessage);
-            scrollToBottom(animated: true);
+      final event = data['event'] as String?;
+
+      // Live edit (from this device or staff on another)
+      if (event == 'message-edited') {
+        final messageData = data['message'];
+        if (messageData is Map) {
+          final updated = MessageModel.fromJson(Map<String, dynamic>.from(messageData));
+          final idx = messages.indexWhere((m) => m.id == updated.id);
+          if (idx != -1) {
+            messages[idx] = messages[idx].copyWith(
+              text: updated.text,
+              isEdited: true,
+            );
           }
         }
-        _updateConversationLastMessage(newMessage);
+        return;
+      }
 
-        // If station replied, decrement unread count on the conversation
-        if (newMessage.senderId == 'station') {
-          _decrementUnreadCount(newMessage.conversationId);
+      // Live delete-for-everyone (staff or other device)
+      if (event == 'message-deleted-for-everyone') {
+        final messageId = data['messageId']?.toString() ??
+            data['message']?['id']?.toString() ??
+            data['message']?['_id']?.toString();
+        if (messageId != null && messageId.isNotEmpty) {
+          final idx = messages.indexWhere((m) => m.id == messageId);
+          if (idx != -1) {
+            messages[idx] = messages[idx].copyWith(
+              deletedForEveryone: true,
+              text: null,
+              imageUrl: null,
+              audioUrl: null,
+              stickerUrl: null,
+              mediaType: 'text',
+            );
+          }
         }
+        return;
+      }
+
+      final messageData = data['message'];
+      if (messageData == null) return;
+
+      final newMessage = MessageModel.fromJson(messageData);
+
+      // Own listener messages: HTTP response inserts the optimistic bubble.
+      // Socket echo would double-render — skip them entirely.
+      if (newMessage.isSentByMe) {
+        return;
+      }
+
+      if (newMessage.conversationId == activeStationId.value) {
+        final alreadyExists = messages.any((m) => m.id == newMessage.id);
+        if (!alreadyExists) {
+          messages.add(newMessage);
+          messages.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+          scrollToBottom(animated: true);
+        }
+      }
+      _updateConversationLastMessage(newMessage);
+
+      // If station replied, decrement unread count on the conversation
+      if (newMessage.senderId == 'station') {
+        _decrementUnreadCount(newMessage.conversationId);
       }
     });
   }
@@ -152,9 +252,9 @@ class ChatController extends GetxController {
     }
   }
 
-  List<ConversationModel> get filteredConversations {
+  List<ConversationModel> getConversationsForTab(int tabIndex) {
     List<ConversationModel> result;
-    switch (selectedTab.value) {
+    switch (tabIndex) {
       case 1:
         result = conversations.where((c) => c.unreadCount > 0).toList();
         break;
@@ -174,6 +274,9 @@ class ChatController extends GetxController {
     return result;
   }
 
+  List<ConversationModel> get filteredConversations =>
+      getConversationsForTab(selectedTab.value);
+
   void toggleSearch() {
     isSearchOpen.value = !isSearchOpen.value;
     if (!isSearchOpen.value) {
@@ -183,6 +286,17 @@ class ChatController extends GetxController {
   }
 
   void changeTab(int index) {
+    selectedTab.value = index;
+    if (pageController.hasClients && pageController.page?.round() != index) {
+      pageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    }
+  }
+
+  void onTabPageChanged(int index) {
     selectedTab.value = index;
   }
 
@@ -243,8 +357,11 @@ class ChatController extends GetxController {
 
   Future<void> refreshMessages() async {
     if (activeStationId.value.isEmpty) return;
-    await fetchMessages(activeStationId.value, activeMsisdn.value);
-    await fetchCreditBalance();
+    // Parallel — was sequential (2× RTT)
+    await Future.wait([
+      fetchMessages(activeStationId.value, activeMsisdn.value),
+      fetchCreditBalance(),
+    ]);
   }
 
   Future<void> fetchMessages(String stationId, String msisdn) async {
@@ -298,6 +415,7 @@ class ChatController extends GetxController {
     activeMsisdn.value = msisdn;
     activeStationName.value = stationName;
     messages.clear();
+    _lastShowActive = null; // fresh open — no “Show Started” nag if already live
     // Ensure socket is connected before joining station room
     SocketService.connect();
     SocketService.joinStation(stationId);
@@ -308,7 +426,7 @@ class ChatController extends GetxController {
     Get.toNamed('/chat/$stationId');
   }
 
-  void openStationChat(String stationId, String stationName, String? stationLogo, bool isVerified) {
+  void openStationChat(String stationId, String stationName, String? stationLogo, bool isActive) {
     // Leave previous station room if any
     if (activeStationId.value.isNotEmpty) {
       SocketService.leaveStation(activeStationId.value);
@@ -317,8 +435,9 @@ class ChatController extends GetxController {
     activeStationId.value = stationId;
     activeStationName.value = stationName;
     activeStationLogo.value = stationLogo ?? '';
-    activeStationVerified.value = isVerified;
+    activeStationActive.value = isActive;
     messages.clear();
+    _lastShowActive = null; // fresh open — banner only when live
     // Ensure socket is connected before joining station room
     SocketService.connect();
     SocketService.joinStation(stationId);
@@ -342,9 +461,22 @@ class ChatController extends GetxController {
     Get.toNamed('/chat/$stationId');
   }
 
-  Future<void> sendMessage({String? imageUrl}) async {
+  Future<void> sendMessage({
+    String? imageUrl,
+    String? audioUrl,
+    String? stickerUrl,
+    int? audioDuration,
+    String? pendingId,
+  }) async {
     final text = messageController.text.trim();
-    if (text.isEmpty && imageUrl == null) return;
+    final hasPendingVoice = pendingId != null;
+    if (!hasPendingVoice &&
+        text.isEmpty &&
+        imageUrl == null &&
+        audioUrl == null &&
+        stickerUrl == null) {
+      return;
+    }
     if (isSending.value || isCooldown.value) return;
 
     if (!ShowService.to.isChannel.value && !ShowService.to.isActive.value) {
@@ -362,12 +494,56 @@ class ChatController extends GetxController {
 
     isSending.value = true;
     isCooldown.value = true;
+
+    // Instant optimistic message insertion (skip if voice pending bubble exists)
+    final tempId = pendingId ?? 'temp_${DateTime.now().millisecondsSinceEpoch}';
+    final mediaType = stickerUrl != null
+        ? 'sticker'
+        : (audioUrl != null
+            ? 'audio'
+            : (imageUrl != null ? 'image' : 'text'));
+    if (!hasPendingVoice) {
+      final optimisticMessage = MessageModel(
+        id: tempId,
+        conversationId: activeStationId.value,
+        senderId: 'user',
+        text: text.isNotEmpty ? text : null,
+        imageUrl: imageUrl,
+        audioUrl: audioUrl,
+        stickerUrl: stickerUrl,
+        audioDuration: audioDuration,
+        mediaType: mediaType,
+        timestamp: DateTime.now(),
+        isSentByMe: true,
+        isUploading: false,
+      );
+
+      messages.add(optimisticMessage);
+      _pendingSendIds.add(tempId);
+      _updateConversationLastMessage(optimisticMessage);
+      scrollToBottom(animated: true);
+    } else {
+      _pendingSendIds.add(tempId);
+    }
+
+    // Optimistic balance decrement and text clear
+    if (remainingMessages.value > 0) {
+      remainingMessages.value = remainingMessages.value - 1;
+    }
+    if (!hasPendingVoice) {
+      messageController.clear();
+    }
+
     try {
       final body = <String, dynamic>{
         'stationId': activeStationId.value,
       };
       if (text.isNotEmpty) body['content'] = text;
       if (imageUrl != null) body['imageUrl'] = imageUrl;
+      if (audioUrl != null) body['audioUrl'] = audioUrl;
+      if (stickerUrl != null) body['stickerUrl'] = stickerUrl;
+      if (audioDuration != null) body['audioDuration'] = audioDuration;
+      body['mediaType'] = mediaType;
 
       final response = await ApiService.post(ApiEndpoints.messageSend, body);
       final result = ApiService.handleResponse(response);
@@ -376,20 +552,45 @@ class ChatController extends GetxController {
         final newBalance = result['data']['remainingBalance'];
         if (messageData != null) {
           final newMessage = MessageModel.fromJson(messageData);
-          final alreadyExists = messages.any((m) => m.id == newMessage.id);
-          if (!alreadyExists) {
-            messages.add(newMessage);
+          // Register real id so socket echo (if it arrives later) is ignored
+          _pendingSendIds.add(newMessage.id);
+          final tempIdx = messages.indexWhere((m) => m.id == tempId);
+          if (tempIdx != -1) {
+            messages[tempIdx] = newMessage;
+          } else {
+            final alreadyExists = messages.any((m) => m.id == newMessage.id);
+            if (!alreadyExists) {
+              messages.add(newMessage);
+              messages.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+            }
           }
           _updateConversationLastMessage(newMessage);
-          scrollToBottom(animated: true);
+          // Allow future sockets for this id only after the list is settled
+          // Keep real id out of pending for a short window then clear temp
+          _pendingSendIds.remove(tempId);
+          Future.delayed(const Duration(seconds: 2), () {
+            _pendingSendIds.remove(newMessage.id);
+          });
         }
         if (newBalance != null) {
           remainingMessages.value = newBalance;
         }
-        messageController.clear();
+      } else {
+        throw Exception(result['message'] ?? 'Failed to send message');
       }
     } catch (e) {
       debugPrint('Error sending message: $e');
+      // Rollback optimistic balance and mark message failed
+      remainingMessages.value = remainingMessages.value + 1;
+      _pendingSendIds.remove(tempId);
+      final tempIdx = messages.indexWhere((m) => m.id == tempId);
+      if (tempIdx != -1) {
+        messages[tempIdx] = messages[tempIdx].copyWith(
+          isFailed: true,
+          isUploading: false,
+        );
+      }
+
       final errorMsg = e.toString();
       String userMessage;
       if (errorMsg.contains('No active show')) {
@@ -402,10 +603,143 @@ class ChatController extends GetxController {
       Get.snackbar('Error', userMessage);
     } finally {
       isSending.value = false;
-      // 2-second cooldown delay to prevent double-clicks
-      Future.delayed(const Duration(seconds: 2), () {
+      // 1-second cooldown delay to prevent double-clicks
+      Future.delayed(const Duration(seconds: 1), () {
         isCooldown.value = false;
       });
+    }
+  }
+
+  /// WhatsApp-style: show pending voice bubble immediately, then upload + send.
+  Future<void> sendVoiceNote(File file, int durationSeconds) async {
+    if (isSending.value || isCooldown.value) return;
+
+    if (!ShowService.to.isChannel.value && !ShowService.to.isActive.value) {
+      Get.snackbar(
+        'Show Offline',
+        'Messaging is only available during live shows.',
+      );
+      return;
+    }
+    if (remainingMessages.value <= 0) {
+      showQuotaModal();
+      return;
+    }
+
+    final tempId = 'temp_vn_${DateTime.now().millisecondsSinceEpoch}';
+    final pending = MessageModel(
+      id: tempId,
+      conversationId: activeStationId.value,
+      senderId: 'user',
+      mediaType: 'audio',
+      audioDuration: durationSeconds,
+      localAudioPath: file.path,
+      timestamp: DateTime.now(),
+      isSentByMe: true,
+      isUploading: true,
+    );
+    messages.add(pending);
+    _pendingSendIds.add(tempId);
+    _updateConversationLastMessage(pending);
+    scrollToBottom(animated: true);
+
+    try {
+      final audioUrl = await uploadAudio(file);
+      if (audioUrl == null) {
+        throw Exception('Upload failed');
+      }
+      await sendMessage(
+        audioUrl: audioUrl,
+        audioDuration: durationSeconds,
+        pendingId: tempId,
+      );
+    } catch (e) {
+      debugPrint('sendVoiceNote error: $e');
+      final idx = messages.indexWhere((m) => m.id == tempId);
+      if (idx != -1) {
+        messages[idx] = messages[idx].copyWith(
+          isFailed: true,
+          isUploading: false,
+        );
+      }
+      _pendingSendIds.remove(tempId);
+      Get.snackbar('Error', 'Could not send voice note. Please try again.');
+    }
+  }
+
+  Future<bool> editMessage(String messageId, String newContent) async {
+    try {
+      final response = await ApiService.patch(
+        ApiEndpoints.messageEdit(messageId),
+        {'content': newContent},
+      );
+      final result = ApiService.handleResponse(response);
+      if (result['success'] == true) {
+        final idx = messages.indexWhere((m) => m.id == messageId);
+        if (idx != -1) {
+          messages[idx] = messages[idx].copyWith(
+            text: newContent,
+            isEdited: true,
+          );
+        }
+        return true;
+      }
+      Get.snackbar('Error', result['message'] ?? 'Failed to edit message');
+      return false;
+    } catch (e) {
+      debugPrint('Error editing message: $e');
+      Get.snackbar('Error', 'Failed to edit message.');
+      return false;
+    }
+  }
+
+  Future<bool> deleteMessageForMe(String messageId) async {
+    try {
+      final response = await ApiService.patch(
+        ApiEndpoints.messageDeleteForMe(messageId),
+        {},
+      );
+      final result = ApiService.handleResponse(response);
+      if (result['success'] == true) {
+        messages.removeWhere((m) => m.id == messageId);
+        return true;
+      }
+      Get.snackbar('Error', result['message'] ?? 'Failed to delete message');
+      return false;
+    } catch (e) {
+      debugPrint('Error deleting message for me: $e');
+      Get.snackbar('Error', 'Failed to delete message.');
+      return false;
+    }
+  }
+
+  Future<bool> deleteMessageForEveryone(String messageId) async {
+    try {
+      final response = await ApiService.patch(
+        ApiEndpoints.messageDeleteForEveryone(messageId),
+        {},
+      );
+      final result = ApiService.handleResponse(response);
+      if (result['success'] == true) {
+        final idx = messages.indexWhere((m) => m.id == messageId);
+        if (idx != -1) {
+          messages[idx] = messages[idx].copyWith(
+            deletedForEveryone: true,
+            text: null,
+            imageUrl: null,
+            audioUrl: null,
+            stickerUrl: null,
+            mediaType: 'text',
+          );
+        }
+        return true;
+      }
+      Get.snackbar('Error', result['message'] ?? 'Failed to delete message');
+      return false;
+    } catch (e) {
+      debugPrint('Error deleting message for everyone: $e');
+      Get.snackbar('Error', 'Failed to delete message.');
+      return false;
     }
   }
 
@@ -426,14 +760,40 @@ class ChatController extends GetxController {
     return null;
   }
 
+  Future<String?> uploadAudio(File file) async {
+    try {
+      final response = await ApiService.uploadFile(
+        ApiEndpoints.messageUploadAudio,
+        file,
+        fieldName: 'audio',
+      );
+      final result = ApiService.handleResponse(response);
+      if (result['success'] == true) {
+        return result['data']['audioUrl'] as String?;
+      }
+    } catch (e) {
+      debugPrint('Error uploading audio: $e');
+      Get.snackbar('Error', 'Failed to upload voice note.');
+    }
+    return null;
+  }
+
   void _updateConversationLastMessage(MessageModel message) {
+    final previewText = (message.text != null && message.text!.trim().isNotEmpty)
+        ? message.text!
+        : (message.audioUrl != null && message.audioUrl!.isNotEmpty)
+            ? '🎤 Voice note'
+            : (message.imageUrl != null && message.imageUrl!.isNotEmpty)
+                ? '📷 Photo'
+                : '[Message]';
+
     final convIndex = conversations.indexWhere(
       (c) => c.stationId == message.conversationId,
     );
     if (convIndex != -1) {
       // Update existing conversation
       conversations[convIndex] = conversations[convIndex].copyWith(
-        lastMessage: message.text ?? '[Image]',
+        lastMessage: previewText,
         lastMessageTime: message.timestamp,
       );
       // Move to top
@@ -447,8 +807,8 @@ class ChatController extends GetxController {
         stationId: stationId,
         stationName: activeStationName.value,
         stationLogo: activeStationLogo.value.isNotEmpty ? activeStationLogo.value : null,
-        isVerified: activeStationVerified.value,
-        lastMessage: message.text ?? '[Image]',
+        isActive: activeStationActive.value,
+        lastMessage: previewText,
         lastMessageTime: message.timestamp,
         unreadCount: 0,
         msisdn: activeMsisdn.value,

@@ -1,9 +1,26 @@
 class AppAssets {
   // Images
-  static const String bgImage = 'assets/images/bg.png';
-  
+  static const String splashBg = 'assets/images/splash_bg.jpg';
+  static const String bgImage = 'assets/images/bg_old.png';
+
   // SVGs
   static const String appLogo = 'assets/images/app_logo.png';
+
+  // Built-in StudioPass sticker pack
+  static const List<Map<String, String>> stickers = [
+    {'id': 'heart', 'name': 'Heart', 'path': 'assets/stickers/heart.svg'},
+    {'id': 'fire', 'name': 'Fire', 'path': 'assets/stickers/fire.svg'},
+    {'id': 'mic', 'name': 'Mic', 'path': 'assets/stickers/mic.svg'},
+    {'id': 'radio', 'name': 'Radio', 'path': 'assets/stickers/radio.svg'},
+    {'id': 'clap', 'name': 'Clap', 'path': 'assets/stickers/clap.svg'},
+    {'id': 'laugh', 'name': 'Laugh', 'path': 'assets/stickers/laugh.svg'},
+    {'id': 'wow', 'name': 'Wow', 'path': 'assets/stickers/wow.svg'},
+    {'id': 'thumbsup', 'name': 'Thumbs Up', 'path': 'assets/stickers/thumbsup.svg'},
+    {'id': 'star', 'name': 'Star', 'path': 'assets/stickers/star.svg'},
+    {'id': 'music', 'name': 'Music', 'path': 'assets/stickers/music.svg'},
+    {'id': 'prayer', 'name': 'Prayer', 'path': 'assets/stickers/prayer.svg'},
+    {'id': 'hello', 'name': 'Hello', 'path': 'assets/stickers/hello.svg'},
+  ];
 }
 
 class AppStrings {

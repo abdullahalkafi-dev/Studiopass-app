@@ -8,6 +8,7 @@ import '../controllers/global_search_controller.dart';
 
 import '../../../core/models/station_model.dart';
 import '../../../features/chat/controllers/chat_controller.dart';
+import '../../../features/home/controllers/home_controller.dart';
 import '../../../features/channel_poll/screens/channel_poll_list_screen.dart';
 import '../../../features/challenge/screens/challenge_list_screen.dart';
 
@@ -36,7 +37,7 @@ class SearchScreen extends GetView<GlobalSearchController> {
       station.id,
       station.name,
       station.logo,
-      station.isVerified,
+      station.isActive,
     );
   }
 
@@ -83,10 +84,16 @@ class SearchScreen extends GetView<GlobalSearchController> {
                   return BroadcastItemCard(
                     station: results[index],
                     showTypeBadge: true,
-                    onTap: () => Get.toNamed(
+                    onTap: () => _handleStationAction(results[index]),
+                    onDetailsTap: () => Get.toNamed(
                       AppRoutes.stationDetail,
                       arguments: results[index],
                     ),
+                    onFollowTap: () {
+                      if (Get.isRegistered<HomeController>()) {
+                        Get.find<HomeController>().toggleFollow(results[index].id);
+                      }
+                    },
                     onMessageTap: () => _handleStationAction(results[index]),
                   );
                 },

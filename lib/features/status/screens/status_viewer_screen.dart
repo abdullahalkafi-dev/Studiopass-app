@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:video_player/video_player.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
@@ -158,7 +159,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
       category: 'radio',
       logo: station.station.logo,
       isLive: false,
-      isVerified: station.station.isVerified,
+      isVerified: station.station.isActive,
       followersCount: 0,
       isFollowing: false,
     );
@@ -338,6 +339,13 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
             _animController?.forward();
             _videoController?.play();
           },
+          onVerticalDragEnd: (details) {
+            // Swipe down (or back) to close — WhatsApp-style
+            final dy = details.primaryVelocity ?? 0;
+            if (dy > 400) {
+              Get.back();
+            }
+          },
           child: SizedBox.expand(
             child: _buildMediaContent(status, colors),
           ),
@@ -474,6 +482,52 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
   }
 
   Widget _buildMediaContent(StatusModel status, AppColorScheme colors) {
+    // Built-in StudioPass sticker status
+    if (status.mediaType == 'sticker' || (status.stickerUrl != null && status.stickerUrl!.isNotEmpty)) {
+      final path = status.stickerUrl ?? '';
+      String assetPath = path;
+      if (path.startsWith('/stickers/')) {
+        assetPath = 'assets/stickers/${path.split('/').last}';
+      }
+      return Container(
+        color: const Color(0xFF1a1030),
+        alignment: Alignment.center,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 200.w,
+              height: 200.w,
+              child: SvgPicture.asset(
+                assetPath,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => Icon(
+                  Icons.sticky_note_2,
+                  size: 80.w,
+                  color: Colors.white54,
+                ),
+              ),
+            ),
+            if (status.content.isNotEmpty) ...[
+              SizedBox(height: 16.h),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 24.w),
+                child: Text(
+                  status.content,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
     if (!status.hasMedia) {
       return _buildTextFallback(status, colors);
     }
@@ -709,7 +763,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          if (station.station.isVerified) ...[
+                          if (station.station.isActive) ...[
                             SizedBox(width: 4.w),
                             Icon(Icons.verified, size: 16.w, color: AppColors.primary),
                           ],

@@ -3,7 +3,7 @@ class ConversationModel {
   final String stationId;
   final String stationName;
   final String? stationLogo;
-  final bool isVerified;
+  final bool isActive;
   final String lastMessage;
   final DateTime lastMessageTime;
   final int unreadCount;
@@ -16,7 +16,7 @@ class ConversationModel {
     required this.stationId,
     required this.stationName,
     this.stationLogo,
-    this.isVerified = false,
+    this.isActive = false,
     this.lastMessage = '',
     required this.lastMessageTime,
     this.unreadCount = 0,
@@ -30,7 +30,7 @@ class ConversationModel {
     String? stationId,
     String? stationName,
     String? stationLogo,
-    bool? isVerified,
+    bool? isActive,
     String? lastMessage,
     DateTime? lastMessageTime,
     int? unreadCount,
@@ -43,7 +43,7 @@ class ConversationModel {
       stationId: stationId ?? this.stationId,
       stationName: stationName ?? this.stationName,
       stationLogo: stationLogo ?? this.stationLogo,
-      isVerified: isVerified ?? this.isVerified,
+      isActive: isActive ?? this.isActive,
       lastMessage: lastMessage ?? this.lastMessage,
       lastMessageTime: lastMessageTime ?? this.lastMessageTime,
       unreadCount: unreadCount ?? this.unreadCount,
@@ -59,7 +59,7 @@ class ConversationModel {
       stationId: json['stationId'] ?? json['station'] ?? json['_id'] ?? '',
       stationName: json['stationName'] ?? json['name'] ?? '',
       stationLogo: json['stationLogo'] ?? json['logo'],
-      isVerified: json['isVerified'] ?? false,
+      isActive: json['isActive'] ?? false,
       lastMessage: json['lastMessage'] ?? json['content'] ?? '',
       lastMessageTime: json['lastMessageTime'] != null
           ? DateTime.parse(json['lastMessageTime'])

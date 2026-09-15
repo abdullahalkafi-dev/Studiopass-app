@@ -7,6 +7,7 @@ class StatusModel {
   final String? media;
   final String? mediaType;
   final String? thumbnail;
+  final String? stickerUrl;
   final StatusTopFan? topFan;
   final String? weekStart;
   final String? weekEnd;
@@ -26,6 +27,7 @@ class StatusModel {
     this.media,
     this.mediaType,
     this.thumbnail,
+    this.stickerUrl,
     this.topFan,
     this.weekStart,
     this.weekEnd,
@@ -95,6 +97,7 @@ class StatusModel {
       media: json['media'],
       mediaType: json['mediaType'],
       thumbnail: json['thumbnail'],
+      stickerUrl: json['stickerUrl'],
       topFan: json['topFan'] != null && (json['topFan'] as Map).isNotEmpty
           ? StatusTopFan.fromJson(json['topFan'])
           : null,
@@ -143,13 +146,13 @@ class StationWithStatuses {
   });
 
   factory StationWithStatuses.fromJson(Map<String, dynamic> json) {
-    // Station info comes flattened from aggregation: stationName, stationLogo, stationIsVerified
+    // Station info comes flattened from aggregation: stationName, stationLogo, stationisActive
     // Or from nested station object
     final stationInfo = StationInfo(
       id: json['station'] is Map ? json['station']['_id'] ?? '' : json['station'] ?? '',
       name: json['stationName'] ?? (json['station'] is Map ? json['station']['name'] ?? '' : ''),
       logo: json['stationLogo'] ?? (json['station'] is Map ? json['station']['logo'] : null),
-      isVerified: json['stationIsVerified'] ?? (json['station'] is Map ? json['station']['isVerified'] ?? false : false),
+      isActive: json['stationIsActive'] ?? (json['station'] is Map ? json['station']['isActive'] ?? false : false),
     );
 
     final statusesList = json['statuses'] as List<dynamic>? ?? [];
@@ -171,13 +174,13 @@ class StationInfo {
   final String id;
   final String name;
   final String? logo;
-  final bool isVerified;
+  final bool isActive;
 
   StationInfo({
     required this.id,
     required this.name,
     this.logo,
-    this.isVerified = false,
+    this.isActive = false,
   });
 
   factory StationInfo.fromJson(Map<String, dynamic> json) {
@@ -185,7 +188,7 @@ class StationInfo {
       id: json['_id'] ?? json['id'] ?? '',
       name: json['name'] ?? '',
       logo: json['logo'],
-      isVerified: json['isVerified'] ?? false,
+      isActive: json['isActive'] ?? false,
     );
   }
 }

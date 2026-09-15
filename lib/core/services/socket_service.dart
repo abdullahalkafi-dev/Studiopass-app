@@ -152,6 +152,28 @@ class SocketService {
       }
     });
 
+    // Message edited (user or station)
+    _socket!.on('message-edited', (data) {
+      debugPrint('[Socket] message-edited received');
+      if (data is Map<String, dynamic>) {
+        _messageController.add({
+          'event': 'message-edited',
+          ...data,
+        });
+      }
+    });
+
+    // Message deleted for everyone
+    _socket!.on('message-deleted-for-everyone', (data) {
+      debugPrint('[Socket] message-deleted-for-everyone received');
+      if (data is Map<String, dynamic>) {
+        _messageController.add({
+          'event': 'message-deleted-for-everyone',
+          ...data,
+        });
+      }
+    });
+
     // New user message (from user to station — for staff viewers)
     _socket!.on('new-user-message', (data) {
       debugPrint('[Socket] new-user-message received');

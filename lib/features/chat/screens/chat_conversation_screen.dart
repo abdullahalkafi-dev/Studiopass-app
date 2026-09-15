@@ -10,6 +10,7 @@ import 'package:studiopass/features/profile/controllers/profile_controller.dart'
 import 'package:studiopass/features/home/controllers/home_controller.dart';
 import 'package:studiopass/features/call/controllers/call_controller.dart';
 import 'package:studiopass/features/call/widgets/call_bar.dart';
+import 'package:studiopass/core/utils/app_contents.dart';
 import '../controllers/chat_controller.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/chat_input_bar.dart';
@@ -97,7 +98,7 @@ class ChatConversationScreen extends GetView<ChatController> {
     final stationName = conversation?.stationName ?? controller.activeStationName.value;
     final rawLogo = conversation?.stationLogo ?? (controller.activeStationLogo.value.isNotEmpty ? controller.activeStationLogo.value : null);
     final stationLogo = rawLogo != null ? ProfileController.resolveAvatarUrl(rawLogo) : null;
-    final isVerified = conversation?.isVerified ?? controller.activeStationVerified.value;
+    final isActive = conversation?.isActive ?? controller.activeStationActive.value;
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 10.h),
@@ -138,7 +139,7 @@ class ChatConversationScreen extends GetView<ChatController> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (isVerified) ...[
+                  if (isActive) ...[
                     SizedBox(width: 4.w),
                     Icon(
                       Icons.verified,
@@ -272,35 +273,102 @@ class ChatConversationScreen extends GetView<ChatController> {
   }
 
   Widget _buildMessageList(dynamic colors) {
-    return Obx(() {
-      return RefreshIndicator(
-        onRefresh: () => controller.refreshMessages(),
-        color: AppColors.primary,
-        child: controller.messages.isEmpty
-            ? ListView(
-                children: [
-                  SizedBox(height: 200.h),
-                  Center(
-                    child: Text(
-                      'No messages yet',
-                      style: TextStyle(
-                        color: colors.textSecondary,
-                        fontSize: 16.sp,
+    return Stack(
+      children: [
+        // Subtle splash-pattern chat wallpaper (low opacity so bubbles stay readable)
+        Positioned.fill(
+          child: Opacity(
+            opacity: 0.06,
+            child: Image.asset(
+              AppAssets.bgImage,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+        Obx(() {
+          return RefreshIndicator(
+            onRefresh: () => controller.refreshMessages(),
+            color: AppColors.primary,
+            child: controller.messages.isEmpty
+                ? ListView(
+                    children: [
+                      SizedBox(height: 200.h),
+                      Center(
+                        child: Text(
+                          'No messages yet',
+                          style: TextStyle(
+                            color: colors.textSecondary,
+                            fontSize: 16.sp,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
+                  )
+                : ListView.builder(
+                    controller: controller.scrollController,
+                    padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+                    itemCount: controller.messages.length,
+                    itemBuilder: (context, index) {
+                      final message = controller.messages[index];
+                      final children = <Widget>[];
+
+                      // Date separator when day changes
+                      final prev = index > 0 ? controller.messages[index - 1] : null;
+                      final showDate = prev == null ||
+                          !_isSameDay(prev.timestamp, message.timestamp);
+                      if (showDate) {
+                        children.add(_buildDateSeparator(message.timestamp, colors));
+                      }
+
+                      children.add(ChatBubble(message: message));
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: children,
+                      );
+                    },
                   ),
-                ],
-              )
-            : ListView.builder(
-                controller: controller.scrollController,
-                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-                itemCount: controller.messages.length,
-                itemBuilder: (context, index) {
-                  final message = controller.messages[index];
-                  return ChatBubble(message: message);
-                },
-              ),
-      );
-    });
+          );
+        }),
+      ],
+    );
+  }
+
+  bool _isSameDay(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
+  }
+
+  Widget _buildDateSeparator(DateTime date, dynamic colors) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(date.year, date.month, date.day);
+    String label;
+    if (day == today) {
+      label = 'Today';
+    } else if (day == today.subtract(const Duration(days: 1))) {
+      label = 'Yesterday';
+    } else {
+      label = '${date.day}/${date.month}/${date.year}';
+    }
+
+    return Center(
+      child: Container(
+        margin: EdgeInsets.symmetric(vertical: 10.h),
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 5.h),
+        decoration: BoxDecoration(
+          color: colors.cardBackground ?? Colors.black26,
+          borderRadius: BorderRadius.circular(12.r),
+          border: Border.all(color: colors.border.withValues(alpha: 0.5)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: colors.textSecondary,
+            fontSize: 11.sp,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
   }
 }

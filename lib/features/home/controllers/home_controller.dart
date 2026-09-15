@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/services/api_service.dart';
@@ -7,6 +8,7 @@ import 'package:studiopass/core/models/station_model.dart';
 
 class HomeController extends GetxController {
   var selectedCategoryIndex = 0.obs;
+  late final PageController pageController;
 
   // Station Data
   var radioList = <StationModel>[].obs;
@@ -23,12 +25,50 @@ class HomeController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    pageController = PageController(initialPage: selectedCategoryIndex.value);
     _countryId = SharedPrefs.getUserData()?['countryId'];
-    fetchRadios(); // Load default tab data
+    // Offline-first: paint last-known lists immediately
+    _hydrateFromDisk('radio', radioList);
+    _hydrateFromDisk('tv', tvList);
+    _hydrateFromDisk('channel', channelsList);
+    fetchRadios(); // Load default tab data (refreshes cache)
+  }
+
+  void _hydrateFromDisk(String category, RxList<StationModel> target) {
+    final cached = SharedPrefs.getStationListCache(category);
+    if (cached != null && target.isEmpty) {
+      try {
+        target.value = cached
+            .map((e) => StationModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList();
+      } catch (_) {}
+    }
+  }
+
+  @override
+  void onClose() {
+    pageController.dispose();
+    super.onClose();
   }
 
   void changeCategoryIndex(int index) {
     selectedCategoryIndex.value = index;
+    if (pageController.hasClients && pageController.page?.round() != index) {
+      pageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    }
+    _fetchCategoryDataIfNeeded(index);
+  }
+
+  void onCategoryPageChanged(int index) {
+    selectedCategoryIndex.value = index;
+    _fetchCategoryDataIfNeeded(index);
+  }
+
+  void _fetchCategoryDataIfNeeded(int index) {
     if (index == 0 && radioList.isEmpty) {
       fetchRadios();
     } else if (index == 1 && tvList.isEmpty) {
@@ -141,7 +181,7 @@ class HomeController extends GetxController {
   }
 
   Future<void> fetchRadios() async {
-    isLoadingRadios.value = true;
+    isLoadingRadios.value = radioList.isEmpty;
     try {
       final params = <String, String>{'category': 'radio'};
       if (_countryId != null) params['country'] = _countryId!;
@@ -151,6 +191,7 @@ class HomeController extends GetxController {
       if (result['success'] == true) {
         final List data = result['data'];
         radioList.value = data.map((e) => StationModel.fromJson(e)).toList();
+        unawaited(SharedPrefs.saveStationListCache('radio', data));
       }
     } catch (e) {
       debugPrint("Error fetching radios: $e");
@@ -160,7 +201,7 @@ class HomeController extends GetxController {
   }
 
   Future<void> fetchTVs() async {
-    isLoadingTVs.value = true;
+    isLoadingTVs.value = tvList.isEmpty;
     try {
       final params = <String, String>{'category': 'tv'};
       if (_countryId != null) params['country'] = _countryId!;
@@ -170,6 +211,7 @@ class HomeController extends GetxController {
       if (result['success'] == true) {
         final List data = result['data'];
         tvList.value = data.map((e) => StationModel.fromJson(e)).toList();
+        unawaited(SharedPrefs.saveStationListCache('tv', data));
       }
     } catch (e) {
       debugPrint("Error fetching TVs: $e");
@@ -179,7 +221,7 @@ class HomeController extends GetxController {
   }
 
   Future<void> fetchChannels() async {
-    isLoadingChannels.value = true;
+    isLoadingChannels.value = channelsList.isEmpty;
     try {
       final params = <String, String>{'category': 'channel'};
       if (_countryId != null) params['country'] = _countryId!;
@@ -189,6 +231,7 @@ class HomeController extends GetxController {
       if (result['success'] == true) {
         final List data = result['data'];
         channelsList.value = data.map((e) => StationModel.fromJson(e)).toList();
+        unawaited(SharedPrefs.saveStationListCache('channel', data));
       }
     } catch (e) {
       debugPrint("Error fetching channels: $e");

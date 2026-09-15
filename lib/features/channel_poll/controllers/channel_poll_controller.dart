@@ -8,6 +8,7 @@ import '../models/channel_poll_model.dart';
 class ChannelPollController extends GetxController {
   final polls = <ChannelPollModel>[].obs;
   final isLoading = false.obs;
+  final isVoting = false.obs;
   final currentPoll = Rxn<ChannelPollModel>();
   final pollResults = <dynamic>[].obs;
   final userVotes = <dynamic>[].obs;
@@ -58,6 +59,8 @@ class ChannelPollController extends GetxController {
   }
 
   Future<bool> votePoll(String pollId, int categoryIndex, int nomineeIndex) async {
+    if (isVoting.value) return false;
+    isVoting.value = true;
     try {
       final response = await ApiService.post(
         ApiEndpoints.channelPollVote(pollId),
@@ -87,7 +90,7 @@ class ChannelPollController extends GetxController {
         return false;
       }
     } catch (e) {
-      print('Error voting: $e');
+      debugPrint('Error voting: $e');
       Get.snackbar(
         'Vote Error',
         'An unexpected error occurred while submitting your vote.',
@@ -96,6 +99,8 @@ class ChannelPollController extends GetxController {
         colorText: Colors.white,
       );
       return false;
+    } finally {
+      isVoting.value = false;
     }
   }
 

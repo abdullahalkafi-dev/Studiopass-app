@@ -13,6 +13,7 @@ class PollController extends GetxController {
   var totalPolls = 0.obs;
   var votedPollIds = <String>[].obs;
   var activeFilter = 'all'.obs; // 'all', 'active', 'completed'
+  var isVoting = false.obs;
 
   @override
   void onInit() {
@@ -122,6 +123,34 @@ class PollController extends GetxController {
       );
       return;
     }
+    if (isVoting.value) return;
+
+    isVoting.value = true;
+    final idxInList = polls.indexWhere((p) => p.id == pollId);
+    final poll = selectedPoll.value ??
+        (idxInList != -1 ? polls[idxInList] : null);
+    if (poll == null) {
+      isVoting.value = false;
+      return;
+    }
+
+    // Optimistic: mark voted + bump option immediately
+    votedPollIds.add(pollId);
+    try {
+      final optimistic = poll.copyWith(
+        isVotedByMe: true,
+        selectedOptionIndex: optionIndex,
+        options: [
+          for (int i = 0; i < poll.options.length; i++)
+            i == optionIndex
+                ? poll.options[i].copyWith(votes: poll.options[i].votes + 1)
+                : poll.options[i],
+        ],
+      );
+      selectedPoll.value = optimistic;
+      final idx = polls.indexWhere((p) => p.id == pollId);
+      if (idx != -1) polls[idx] = optimistic;
+    } catch (_) {}
 
     try {
       final response = await ApiService.post(
@@ -130,17 +159,20 @@ class PollController extends GetxController {
       );
       final result = ApiService.handleResponse(response);
       if (result['success'] == true) {
-        votedPollIds.add(pollId);
-        selectedPoll.value = PollModel.fromJson(result['data']);
-        // Update in list too
+        final serverPoll = PollModel.fromJson(result['data']);
+        // Preserve local vote highlight if API omits user-vote fields
+        final merged = serverPoll.copyWith(
+          isVotedByMe: true,
+          selectedOptionIndex: optionIndex,
+        );
+        selectedPoll.value = merged;
         final idx = polls.indexWhere((p) => p.id == pollId);
         if (idx != -1) {
-          polls[idx] = selectedPoll.value!;
+          polls[idx] = merged;
         }
         Get.snackbar(
           'Vote Recorded',
           'Your vote has been counted!',
-
           backgroundColor: Colors.green[100],
           colorText: Colors.green[900],
         );
@@ -149,21 +181,22 @@ class PollController extends GetxController {
       debugPrint('Error voting: $e');
       final msg = e.toString();
       if (msg.contains('409') || msg.contains('already voted')) {
-        votedPollIds.add(pollId);
-        Get.snackbar(
-          'Already Voted',
-          'You have already cast your vote in this poll.',
-
-          backgroundColor: Colors.orange[100],
-          colorText: Colors.orange[900],
-        );
+        // Keep optimistic state
       } else {
+        // Revert optimistic
+        votedPollIds.remove(pollId);
+        try {
+          selectedPoll.value = poll;
+          final idx = polls.indexWhere((p) => p.id == pollId);
+          if (idx != -1) polls[idx] = poll;
+        } catch (_) {}
         Get.snackbar(
           'Error',
           'Failed to record vote. Please try again.',
-
         );
       }
+    } finally {
+      isVoting.value = false;
     }
   }
 }

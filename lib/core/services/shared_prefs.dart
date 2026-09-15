@@ -16,6 +16,7 @@ class SharedPrefs {
   static const String _keyUserData = 'user_data';
   static const String _keyIsLoggedIn = 'is_logged_in';
   static const String _keyFavouriteStations = 'favourite_stations';
+  static const String _keyCachedStations = 'cached_stations_v1';
 
   // Save Session
   static Future<void> saveSession({
@@ -83,6 +84,33 @@ class SharedPrefs {
 
   static bool isFavouriteStation(String stationId) {
     return getFavouriteStations().contains(stationId);
+  }
+
+  /// Offline-first station lists (radio/tv/channels raw API JSON).
+  static Future<void> saveStationListCache(String category, List<dynamic> data) async {
+    try {
+      final map = _prefs.getString(_keyCachedStations);
+      final decoded = map != null
+          ? (jsonDecode(map) as Map<String, dynamic>)
+          : <String, dynamic>{};
+      decoded[category] = {'at': DateTime.now().toIso8601String(), 'data': data};
+      await _prefs.setString(_keyCachedStations, jsonEncode(decoded));
+    } catch (_) {}
+  }
+
+  static List<dynamic>? getStationListCache(String category, {Duration maxAge = const Duration(hours: 6)}) {
+    try {
+      final map = _prefs.getString(_keyCachedStations);
+      if (map == null) return null;
+      final decoded = jsonDecode(map) as Map<String, dynamic>;
+      final entry = decoded[category];
+      if (entry is! Map) return null;
+      final at = DateTime.tryParse(entry['at']?.toString() ?? '');
+      if (at == null || DateTime.now().difference(at) > maxAge) return null;
+      final data = entry['data'];
+      if (data is List) return data;
+    } catch (_) {}
+    return null;
   }
 
   // Clear Session (logout — remove auth data only)

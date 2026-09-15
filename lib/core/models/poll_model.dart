@@ -5,6 +5,14 @@ class PollOption {
 
   PollOption({required this.label, this.imageUrl, this.votes = 0});
 
+  PollOption copyWith({String? label, String? imageUrl, int? votes}) {
+    return PollOption(
+      label: label ?? this.label,
+      imageUrl: imageUrl ?? this.imageUrl,
+      votes: votes ?? this.votes,
+    );
+  }
+
   factory PollOption.fromJson(Map<String, dynamic> json) {
     return PollOption(
       label: json['label'] ?? '',
@@ -27,6 +35,8 @@ class PollModel {
   final String? createdBy;
   final DateTime? expiresAt;
   final DateTime createdAt;
+  final bool isVotedByMe;
+  final int? selectedOptionIndex;
 
   PollModel({
     required this.id,
@@ -41,6 +51,8 @@ class PollModel {
     this.createdBy,
     this.expiresAt,
     required this.createdAt,
+    this.isVotedByMe = false,
+    this.selectedOptionIndex,
   });
 
   bool get isActive => status == "active";
@@ -48,6 +60,40 @@ class PollModel {
   bool get isExpired {
     if (expiresAt == null) return false;
     return DateTime.now().isAfter(expiresAt!);
+  }
+
+  PollModel copyWith({
+    String? id,
+    String? stationId,
+    String? stationName,
+    String? showId,
+    String? showName,
+    String? question,
+    List<PollOption>? options,
+    String? status,
+    int? totalVotes,
+    String? createdBy,
+    DateTime? expiresAt,
+    DateTime? createdAt,
+    bool? isVotedByMe,
+    int? selectedOptionIndex,
+  }) {
+    return PollModel(
+      id: id ?? this.id,
+      stationId: stationId ?? this.stationId,
+      stationName: stationName ?? this.stationName,
+      showId: showId ?? this.showId,
+      showName: showName ?? this.showName,
+      question: question ?? this.question,
+      options: options ?? this.options,
+      status: status ?? this.status,
+      totalVotes: totalVotes ?? this.totalVotes,
+      createdBy: createdBy ?? this.createdBy,
+      expiresAt: expiresAt ?? this.expiresAt,
+      createdAt: createdAt ?? this.createdAt,
+      isVotedByMe: isVotedByMe ?? this.isVotedByMe,
+      selectedOptionIndex: selectedOptionIndex ?? this.selectedOptionIndex,
+    );
   }
 
   String get expiryLabel {
@@ -89,6 +135,8 @@ class PollModel {
       createdAt: json['createdAt'] != null
           ? DateTime.parse(json['createdAt'])
           : DateTime.now(),
+      isVotedByMe: json['isVotedByMe'] == true,
+      selectedOptionIndex: json['selectedOptionIndex'],
     );
   }
 }

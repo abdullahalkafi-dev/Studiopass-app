@@ -23,7 +23,12 @@ class ProfileCompletionModal extends GetView<ProfileController> {
 
   Future<void> _pickAndCropImage(BuildContext context) async {
     final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 90);
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+      maxWidth: 1024,
+      maxHeight: 1024,
+    );
     if (picked == null) return;
 
     final cropped = await ImageCropper().cropImage(

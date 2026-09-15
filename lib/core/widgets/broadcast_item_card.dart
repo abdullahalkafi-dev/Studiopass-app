@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../theme/app_colors.dart';
 import '../models/station_model.dart';
 import '../../features/profile/controllers/profile_controller.dart';
@@ -9,6 +10,7 @@ class BroadcastItemCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onFollowTap;
   final VoidCallback? onMessageTap;
+  final VoidCallback? onDetailsTap;
   final String? actionText;
   final bool showTypeBadge;
 
@@ -18,6 +20,7 @@ class BroadcastItemCard extends StatelessWidget {
     this.onTap,
     this.onFollowTap,
     this.onMessageTap,
+    this.onDetailsTap,
     this.actionText,
     this.showTypeBadge = false,
   });
@@ -26,15 +29,18 @@ class BroadcastItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColorScheme.of(context);
     final logoUrl = ProfileController.resolveAvatarUrl(station.logo);
+    final handleMainTap = onMessageTap ?? onTap;
+    final handleDetailsTap = onDetailsTap ?? onTap;
 
     return GestureDetector(
-      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      onTap: handleMainTap,
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 7.h),
         decoration: BoxDecoration(
           color: colors.cardBackground,
           borderRadius: BorderRadius.circular(12.r),
-          border: Border.all(color: colors.border.withOpacity(0.6), width: 0.8),
+          border: Border.all(color: colors.border.withValues(alpha: 0.6), width: 0.8),
         ),
         child: Row(
           children: [
@@ -47,10 +53,15 @@ class BroadcastItemCard extends StatelessWidget {
               ),
               clipBehavior: Clip.antiAlias,
               child: logoUrl.isNotEmpty
-                  ? Image.network(
-                      logoUrl,
+                  ? CachedNetworkImage(
+                      imageUrl: logoUrl,
                       fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) =>
+                      memCacheWidth: (54.w * MediaQuery.of(context).devicePixelRatio).round(),
+                      placeholder: (context, url) => Container(
+                        color: colors.border.withValues(alpha: 0.3),
+                        child: Icon(Icons.radio, color: colors.textSecondary, size: 24.w),
+                      ),
+                      errorWidget: (context, url, error) =>
                           Icon(Icons.broken_image, color: colors.textSecondary),
                     )
                   : Icon(Icons.radio, color: colors.textSecondary, size: 28.w),
@@ -75,7 +86,7 @@ class BroadcastItemCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (station.isVerified) ...[
+                      if (station.isActive) ...[
                         SizedBox(width: 4.w),
                         Icon(
                           Icons.verified,
@@ -91,7 +102,7 @@ class BroadcastItemCard extends StatelessWidget {
                             vertical: 1.h,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.amber.withOpacity(0.2),
+                            color: Colors.amber.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(4.r),
                             border: Border.all(
                               color: Colors.amber,
@@ -123,10 +134,10 @@ class BroadcastItemCard extends StatelessWidget {
                             vertical: 1.5.h,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.primary.withOpacity(0.15),
+                            color: AppColors.primary.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(6.r),
                             border: Border.all(
-                              color: AppColors.primary.withOpacity(0.4),
+                              color: AppColors.primary.withValues(alpha: 0.4),
                               width: 0.8,
                             ),
                           ),
@@ -159,48 +170,78 @@ class BroadcastItemCard extends StatelessWidget {
                     ),
                   ],
                   SizedBox(height: 5.h),
-                  // Action Button
-                  GestureDetector(
-                    onTap: onMessageTap,
-                    child: AbsorbPointer(
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 9.w,
-                          vertical: 3.h,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withOpacity(0.1),
-                          border: Border.all(
-                            color: AppColors.primary,
-                            width: 1,
+                  // Action Buttons Row
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Action Button (Message / Vote / Challenges)
+                      GestureDetector(
+                        onTap: handleMainTap,
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 9.w,
+                            vertical: 3.h,
                           ),
-                          borderRadius: BorderRadius.circular(6.r),
-                        ),
-                        child: () {
-                          final label = _getActionLabel();
-                          final iconData = _getActionIcon(label);
-                          return Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                label,
-                                style: TextStyle(
-                                  color: AppColors.primary,
-                                  fontSize: 11.5.sp,
-                                  fontWeight: FontWeight.w600,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.1),
+                            border: Border.all(
+                              color: AppColors.primary,
+                              width: 1,
+                            ),
+                            borderRadius: BorderRadius.circular(6.r),
+                          ),
+                          child: () {
+                            final label = _getActionLabel();
+                            final iconData = _getActionIcon(label);
+                            return Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  label,
+                                  style: TextStyle(
+                                    color: AppColors.primary,
+                                    fontSize: 11.5.sp,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                              ),
-                              SizedBox(width: 4.w),
-                              Icon(
-                                iconData,
-                                color: AppColors.primary,
-                                size: 13.sp,
-                              ),
-                            ],
-                          );
-                        }(),
+                                SizedBox(width: 4.w),
+                                Icon(
+                                  iconData,
+                                  color: AppColors.primary,
+                                  size: 13.sp,
+                                ),
+                              ],
+                            );
+                          }(),
+                        ),
                       ),
-                    ),
+                      if (handleDetailsTap != null) ...[
+                        SizedBox(width: 6.w),
+                        // Details / Open Profile Button (matching reference image)
+                        GestureDetector(
+                          onTap: handleDetailsTap,
+                          child: Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 6.w,
+                              vertical: 3.h,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.1),
+                              border: Border.all(
+                                color: AppColors.primary,
+                                width: 1,
+                              ),
+                              borderRadius: BorderRadius.circular(6.r),
+                            ),
+                            child: Icon(
+                              Icons.open_in_new_rounded,
+                              size: 14.sp,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ],
               ),

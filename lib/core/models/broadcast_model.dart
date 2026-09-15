@@ -14,7 +14,7 @@ class BroadcastModel {
   final bool isLive;
   final int followersCount;
   final bool isActive;
-  final bool isVerified;
+  final bool isActive;
   final String createdBy;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -35,7 +35,7 @@ class BroadcastModel {
     required this.isLive,
     required this.followersCount,
     required this.isActive,
-    required this.isVerified,
+    required this.isActive,
     required this.createdBy,
     required this.createdAt,
     required this.updatedAt,
@@ -60,7 +60,7 @@ class BroadcastModel {
       isLive: json['isLive'] ?? false,
       followersCount: json['followersCount'] ?? 0,
       isActive: json['isActive'] ?? false,
-      isVerified: json['isVerified'] ?? false,
+      isActive: json['isActive'] ?? false,
       createdBy: json['createdBy'] ?? '',
       createdAt: json['createdAt'] != null
           ? DateTime.parse(json['createdAt'])

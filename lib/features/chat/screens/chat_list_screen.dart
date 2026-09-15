@@ -24,7 +24,17 @@ class ChatListScreen extends GetView<ChatController> {
                 : const SizedBox.shrink()),
             _buildTabs(colors),
             SizedBox(height: 8.h),
-            Expanded(child: _buildChatList(colors)),
+            Expanded(
+              child: PageView(
+                controller: controller.pageController,
+                onPageChanged: (index) => controller.onTabPageChanged(index),
+                children: [
+                  _buildChatListForTab(0, colors),
+                  _buildChatListForTab(1, colors),
+                  _buildChatListForTab(2, colors),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -116,7 +126,8 @@ class ChatListScreen extends GetView<ChatController> {
           return Expanded(
             child: GestureDetector(
               onTap: () => controller.changeTab(index),
-              child: Container(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
                 padding: EdgeInsets.symmetric(vertical: 10.h),
                 decoration: BoxDecoration(
                   color: isSelected ? AppColors.primary : Colors.transparent,
@@ -139,21 +150,32 @@ class ChatListScreen extends GetView<ChatController> {
     ));
   }
 
-  Widget _buildChatList(dynamic colors) {
+  Widget _buildChatListForTab(int tabIndex, dynamic colors) {
     return Obx(() {
-      final filtered = controller.filteredConversations;
+      final filtered = controller.getConversationsForTab(tabIndex);
+      final emptyMessage = controller.searchQuery.value.isNotEmpty
+          ? (tabIndex == 1
+              ? 'No matching unread conversations'
+              : tabIndex == 2
+                  ? 'No matching favourites'
+                  : 'No matching conversations')
+          : (tabIndex == 1
+              ? 'No unread conversations'
+              : tabIndex == 2
+                  ? 'No favourite conversations yet'
+                  : 'No conversations yet');
+
       return RefreshIndicator(
         onRefresh: () => controller.refreshConversations(),
         color: AppColors.primary,
         child: filtered.isEmpty
             ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 children: [
-                  SizedBox(height: 200.h),
+                  SizedBox(height: 160.h),
                   Center(
                     child: Text(
-                      controller.searchQuery.value.isNotEmpty
-                          ? 'No matching conversations'
-                          : 'No conversations yet',
+                      emptyMessage,
                       style: TextStyle(
                         color: colors.textSecondary,
                         fontSize: 16.sp,
@@ -163,9 +185,10 @@ class ChatListScreen extends GetView<ChatController> {
                 ],
               )
             : ListView.separated(
-                padding: EdgeInsets.only(top: 8.h),
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.only(top: 8.h, bottom: 80.h),
                 itemCount: filtered.length,
-                separatorBuilder: (_, __) => Divider(
+                separatorBuilder: (context, index) => Divider(
                   height: 1,
                   indent: 72.w,
                   color: colors.divider,

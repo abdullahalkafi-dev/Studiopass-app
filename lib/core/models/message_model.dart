@@ -6,11 +6,22 @@ class MessageModel {
   final String senderId;
   final String? text;
   final String? imageUrl;
+  final String? audioUrl;
+  final String? stickerUrl;
+  final int? audioDuration;
+  final String? mediaType;
   final DateTime timestamp;
   final bool isRead;
   final bool isSentByMe;
   final String? showName;
   final String? senderName;
+  final bool isUploading;
+  final double? uploadProgress;
+  final bool isFailed;
+  final bool isEdited;
+  final bool deletedForEveryone;
+  /// Local file path for a voice note still uploading
+  final String? localAudioPath;
 
   MessageModel({
     required this.id,
@@ -18,11 +29,21 @@ class MessageModel {
     required this.senderId,
     this.text,
     this.imageUrl,
+    this.audioUrl,
+    this.stickerUrl,
+    this.audioDuration,
+    this.mediaType,
     required this.timestamp,
     this.isRead = false,
     required this.isSentByMe,
     this.showName,
     this.senderName,
+    this.isUploading = false,
+    this.uploadProgress,
+    this.isFailed = false,
+    this.isEdited = false,
+    this.deletedForEveryone = false,
+    this.localAudioPath,
   });
 
   MessageModel copyWith({
@@ -31,11 +52,21 @@ class MessageModel {
     String? senderId,
     String? text,
     String? imageUrl,
+    String? audioUrl,
+    String? stickerUrl,
+    int? audioDuration,
+    String? mediaType,
     DateTime? timestamp,
     bool? isRead,
     bool? isSentByMe,
     String? showName,
     String? senderName,
+    bool? isUploading,
+    double? uploadProgress,
+    bool? isFailed,
+    bool? isEdited,
+    bool? deletedForEveryone,
+    String? localAudioPath,
   }) {
     return MessageModel(
       id: id ?? this.id,
@@ -43,11 +74,21 @@ class MessageModel {
       senderId: senderId ?? this.senderId,
       text: text ?? this.text,
       imageUrl: imageUrl ?? this.imageUrl,
+      audioUrl: audioUrl ?? this.audioUrl,
+      stickerUrl: stickerUrl ?? this.stickerUrl,
+      audioDuration: audioDuration ?? this.audioDuration,
+      mediaType: mediaType ?? this.mediaType,
       timestamp: timestamp ?? this.timestamp,
       isRead: isRead ?? this.isRead,
       isSentByMe: isSentByMe ?? this.isSentByMe,
       showName: showName ?? this.showName,
       senderName: senderName ?? this.senderName,
+      isUploading: isUploading ?? this.isUploading,
+      uploadProgress: uploadProgress ?? this.uploadProgress,
+      isFailed: isFailed ?? this.isFailed,
+      isEdited: isEdited ?? this.isEdited,
+      deletedForEveryone: deletedForEveryone ?? this.deletedForEveryone,
+      localAudioPath: localAudioPath ?? this.localAudioPath,
     );
   }
 
@@ -66,12 +107,43 @@ class MessageModel {
         ? ApiEndpoints.minioImageUrl(rawImg.toString())
         : null;
 
+    final rawAudio = json['audioUrl'] ?? json['audio'];
+    final parsedAudio = (rawAudio != null && rawAudio.toString().isNotEmpty)
+        ? ApiEndpoints.minioImageUrl(rawAudio.toString())
+        : null;
+
+    // Stickers may be local asset paths (/stickers/x.svg) or full URLs
+    String? parsedSticker = json['stickerUrl']?.toString();
+    if (parsedSticker != null && parsedSticker.isNotEmpty) {
+      if (parsedSticker.startsWith('http')) {
+        parsedSticker = ApiEndpoints.minioImageUrl(parsedSticker);
+      }
+      // Keep relative /stickers/*.svg as-is for asset mapping helper
+    } else {
+      parsedSticker = null;
+    }
+
+    final duration = json['audioDuration'] != null
+        ? int.tryParse(json['audioDuration'].toString())
+        : null;
+
+    final type = json['mediaType']?.toString() ??
+        (parsedSticker != null
+            ? 'sticker'
+            : (parsedAudio != null
+                ? 'audio'
+                : (parsedImg != null ? 'image' : 'text')));
+
     return MessageModel(
       id: (json['id'] ?? json['_id'] ?? '').toString(),
       conversationId: _extractStationId(json),
       senderId: (json['senderId'] ?? json['senderType'] ?? '').toString(),
       text: json['text'] ?? json['content'],
       imageUrl: parsedImg,
+      audioUrl: parsedAudio,
+      stickerUrl: parsedSticker,
+      audioDuration: duration,
+      mediaType: type,
       timestamp: json['timestamp'] != null
           ? DateTime.tryParse(json['timestamp'].toString()) ?? DateTime.now()
           : (json['createdAt'] != null
@@ -81,6 +153,8 @@ class MessageModel {
       isSentByMe: json['isSentByMe'] ?? (json['senderType'] == 'user'),
       showName: json['showName'],
       senderName: json['senderName'],
+      isEdited: json['isEdited'] == true,
+      deletedForEveryone: json['deletedForEveryone'] == true,
     );
   }
 }

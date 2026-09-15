@@ -15,6 +15,11 @@ class ApiService {
     fallback: 'http://10.0.2.2:5003/api/v1',
   );
 
+  /// Africa-network-safe timeouts (2G/3G).
+  static const Duration _connectTimeout = Duration(seconds: 12);
+  static const Duration _receiveTimeout = Duration(seconds: 25);
+  static const Duration _uploadTimeout = Duration(seconds: 90);
+
   // Token refresh mutex — prevents concurrent refresh attempts
   static Completer<bool>? _refreshLock;
 
@@ -105,14 +110,18 @@ class ApiService {
     final url = Uri.parse('$baseUrl$endpoint');
     _logRequest('GET', endpoint);
     final sw = Stopwatch()..start();
-    var response = await http.get(url, headers: _getHeaders());
+    var response = await http
+        .get(url, headers: _getHeaders())
+        .timeout(_receiveTimeout);
     sw.stop();
     _logResponse('GET', endpoint, response, sw.elapsedMilliseconds);
     if (response.statusCode == 401) {
       if (await _handle401()) {
         _logRequest('GET', endpoint);
         final sw2 = Stopwatch()..start();
-        response = await http.get(url, headers: _getHeaders());
+        response = await http
+            .get(url, headers: _getHeaders())
+            .timeout(_receiveTimeout);
         sw2.stop();
         _logResponse('GET', endpoint, response, sw2.elapsedMilliseconds);
       }
@@ -125,14 +134,18 @@ class ApiService {
     final url = Uri.parse('$baseUrl$endpoint');
     _logRequest('POST', endpoint, body: body);
     final sw = Stopwatch()..start();
-    var response = await http.post(url, headers: _getHeaders(), body: jsonEncode(body));
+    var response = await http
+        .post(url, headers: _getHeaders(), body: jsonEncode(body))
+        .timeout(_receiveTimeout);
     sw.stop();
     _logResponse('POST', endpoint, response, sw.elapsedMilliseconds);
     if (response.statusCode == 401) {
       if (await _handle401()) {
         _logRequest('POST', endpoint, body: body);
         final sw2 = Stopwatch()..start();
-        response = await http.post(url, headers: _getHeaders(), body: jsonEncode(body));
+        response = await http
+            .post(url, headers: _getHeaders(), body: jsonEncode(body))
+            .timeout(_receiveTimeout);
         sw2.stop();
         _logResponse('POST', endpoint, response, sw2.elapsedMilliseconds);
       }
@@ -145,14 +158,18 @@ class ApiService {
     final url = Uri.parse('$baseUrl$endpoint');
     _logRequest('PUT', endpoint, body: body);
     final sw = Stopwatch()..start();
-    var response = await http.put(url, headers: _getHeaders(), body: jsonEncode(body));
+    var response = await http
+        .put(url, headers: _getHeaders(), body: jsonEncode(body))
+        .timeout(_receiveTimeout);
     sw.stop();
     _logResponse('PUT', endpoint, response, sw.elapsedMilliseconds);
     if (response.statusCode == 401) {
       if (await _handle401()) {
         _logRequest('PUT', endpoint, body: body);
         final sw2 = Stopwatch()..start();
-        response = await http.put(url, headers: _getHeaders(), body: jsonEncode(body));
+        response = await http
+            .put(url, headers: _getHeaders(), body: jsonEncode(body))
+            .timeout(_receiveTimeout);
         sw2.stop();
         _logResponse('PUT', endpoint, response, sw2.elapsedMilliseconds);
       }
@@ -165,14 +182,18 @@ class ApiService {
     final url = Uri.parse('$baseUrl$endpoint');
     _logRequest('DELETE', endpoint);
     final sw = Stopwatch()..start();
-    var response = await http.delete(url, headers: _getHeaders());
+    var response = await http
+        .delete(url, headers: _getHeaders())
+        .timeout(_receiveTimeout);
     sw.stop();
     _logResponse('DELETE', endpoint, response, sw.elapsedMilliseconds);
     if (response.statusCode == 401) {
       if (await _handle401()) {
         _logRequest('DELETE', endpoint);
         final sw2 = Stopwatch()..start();
-        response = await http.delete(url, headers: _getHeaders());
+        response = await http
+            .delete(url, headers: _getHeaders())
+            .timeout(_receiveTimeout);
         sw2.stop();
         _logResponse('DELETE', endpoint, response, sw2.elapsedMilliseconds);
       }
@@ -185,14 +206,18 @@ class ApiService {
     final url = Uri.parse('$baseUrl$endpoint');
     _logRequest('PATCH', endpoint, body: body);
     final sw = Stopwatch()..start();
-    var response = await http.patch(url, headers: _getHeaders(), body: jsonEncode(body));
+    var response = await http
+        .patch(url, headers: _getHeaders(), body: jsonEncode(body))
+        .timeout(_receiveTimeout);
     sw.stop();
     _logResponse('PATCH', endpoint, response, sw.elapsedMilliseconds);
     if (response.statusCode == 401) {
       if (await _handle401()) {
         _logRequest('PATCH', endpoint, body: body);
         final sw2 = Stopwatch()..start();
-        response = await http.patch(url, headers: _getHeaders(), body: jsonEncode(body));
+        response = await http
+            .patch(url, headers: _getHeaders(), body: jsonEncode(body))
+            .timeout(_receiveTimeout);
         sw2.stop();
         _logResponse('PATCH', endpoint, response, sw2.elapsedMilliseconds);
       }
@@ -207,6 +232,7 @@ class ApiService {
     String method = 'POST',
     String fieldName = 'image',
     Map<String, String>? fields,
+    Duration? timeout,
   }) async {
     final url = Uri.parse('$baseUrl$endpoint');
     final token = SharedPrefs.getToken();
@@ -220,8 +246,10 @@ class ApiService {
     request.files.add(await http.MultipartFile.fromPath(fieldName, file.path));
     _logRequest('UPLOAD ($method)', endpoint, body: {'field': fieldName, 'file': file.path, 'fields': fields});
     final sw = Stopwatch()..start();
-    final streamedResponse = await request.send();
-    final response = await http.Response.fromStream(streamedResponse);
+    final effectiveTimeout = timeout ?? _uploadTimeout;
+    final streamedResponse = await request.send().timeout(effectiveTimeout);
+    final response = await http.Response.fromStream(streamedResponse)
+        .timeout(effectiveTimeout);
     sw.stop();
     _logResponse('UPLOAD ($method)', endpoint, response, sw.elapsedMilliseconds);
     return response;
@@ -243,6 +271,23 @@ class ApiService {
     }
   }
 
+  /// Friendly message for network/timeout failures (2G/3G).
+  static String friendlyError(Object e) {
+    if (e is TimeoutException) {
+      return 'Network is slow. Please try again.';
+    }
+    final msg = e.toString();
+    if (msg.contains('SocketException') ||
+        msg.contains('Connection refused') ||
+        msg.contains('Connection reset')) {
+      return 'No internet connection. Check your network and retry.';
+    }
+    if (msg.contains('Exception: ')) {
+      return msg.replaceFirst('Exception: ', '');
+    }
+    return msg;
+  }
+
   // Refresh Token Request
   static Future<bool> refreshAccessToken() async {
     final refreshToken = SharedPrefs.getRefreshToken();
@@ -256,7 +301,7 @@ class ApiService {
         url,
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({"refreshToken": refreshToken}),
-      );
+      ).timeout(_receiveTimeout);
       sw.stop();
       _logResponse('REFRESH', ApiEndpoints.refreshAccessToken, response, sw.elapsedMilliseconds);
 
