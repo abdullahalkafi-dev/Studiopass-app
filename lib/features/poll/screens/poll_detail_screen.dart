@@ -7,11 +7,15 @@ import 'package:studiopass/features/profile/controllers/profile_controller.dart'
 
 class PollDetailScreen extends StatelessWidget {
   final String pollId;
-  const PollDetailScreen({super.key, required this.pollId});
+  final String? controllerTag;
+  const PollDetailScreen({super.key, required this.pollId, this.controllerTag});
 
   @override
   Widget build(BuildContext context) {
-    final controller = Get.put(PollController());
+    // Use the same controller instance as the source screen if tag is provided
+    final controller = controllerTag != null
+        ? Get.find<PollController>(tag: controllerTag)
+        : Get.put(PollController());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       controller.fetchPollById(pollId);
     });
@@ -106,81 +110,109 @@ class PollDetailScreen extends StatelessWidget {
                 final pct = poll.totalVotes > 0
                     ? (optionVotes / poll.totalVotes * 100).round()
                     : 0;
-                return GestureDetector(
-                  onTap: (poll.isActive &&
-                          !poll.isExpired &&
-                          !controller.votedPollIds.contains(poll.id) &&
-                          !controller.isVoting.value)
-                      ? () => controller.votePoll(poll.id, index)
-                      : null,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: theme.cardTheme.color ?? theme.scaffoldBackgroundColor,
+                final hasVoted = controller.votedPollIds.contains(poll.id);
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: (poll.isActive &&
+                              !poll.isExpired &&
+                              !hasVoted &&
+                              !controller.isVoting.value)
+                          ? () => controller.votePoll(poll.id, index)
+                          : null,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: theme.dividerColor.withOpacity(0.5)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                optionLabel,
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: theme.textTheme.bodyLarge?.color),
-                              ),
-                            ),
-                            Text(
-                              '$pct%',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF00B2FF),
-                              ),
-                            ),
-                          ],
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: hasVoted
+                              ? const Color(0xFF00B2FF).withOpacity(0.08)
+                              : theme.cardTheme.color ?? theme.scaffoldBackgroundColor,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: hasVoted
+                                ? const Color(0xFF00B2FF).withOpacity(0.4)
+                                : theme.dividerColor.withOpacity(0.5),
+                          ),
                         ),
-                        if (optionImg != null && optionImg.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          GestureDetector(
-                            onTap: () {
-                              final imgUrl = ProfileController.resolveAvatarUrl(optionImg);
-                              FullScreenImageViewer.show(context, imageUrl: imgUrl);
-                            },
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Container(
-                                width: double.infinity,
-                                color: Colors.black.withOpacity(0.2),
-                                child: AspectRatio(
-                                  aspectRatio: 16 / 9,
-                                  child: Image.network(
-                                    ProfileController.resolveAvatarUrl(optionImg),
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      if (hasVoted) ...[
+                                        Icon(Icons.check_circle, size: 16, color: Colors.blue[700]),
+                                        const SizedBox(width: 8),
+                                      ],
+                                      Expanded(
+                                        child: Text(
+                                          optionLabel,
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: hasVoted ? FontWeight.w600 : FontWeight.w500,
+                                            color: theme.textTheme.bodyLarge?.color,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  '$pct%',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF00B2FF),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (optionImg != null && optionImg.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              GestureDetector(
+                                onTap: () {
+                                  final imgUrl = ProfileController.resolveAvatarUrl(optionImg);
+                                  FullScreenImageViewer.show(context, imageUrl: imgUrl);
+                                },
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Container(
+                                    width: double.infinity,
+                                    color: Colors.black.withOpacity(0.2),
+                                    child: AspectRatio(
+                                      aspectRatio: 16 / 9,
+                                      child: Image.network(
+                                        ProfileController.resolveAvatarUrl(optionImg),
+                                        fit: BoxFit.contain,
+                                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
+                            ],
+                            const SizedBox(height: 8),
+                            LinearProgressIndicator(
+                              value: poll.totalVotes > 0 ? optionVotes / poll.totalVotes : 0,
+                              backgroundColor: theme.dividerColor.withOpacity(0.3),
+                              color: const Color(0xFF00B2FF),
+                              minHeight: 8,
+                              borderRadius: BorderRadius.circular(4),
                             ),
-                          ),
-                        ],
-                        const SizedBox(height: 8),
-                        LinearProgressIndicator(
-                          value: poll.totalVotes > 0 ? optionVotes / poll.totalVotes : 0,
-                          backgroundColor: theme.dividerColor.withOpacity(0.3),
-                          color: const Color(0xFF00B2FF),
-                          minHeight: 8,
-                          borderRadius: BorderRadius.circular(4),
+                            const SizedBox(height: 6),
+                            Text(
+                              '$optionVotes votes',
+                              style: TextStyle(fontSize: 12, color: theme.textTheme.bodySmall?.color),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '$optionVotes votes',
-                          style: TextStyle(fontSize: 12, color: theme.textTheme.bodySmall?.color),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 );

@@ -29,6 +29,8 @@ abstract class AppRoutes {
   static const String challengeFastest = '/challenges/:id/fastest';
   static const String challengeQuestionOfDay = '/challenges/:id/question-of-day';
   static const String challengeResult = '/challenges/:id/result';
+  static const String myChallenges = '/my-challenges';
+  static const String challengeResultById = '/challenge-result/:id';
 
   // Listener Statements
   static const String statements = '/statements';

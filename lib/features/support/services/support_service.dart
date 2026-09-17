@@ -58,6 +58,32 @@ class SupportService {
     return [];
   }
 
+  Future<({SupportConversation? conversation, List<SupportMessage> messages})>
+      getConversationWithMessages(String conversationId) async {
+    try {
+      final response = await ApiService.get('/support/conversations/$conversationId/messages');
+      if (response.statusCode == 200) {
+        final body = jsonDecode(response.body);
+        if (body['data'] != null) {
+          final data = body['data'] as Map<String, dynamic>;
+          final convJson = data['conversation'];
+          final List raw = data['messages'] is List ? data['messages'] : [];
+          return (
+            conversation: convJson != null
+                ? SupportConversation.fromJson(Map<String, dynamic>.from(convJson))
+                : null,
+            messages: raw
+                .map((item) => SupportMessage.fromJson(Map<String, dynamic>.from(item)))
+                .toList(),
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('[SupportService] Error getting conversation messages: $e');
+    }
+    return (conversation: null, messages: <SupportMessage>[]);
+  }
+
   Future<SupportMessage?> sendMessage(String conversationId, String message, {dynamic imageFile}) async {
     try {
       final response = imageFile != null

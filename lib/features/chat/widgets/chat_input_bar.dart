@@ -33,8 +33,14 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
   int _recordDurationSeconds = 0;
   Timer? _recordTimer;
   String? _currentAudioPath;
-  double _dragDx = 0;
-  double _dragDy = 0;
+  double _dragX = 0;
+  double _dragY = 0;
+
+  // Listener-based hold gesture (WhatsApp-like, ~180ms, survives slides)
+  Timer? _holdStartTimer;
+  bool _pointerDown = false;
+  bool _releaseDuringStart = false;
+  Offset? _pointerDownGlobal;
 
   @override
   void initState() {
@@ -55,6 +61,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
   void dispose() {
     controller.messageController.removeListener(_onTextChanged);
     _recordTimer?.cancel();
+    _holdStartTimer?.cancel();
     _pulseController.dispose();
     try {
       _audioRecorder.dispose();
@@ -74,6 +81,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
   // --- Voice Note Recording Handlers ---
 
   Future<void> _startRecording() async {
+    if (_isRecording) return;
     try {
       // Silence any active voice note playback before recording
       await VoicePlaybackManager.instance.stopAll();
@@ -110,6 +118,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
 
       HapticFeedback.mediumImpact();
 
+      if (!mounted) return;
       setState(() {
         _isRecording = true;
         _isLocked = false;
@@ -125,8 +134,19 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
           });
         }
       });
+
+      // Finger already lifted while recorder was starting → finish now
+      if (_releaseDuringStart) {
+        _releaseDuringStart = false;
+        if (_isCancelling) {
+          await _cancelRecording();
+        } else {
+          await _stopAndSendRecording();
+        }
+      }
     } catch (e) {
       debugPrint('Error starting voice note recording: $e');
+      _releaseDuringStart = false;
       _resetRecordingState();
     }
   }
@@ -192,8 +212,9 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
         _isLocked = false;
         _isCancelling = false;
         _recordDurationSeconds = 0;
-        _dragDx = 0;
-        _dragDy = 0;
+        _dragX = 0;
+        _dragY = 0;
+        _releaseDuringStart = false;
       });
     }
   }
@@ -418,15 +439,18 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     );
   }
 
+  // WhatsApp-style gesture thresholds (logical px)
+  static const double _cancelThreshold = 72;
+  static const double _lockThreshold = 100;
+  static const double _maxCancelDrag = 120;
+  static const double _maxLockDrag = 140;
+
   // --- UI Builders ---
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColorScheme.of(context);
 
-    // Long-press lives ONLY on the trailing action button (mic/send), not the
-    // whole composer — so TextField long-press paste/selection still works.
-    // That button stays in the tree during unlocked recording (same key).
     return Container(
       padding: EdgeInsets.only(
         left: 12.w,
@@ -442,36 +466,507 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
           top: BorderSide(color: colors.border, width: 0.5),
         ),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      // Locked hands-free bar replaces the composer entirely.
+      // Unlocked recording keeps the SAME Stack so the long-press
+      // GestureDetector on the mic never unmounts mid-gesture.
+      child: _isRecording && _isLocked
+          ? _buildLockedRecordingBar(colors)
+          : _buildComposerStack(colors),
+    );
+  }
+
+  /// Stack: left content (text/recording HUD) + lock target + finger-tracked mic.
+  Widget _buildComposerStack(dynamic colors) {
+    final lockProgress = (_dragY.abs() / _lockThreshold).clamp(0.0, 1.0);
+    final cancelProgress = (_dragX.abs() / _cancelThreshold).clamp(0.0, 1.0);
+
+    return SizedBox(
+      height: 52.h,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          if (_isRecording && !_isLocked)
-            _buildPressAndHoldIndicator(colors)
-          else if (_isRecording && _isLocked)
-            _buildLockedRecordingBar(colors)
-          else
-            _buildStandardInputRow(context, colors),
+          // Left: normal input OR recording HUD (never owns the mic gesture)
+          Positioned.fill(
+            right: 56.w,
+            child: _isRecording
+                ? _buildRecordingHud(colors, cancelProgress)
+                : _buildInputContent(colors),
+          ),
+
+          // Lock pad above the mic (WhatsApp-style target) — never blocks hits
+          if (_isRecording)
+            Positioned(
+              right: 10.w,
+              bottom: 54.h,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: lockProgress.clamp(0.0, 1.0),
+                  child: Container(
+                    width: 40.w,
+                    height: 40.w,
+                    decoration: BoxDecoration(
+                      color: _isLocked
+                          ? Colors.green.withValues(alpha: 0.2)
+                          : colors.inputBackground,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: lockProgress > 0.85
+                            ? Colors.green
+                            : colors.border,
+                        width: 1.2,
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.lock_outline,
+                      size: 18.r,
+                      color: lockProgress > 0.85
+                          ? Colors.green
+                          : colors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          // Trash while sliding to cancel
+          if (_isRecording && cancelProgress > 0.35)
+            Positioned(
+              left: 8.w,
+              bottom: 8.h,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: cancelProgress,
+                  child: Icon(
+                    Icons.delete_outline,
+                    color: Colors.red,
+                    size: 22.r,
+                  ),
+                ),
+              ),
+            ),
+
+          // Mic / Send — ALWAYS in this slot. Listener (not long-press)
+          // so hold starts fast and continues outside the 48px circle.
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: Transform.translate(
+              offset: Offset(_dragX, _dragY),
+              child: Listener(
+                key: const ValueKey('chat_action_mic'),
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: _onMicPointerDown,
+                onPointerMove: _onMicPointerMove,
+                onPointerUp: _onMicPointerUp,
+                onPointerCancel: _onMicPointerCancel,
+                child: GestureDetector(
+                  // Tap still needed for the "hold mic" hint (quick tap)
+                  onTap: () {
+                    if (_isRecording || _pointerDown) return;
+                    Get.snackbar(
+                      'Voice Note',
+                      'Hold the mic to record. Slide left to cancel, up to lock.',
+                      duration: const Duration(seconds: 2),
+                      snackPosition: SnackPosition.BOTTOM,
+                    );
+                  },
+                  child: Padding(
+                    // Enlarge hit target around the 48px mic
+                    padding: EdgeInsets.all(6.w),
+                    child: _buildMicOrSendButton(colors),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  // Standard input row (Text field, Attach button, Send/Mic button)
-  Widget _buildStandardInputRow(BuildContext context, dynamic colors) {
+  void _onMicPointerDown(PointerDownEvent event) {
+    if (_isRecording || _isLocked || _hasText) return;
+    _pointerDown = true;
+    _releaseDuringStart = false;
+    _pointerDownGlobal = event.position;
+
+    // WhatsApp starts after a short hold (~180ms), not full 500ms long-press
+    _holdStartTimer?.cancel();
+    _holdStartTimer = Timer(const Duration(milliseconds: 180), () {
+      if (!_pointerDown || _isRecording || _hasText) return;
+      _startRecording();
+    });
+  }
+
+  void _onMicPointerMove(PointerMoveEvent event) {
+    if (!_pointerDown) return;
+    if (!_isRecording || _isLocked) return;
+
+    final origin = _pointerDownGlobal;
+    if (origin == null) return;
+    final dx = event.position.dx - origin.dx;
+    final dy = event.position.dy - origin.dy;
+
+    setState(() {
+      _dragX = dx.clamp(-_maxCancelDrag, 0.0);
+      _dragY = dy.clamp(-_maxLockDrag, 0.0);
+
+      final wasCancelling = _isCancelling;
+      _isCancelling = dx <= -_cancelThreshold;
+
+      if (_isCancelling && !wasCancelling) {
+        HapticFeedback.selectionClick();
+      }
+
+      if (!_isCancelling &&
+          dy <= -_lockThreshold &&
+          dy.abs() > dx.abs() * 1.2) {
+        _isLocked = true;
+        _isCancelling = false;
+        _dragX = 0;
+        _dragY = 0;
+        HapticFeedback.heavyImpact();
+      }
+    });
+  }
+
+  void _onMicPointerUp(PointerUpEvent event) {
+    _holdStartTimer?.cancel();
+    _pointerDown = false;
+    _pointerDownGlobal = null;
+
+    if (_isLocked) {
+      // Hands-free: finger lifted after lock — keep recording
+      if (mounted) {
+        setState(() {
+          _dragX = 0;
+          _dragY = 0;
+          _isCancelling = false;
+        });
+      }
+      return;
+    }
+
+    if (!_isRecording) {
+      // Still starting (async) — finish after start completes
+      _releaseDuringStart = true;
+      return;
+    }
+
+    if (_isCancelling) {
+      _cancelRecording();
+    } else {
+      _stopAndSendRecording();
+    }
+  }
+
+  void _onMicPointerCancel(PointerCancelEvent event) {
+    _holdStartTimer?.cancel();
+    _pointerDown = false;
+    _pointerDownGlobal = null;
+    if (_isRecording && !_isLocked) {
+      _cancelRecording();
+    } else {
+      _releaseDuringStart = false;
+    }
+  }
+
+  /// Left side when idle: emoji, stickers, attach, text field (no mic).
+  Widget _buildInputContent(dynamic colors) {
     return Row(
       children: [
         _buildEmojiButton(context, colors),
-        SizedBox(width: 6.w),
+        SizedBox(width: 4.w),
         _buildStickerButton(context, colors),
-        SizedBox(width: 6.w),
+        SizedBox(width: 4.w),
         _buildAttachButton(context, colors),
-        SizedBox(width: 8.w),
-        Expanded(
-          child: _buildTextField(colors),
-        ),
-        SizedBox(width: 8.w),
-        _buildActionMicOrSendButton(colors),
+        SizedBox(width: 6.w),
+        Expanded(child: _buildTextField(colors)),
       ],
+    );
+  }
+
+  /// Left side while holding to record: timer + slide hint (compact, no overflow).
+  Widget _buildRecordingHud(dynamic colors, double cancelProgress) {
+    return Container(
+      padding: EdgeInsets.only(left: 4.w, right: 8.w),
+      child: Row(
+        children: [
+          FadeTransition(
+            opacity: _pulseController,
+            child: Container(
+              width: 10.r,
+              height: 10.r,
+              decoration: const BoxDecoration(
+                color: Colors.red,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          SizedBox(width: 8.w),
+          Text(
+            _formatDuration(_recordDurationSeconds),
+            style: TextStyle(
+              color: colors.textPrimary,
+              fontWeight: FontWeight.w700,
+              fontSize: 14.sp,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          SizedBox(width: 10.w),
+          Expanded(
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 120),
+              opacity: (1 - cancelProgress).clamp(0.0, 1.0),
+              child: Text(
+                _dragY.abs() > 20 && !_isCancelling
+                    ? '↑ Lock'
+                    : '← Slide to cancel',
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+                style: TextStyle(
+                  color: colors.textSecondary,
+                  fontSize: 12.sp,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Hands-free locked recording bar (trash · timer · send).
+  Widget _buildLockedRecordingBar(dynamic colors) {
+    return SizedBox(
+      height: 48.h,
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: _cancelRecording,
+            child: Container(
+              width: 40.w,
+              height: 40.w,
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.delete, color: Colors.red, size: 20.r),
+            ),
+          ),
+          SizedBox(width: 10.w),
+          FadeTransition(
+            opacity: _pulseController,
+            child: Container(
+              width: 10.r,
+              height: 10.r,
+              decoration: const BoxDecoration(
+                color: Colors.red,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          SizedBox(width: 8.w),
+          Text(
+            _formatDuration(_recordDurationSeconds),
+            style: TextStyle(
+              color: colors.textPrimary,
+              fontWeight: FontWeight.w700,
+              fontSize: 15.sp,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          SizedBox(width: 8.w),
+          Expanded(
+            child: Text(
+              'Locked — recording',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: colors.textSecondary,
+                fontSize: 12.sp,
+              ),
+            ),
+          ),
+          GestureDetector(
+            onTap: _stopAndSendRecording,
+            child: Container(
+              width: 44.w,
+              height: 44.w,
+              decoration: const BoxDecoration(
+                color: Color(0xFF0084FE),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.send, color: Colors.white, size: 20.r),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Mic (or Send when text is present). Same key always.
+  Widget _buildMicOrSendButton(dynamic colors) {
+    if (_isRecording) {
+      final cancelColor = _isCancelling ? Colors.red : const Color(0xFF0084FE);
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        width: 48.w,
+        height: 48.w,
+        decoration: BoxDecoration(
+          color: cancelColor,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: cancelColor.withValues(alpha: 0.35),
+              blurRadius: 12,
+              spreadRadius: 1,
+            ),
+          ],
+        ),
+        child: Icon(
+          _isCancelling ? Icons.delete_outline : Icons.mic,
+          color: Colors.white,
+          size: 24.r,
+        ),
+      );
+    }
+
+    return Obx(() {
+      final isBusy = controller.isSending.value || controller.isCooldown.value;
+
+      if (_hasText) {
+        return AnimatedOpacity(
+          duration: const Duration(milliseconds: 200),
+          opacity: isBusy ? 0.55 : 1.0,
+          child: GestureDetector(
+            key: const ValueKey('chat_action_send'),
+            onTap: isBusy ? null : () => controller.sendMessage(),
+            child: Container(
+              width: 44.w,
+              height: 44.w,
+              decoration: const BoxDecoration(
+                color: Color(0xFF0084FE),
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: isBusy
+                    ? SizedBox(
+                        width: 18.r,
+                        height: 18.r,
+                        child: const CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Icon(Icons.send, color: Colors.white, size: 20.r),
+              ),
+            ),
+          ),
+        );
+      }
+
+      return Container(
+        width: 48.w,
+        height: 48.w,
+        decoration: const BoxDecoration(
+          color: Color(0xFF0084FE),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(Icons.mic, color: Colors.white, size: 24.r),
+      );
+    });
+  }
+
+  Widget _buildEmojiButton(BuildContext context, dynamic colors) {
+    return GestureDetector(
+      onTap: () => _showEmojiPicker(context, colors),
+      child: Container(
+        width: 36.w,
+        height: 36.w,
+        decoration: BoxDecoration(
+          color: colors.inputBackground,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          Icons.emoji_emotions_outlined,
+          color: colors.textSecondary,
+          size: 18.r,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStickerButton(BuildContext context, dynamic colors) {
+    return GestureDetector(
+      onTap: () => _showStickerPicker(context, colors),
+      child: Container(
+        width: 36.w,
+        height: 36.w,
+        decoration: BoxDecoration(
+          color: colors.inputBackground,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          Icons.sticky_note_2_outlined,
+          color: colors.textSecondary,
+          size: 18.r,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAttachButton(BuildContext context, dynamic colors) {
+    return GestureDetector(
+      onTap: () => _pickImage(context),
+      child: Container(
+        width: 36.w,
+        height: 36.w,
+        decoration: BoxDecoration(
+          color: colors.inputBackground,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          Icons.attach_file,
+          color: colors.textSecondary,
+          size: 18.r,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTextField(dynamic colors) {
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.inputBackground,
+        borderRadius: BorderRadius.circular(24.r),
+      ),
+      child: TextField(
+        controller: controller.messageController,
+        style: TextStyle(
+          color: colors.textPrimary,
+          fontSize: 14.sp,
+        ),
+        decoration: InputDecoration(
+          hintText: 'Type a message...',
+          hintStyle: TextStyle(
+            color: colors.textSecondary,
+            fontSize: 14.sp,
+          ),
+          border: InputBorder.none,
+          isDense: true,
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: 14.w,
+            vertical: 10.h,
+          ),
+        ),
+        onSubmitted: (_) {
+          if (!controller.isSending.value && !controller.isCooldown.value) {
+            controller.sendMessage();
+          }
+        },
+      ),
     );
   }
 
@@ -602,381 +1097,5 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
         );
       },
     );
-  }
-
-  Widget _buildEmojiButton(BuildContext context, dynamic colors) {
-    return GestureDetector(
-      onTap: () => _showEmojiPicker(context, colors),
-      child: Container(
-        width: 40.w,
-        height: 40.w,
-        decoration: BoxDecoration(
-          color: colors.inputBackground,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          Icons.emoji_emotions_outlined,
-          color: colors.textSecondary,
-          size: 20.r,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStickerButton(BuildContext context, dynamic colors) {
-    return GestureDetector(
-      onTap: () => _showStickerPicker(context, colors),
-      child: Container(
-        width: 40.w,
-        height: 40.w,
-        decoration: BoxDecoration(
-          color: colors.inputBackground,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          Icons.sticky_note_2_outlined,
-          color: colors.textSecondary,
-          size: 20.r,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAttachButton(BuildContext context, dynamic colors) {
-    return GestureDetector(
-      onTap: () => _pickImage(context),
-      child: Container(
-        width: 40.w,
-        height: 40.w,
-        decoration: BoxDecoration(
-          color: colors.inputBackground,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          Icons.attach_file,
-          color: colors.textSecondary,
-          size: 20.r,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTextField(dynamic colors) {
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.inputBackground,
-        borderRadius: BorderRadius.circular(24.r),
-      ),
-      child: TextField(
-        controller: controller.messageController,
-        style: TextStyle(
-          color: colors.textPrimary,
-          fontSize: 14.sp,
-        ),
-        decoration: InputDecoration(
-          hintText: 'Type a message...',
-          hintStyle: TextStyle(
-            color: colors.textSecondary,
-            fontSize: 14.sp,
-          ),
-          border: InputBorder.none,
-          contentPadding: EdgeInsets.symmetric(
-            horizontal: 16.w,
-            vertical: 10.h,
-          ),
-        ),
-        onSubmitted: (_) {
-          if (!controller.isSending.value && !controller.isCooldown.value) {
-            controller.sendMessage();
-          }
-        },
-      ),
-    );
-  }
-
-  // Press-and-Hold active recording row (WhatsApp-style)
-  Widget _buildPressAndHoldIndicator(dynamic colors) {
-    final cancelProgress = (_dragDx.abs() / 80.0).clamp(0.0, 1.0);
-    final lockProgress = (_dragDy.abs() / 120.0).clamp(0.0, 1.0);
-    final cancelColor = Color.lerp(
-      colors.textSecondary,
-      Colors.red,
-      _isCancelling ? 1 : cancelProgress * 0.6,
-    )!;
-
-    return Container(
-      height: 56.h,
-      padding: EdgeInsets.symmetric(horizontal: 12.w),
-      child: Row(
-        children: [
-          // Pulsing red recording dot
-          FadeTransition(
-            opacity: _pulseController,
-            child: Container(
-              width: 12.r,
-              height: 12.r,
-              decoration: const BoxDecoration(
-                color: Colors.red,
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          SizedBox(width: 8.w),
-          Text(
-            _formatDuration(_recordDurationSeconds),
-            style: TextStyle(
-              color: colors.textPrimary,
-              fontWeight: FontWeight.w700,
-              fontSize: 14.sp,
-            ),
-          ),
-          SizedBox(width: 6.w),
-          Text(
-            'Release to send',
-            style: TextStyle(
-              color: colors.textSecondary,
-              fontSize: 11.sp,
-            ),
-          ),
-          const Spacer(),
-          // Slide-up lock hint (fades in as user drags up)
-          Opacity(
-            opacity: lockProgress,
-            child: Icon(
-              Icons.lock_outline,
-              size: 16.r,
-              color: colors.textSecondary,
-            ),
-          ),
-          SizedBox(width: 8.w),
-          // Slide-to-cancel — tracks finger
-          AnimatedSlide(
-            duration: const Duration(milliseconds: 80),
-            offset: Offset((-_dragDx.clamp(-80, 0)) / 80, 0),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  _isCancelling ? Icons.delete_outline : Icons.chevron_left,
-                  color: cancelColor,
-                  size: 18.r,
-                ),
-                SizedBox(width: 4.w),
-                AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 120),
-                  style: TextStyle(
-                    color: cancelColor,
-                    fontSize: 13.sp,
-                    fontWeight: _isCancelling ? FontWeight.w700 : FontWeight.normal,
-                  ),
-                  child: Text(_isCancelling ? 'Cancel' : 'Slide to cancel'),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(width: 12.w),
-          _buildActionMicOrSendButton(colors),
-        ],
-      ),
-    );
-  }
-
-  // Hands-free locked recording bar (Trash button, Timer, Send button)
-  Widget _buildLockedRecordingBar(dynamic colors) {
-    return Container(
-      height: 48.h,
-      padding: EdgeInsets.symmetric(horizontal: 8.w),
-      child: Row(
-        children: [
-          // Delete / Discard Button
-          GestureDetector(
-            onTap: _cancelRecording,
-            child: Container(
-              width: 40.w,
-              height: 40.w,
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.delete,
-                color: Colors.red,
-                size: 20.r,
-              ),
-            ),
-          ),
-          SizedBox(width: 12.w),
-
-          // Live Timer & Wave animation
-          FadeTransition(
-            opacity: _pulseController,
-            child: Container(
-              width: 10.r,
-              height: 10.r,
-              decoration: const BoxDecoration(
-                color: Colors.red,
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          SizedBox(width: 8.w),
-          Text(
-            _formatDuration(_recordDurationSeconds),
-            style: TextStyle(
-              color: colors.textPrimary,
-              fontWeight: FontWeight.w700,
-              fontSize: 15.sp,
-            ),
-          ),
-          SizedBox(width: 8.w),
-          Text(
-            'Recording voice note...',
-            style: TextStyle(
-              color: colors.textSecondary,
-              fontSize: 12.sp,
-            ),
-          ),
-          const Spacer(),
-
-          // Send Voice Note Button
-          GestureDetector(
-            onTap: _stopAndSendRecording,
-            child: Container(
-              width: 44.w,
-              height: 44.w,
-              decoration: const BoxDecoration(
-                color: Color(0xFF0084FE),
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.send,
-                  color: Colors.white,
-                  size: 20.r,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Dynamic Mic or Send Action Button with Gestures
-  Widget _buildActionMicOrSendButton(dynamic colors) {
-    return Obx(() {
-      final isBusy = controller.isSending.value || controller.isCooldown.value;
-
-      if (_hasText && !_isRecording) {
-        // Send Button when text is present
-        return GestureDetector(
-          key: const ValueKey('chat_action_send'),
-          onTap: isBusy ? null : () => controller.sendMessage(),
-          child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 200),
-            opacity: isBusy ? 0.55 : 1.0,
-            child: Container(
-              width: 44.w,
-              height: 44.w,
-              decoration: const BoxDecoration(
-                color: Color(0xFF0084FE),
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: isBusy
-                    ? SizedBox(
-                        width: 18.r,
-                        height: 18.r,
-                        child: const CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Icon(
-                        Icons.send,
-                        color: Colors.white,
-                        size: 20.r,
-                      ),
-              ),
-            ),
-          ),
-        );
-      }
-
-      // Mic — long-press gesture stays on THIS widget (same key during recording)
-      return GestureDetector(
-        key: const ValueKey('chat_action_mic'),
-        onLongPressStart: (_) {
-          if (_isRecording || _hasText) return;
-          _startRecording();
-        },
-        onLongPressMoveUpdate: (details) {
-          if (!_isRecording || _isLocked) return;
-          final offset = details.offsetFromOrigin;
-          setState(() {
-            _dragDx = offset.dx;
-            _dragDy = offset.dy;
-            _isCancelling = offset.dx <= -80;
-            // Lock only with clear upward drag (not slight drift)
-            if (offset.dy <= -120 && offset.dy.abs() > offset.dx.abs()) {
-              _isLocked = true;
-              _isCancelling = false;
-              HapticFeedback.heavyImpact();
-            }
-          });
-        },
-        onLongPressEnd: (_) {
-          if (!_isRecording) return;
-          if (_isLocked) return;
-          if (_isCancelling) {
-            _cancelRecording();
-          } else {
-            _stopAndSendRecording();
-          }
-        },
-        onLongPressCancel: () {
-          if (_isRecording && !_isLocked) {
-            _cancelRecording();
-          }
-        },
-        onTap: () {
-          if (_isRecording) return;
-          Get.snackbar(
-            'Voice Note',
-            'Press and hold the mic, then release to send.',
-            duration: const Duration(seconds: 2),
-            snackPosition: SnackPosition.BOTTOM,
-          );
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          width: _isRecording ? 52.w : 44.w,
-          height: _isRecording ? 52.w : 44.w,
-          decoration: BoxDecoration(
-            color: _isRecording
-                ? (_isCancelling ? Colors.red : const Color(0xFF0084FE))
-                : const Color(0xFF0084FE),
-            shape: BoxShape.circle,
-            boxShadow: _isRecording
-                ? [
-                    BoxShadow(
-                      color: (_isCancelling ? Colors.red : const Color(0xFF0084FE))
-                          .withValues(alpha: 0.35),
-                      blurRadius: 12,
-                      spreadRadius: 2,
-                    ),
-                  ]
-                : null,
-          ),
-          child: Center(
-            child: Icon(
-              _isRecording ? Icons.mic : Icons.mic,
-              color: Colors.white,
-              size: _isRecording ? 24.r : 22.r,
-            ),
-          ),
-        ),
-      );
-    });
   }
 }

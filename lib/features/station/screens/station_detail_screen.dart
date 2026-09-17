@@ -502,7 +502,7 @@ class StationDetailScreen extends StatelessWidget {
                               colors: colors,
                               isActive: true,
                               onVote: (optionIndex) => pollController.votePoll(poll.id, optionIndex),
-                              onTap: () => Get.to(() => PollDetailScreen(pollId: poll.id)),
+                              onTap: () => Get.to(() => PollDetailScreen(pollId: poll.id, controllerTag: 'station_polls')),
                             )),
 
                             SizedBox(height: 24.h),
@@ -631,6 +631,9 @@ class StationDetailScreen extends StatelessWidget {
     required Function(int)? onVote,
     required VoidCallback onTap,
   }) {
+    final pollModel = poll as PollModel;
+    final hasVoted = pollModel.isVotedByMe;
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -684,7 +687,7 @@ class StationDetailScreen extends StatelessWidget {
             ),
             SizedBox(height: 10.h),
 
-            // Options with progress bars
+            // Options as distinct buttons
             ...List.generate(poll.options.length, (index) {
               final option = poll.options[index];
               final optionLabel = _getOptionLabel(option);
@@ -693,63 +696,91 @@ class StationDetailScreen extends StatelessWidget {
               final pct = poll.totalVotes > 0
                   ? (optionVotes / poll.totalVotes * 100).round()
                   : 0;
-              return GestureDetector(
-                onTap: isActive && onVote != null
-                    ? () => onVote(index)
-                    : null,
-                child: Container(
-                  margin: EdgeInsets.only(bottom: 6.h),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              return Padding(
+                padding: EdgeInsets.only(bottom: 8.h),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: (isActive && onVote != null && !hasVoted)
+                        ? () => onVote(index)
+                        : null,
+                    borderRadius: BorderRadius.circular(10.r),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+                      decoration: BoxDecoration(
+                        color: hasVoted
+                            ? AppColors.primary.withOpacity(0.08)
+                            : colors.background,
+                        borderRadius: BorderRadius.circular(10.r),
+                        border: Border.all(
+                          color: hasVoted
+                              ? AppColors.primary.withOpacity(0.4)
+                              : colors.border.withOpacity(0.6),
+                          width: 1,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    optionLabel,
-                                    style: TextStyle(
-                                      fontSize: 12.sp,
-                                      color: colors.textPrimary,
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    if (hasVoted) ...[
+                                      Icon(
+                                        Icons.check_circle,
+                                        size: 14.r,
+                                        color: AppColors.primary,
+                                      ),
+                                      SizedBox(width: 6.w),
+                                    ],
+                                    Flexible(
+                                      child: Text(
+                                        optionLabel,
+                                        style: TextStyle(
+                                          fontSize: 12.sp,
+                                          fontWeight: hasVoted ? FontWeight.w600 : FontWeight.w500,
+                                          color: colors.textPrimary,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                    if (optionImg != null && optionImg.isNotEmpty) ...[
+                                      SizedBox(width: 4.w),
+                                      Icon(
+                                        Icons.image_outlined,
+                                        size: 14.r,
+                                        color: AppColors.primary,
+                                      ),
+                                    ],
+                                  ],
                                 ),
-                                if (optionImg != null && optionImg.isNotEmpty) ...[
-                                  SizedBox(width: 4.w),
-                                  Icon(
-                                    Icons.image_outlined,
-                                    size: 14.r,
-                                    color: AppColors.primary,
-                                  ),
-                                ],
-                              ],
-                            ),
+                              ),
+                              Text(
+                                '$pct%',
+                                style: TextStyle(
+                                  fontSize: 12.sp,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            '$pct%',
-                            style: TextStyle(
-                              fontSize: 12.sp,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primary,
-                            ),
+                          SizedBox(height: 6.h),
+                          LinearProgressIndicator(
+                            value: poll.totalVotes > 0
+                                ? optionVotes / poll.totalVotes
+                                : 0,
+                            backgroundColor: colors.border.withOpacity(0.3),
+                            color: AppColors.primary,
+                            minHeight: 6.h,
+                            borderRadius: BorderRadius.circular(3.r),
                           ),
                         ],
                       ),
-                      SizedBox(height: 4.h),
-                      LinearProgressIndicator(
-                        value: poll.totalVotes > 0
-                            ? optionVotes / poll.totalVotes
-                            : 0,
-                        backgroundColor: Colors.grey[200],
-                        color: AppColors.primary,
-                        minHeight: 6.h,
-                        borderRadius: BorderRadius.circular(3.r),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               );
@@ -767,7 +798,22 @@ class StationDetailScreen extends StatelessWidget {
                   style: TextStyle(fontSize: 11.sp, color: colors.textSecondary),
                 ),
                 const Spacer(),
-                if (isActive)
+                if (hasVoted)
+                  Row(
+                    children: [
+                      Icon(Icons.check_circle, size: 12, color: AppColors.primary),
+                      SizedBox(width: 4.w),
+                      Text(
+                        'Voted',
+                        style: TextStyle(
+                          fontSize: 11.sp,
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  )
+                else
                   Text(
                     'Tap to vote',
                     style: TextStyle(
@@ -775,15 +821,21 @@ class StationDetailScreen extends StatelessWidget {
                       color: AppColors.primary,
                       fontWeight: FontWeight.w600,
                     ),
-                  )
-                else
-                  Text(
-                    'View results',
-                    style: TextStyle(
-                      fontSize: 11.sp,
-                      color: colors.textSecondary,
-                    ),
                   ),
+                SizedBox(width: 6.w),
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 3.h),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    border: Border.all(color: AppColors.primary, width: 1),
+                    borderRadius: BorderRadius.circular(6.r),
+                  ),
+                  child: Icon(
+                    Icons.open_in_new_rounded,
+                    size: 12.sp,
+                    color: AppColors.primary,
+                  ),
+                ),
               ],
             ),
           ],

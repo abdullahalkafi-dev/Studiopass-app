@@ -1,12 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+import 'package:studiopass/core/services/deep_link_router.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import '../controllers/notification_controller.dart';
 import '../models/notification_model.dart';
 
-class NotificationScreen extends StatelessWidget {
+class NotificationScreen extends StatefulWidget {
   const NotificationScreen({super.key});
+
+  @override
+  State<NotificationScreen> createState() => _NotificationScreenState();
+}
+
+class _NotificationScreenState extends State<NotificationScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final controller = Get.isRegistered<NotificationController>()
+          ? Get.find<NotificationController>()
+          : Get.put(NotificationController());
+      controller.ensureListLoaded();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +152,10 @@ class NotificationScreen extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => controller.markAsRead(notification.id),
+        onTap: () {
+          controller.markAsRead(notification.id);
+          DeepLinkRouter.openFromData(notification.data);
+        },
         borderRadius: BorderRadius.circular(14.r),
         child: Container(
           padding: EdgeInsets.all(14.r),

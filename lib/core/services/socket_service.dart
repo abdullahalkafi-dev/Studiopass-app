@@ -39,6 +39,9 @@ class SocketService {
   /// Track current station room for reconnect rejoin
   static String? _currentStationId;
 
+  /// True while the first handshake is in flight (prevents dispose-flap)
+  static bool _isConnecting = false;
+
   static Stream<Map<String, dynamic>> get onNewMessage => _messageController.stream;
   static Stream<Map<String, dynamic>> get onNewUserMessage => _userMessageController.stream;
   static Stream<Map<String, dynamic>> get onShowStarted => _showStartedController.stream;
@@ -69,14 +72,22 @@ class SocketService {
     }
 
     if (_socket != null) {
-      // If socket exists but is disconnected, dispose and recreate
-      if (!(_socket!.connected)) {
-        debugPrint('[Socket] Socket exists but disconnected, recreating...');
-        _socket?.dispose();
-        _socket = null;
-      } else {
-        debugPrint('[Socket] Socket already connected (id: ${_socket!.id}), skipping');
+      // Live or mid-handshake — never dispose (that caused connect→drop→reconnect)
+      if (_socket!.connected || _isConnecting) {
+        debugPrint('[Socket] Already connected/connecting — skip');
         return;
+      }
+      // Exists but dropped: try manager reconnect first; only rebuild if that fails
+      debugPrint('[Socket] Socket exists but disconnected — reconnecting');
+      try {
+        _socket!.connect();
+        return;
+      } catch (e) {
+        debugPrint('[Socket] Reconnect failed, recreating: $e');
+        try {
+          _socket?.dispose();
+        } catch (_) {}
+        _socket = null;
       }
     }
 
@@ -89,6 +100,7 @@ class SocketService {
     final url = _baseUrl;
     debugPrint('[Socket] Connecting to: $url');
 
+    _isConnecting = true;
     _socket = io.io(
       url,
       io.OptionBuilder()
@@ -103,6 +115,7 @@ class SocketService {
     );
 
     _socket!.onConnect((_) {
+      _isConnecting = false;
       debugPrint('[Socket] Connected: ${_socket!.id}');
       _startPing();
 
@@ -114,11 +127,13 @@ class SocketService {
     });
 
     _socket!.onDisconnect((reason) {
+      _isConnecting = false;
       debugPrint('[Socket] Disconnected: $reason');
       _stopPing();
     });
 
     _socket!.onConnectError((error) {
+      _isConnecting = false;
       debugPrint('[Socket] Connection error: $error');
     });
 
@@ -134,6 +149,7 @@ class SocketService {
     });
 
     _socket!.onReconnect((_) {
+      _isConnecting = false;
       debugPrint('[Socket] Reconnected: ${_socket!.id}');
       // onConnect already handles rejoin-station on reconnect
     });
@@ -314,6 +330,7 @@ class SocketService {
   static void disconnect() {
     debugPrint('[Socket] Disconnecting');
     _stopPing();
+    _isConnecting = false;
     _currentStationId = null;
     _socket?.disconnect();
     _socket?.dispose();

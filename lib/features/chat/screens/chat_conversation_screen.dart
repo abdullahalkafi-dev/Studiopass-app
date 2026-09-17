@@ -158,7 +158,7 @@ class ChatConversationScreen extends GetView<ChatController> {
             }
             final isShowActive = ShowService.to.isActive.value;
             return GestureDetector(
-              onTap: isShowActive ? () => _initiateCall(stationId, stationName, rawLogo) : null,
+              onTap: isShowActive ? () => _initiateCall(stationId, stationName, rawLogo, isActive) : null,
               child: Icon(
                 Icons.phone,
                 color: isShowActive ? colors.textPrimary : colors.textSecondary.withValues(alpha: 0.4),
@@ -200,7 +200,7 @@ class ChatConversationScreen extends GetView<ChatController> {
     return null;
   }
 
-  Future<void> _initiateCall(String stationId, String stationDisplayName, [String? stationLogo]) async {
+  Future<void> _initiateCall(String stationId, String stationDisplayName, [String? stationLogo, bool isActive = false]) async {
     if (ShowService.to.isChannel.value) return;
 
     if (!ShowService.to.isActive.value) {
@@ -228,7 +228,8 @@ class ChatConversationScreen extends GetView<ChatController> {
       stationDisplayName: stationDisplayName,
       activeShowName: showName,
       stationLogoUrl: stationLogo,
-      onRetry: () => _initiateCall(stationId, stationDisplayName, stationLogo),
+      isActive: isActive,
+      onRetry: () => _initiateCall(stationId, stationDisplayName, stationLogo, isActive),
     );
 
     CustomProgressDialog.hide();

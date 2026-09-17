@@ -14,15 +14,24 @@ class NotificationController extends GetxController {
   final RxInt unreadCount = 0.obs;
 
   StreamSubscription? _socketSubscription;
+  bool _listLoadedOnce = false;
 
   @override
   void onInit() {
     super.onInit();
     if (SharedPrefs.isLoggedIn()) {
+      // Home only needs the badge — full list loads when Notifications opens
       fetchUnreadCount();
-      fetchNotifications();
       _listenToSocketNotifications();
     }
+  }
+
+  /// Load the full list on first open of the Notifications screen.
+  void ensureListLoaded({bool force = false}) {
+    if (!SharedPrefs.isLoggedIn()) return;
+    if (!force && _listLoadedOnce && notifications.isNotEmpty) return;
+    _listLoadedOnce = true;
+    fetchNotifications(isRefresh: force);
   }
 
   @override

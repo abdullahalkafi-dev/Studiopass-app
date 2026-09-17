@@ -77,6 +77,7 @@ class ApiEndpoints {
   static String challengeById(String id) => '/challenge/$id';
   static String challengeParticipate(String id) => '/challenge/$id/participate';
   static String challengeResult(String id) => '/challenge/$id/result';
+  static const String myChallengeParticipations = '/challenge/my-participations';
 
   // Channel Polls
   static const String channelPolls = '/channel-poll';

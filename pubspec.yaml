@@ -59,6 +59,7 @@ dependencies:
   gal: ^2.3.0
   mobile_scanner: ^6.0.4
   audioplayers: ^6.1.0
+  audio_session: ^0.1.21
   video_player: ^2.9.2
   record: ^6.1.2
   path_provider: ^2.1.4

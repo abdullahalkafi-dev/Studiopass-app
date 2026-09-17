@@ -108,9 +108,22 @@ class CallQueueScreen extends GetView<CallController> {
                     style: TextStyle(color: colors.textSecondary, fontSize: 14.sp),
                   ),
                   SizedBox(height: 8.h),
-                  Text(
-                    controller.stationName.value,
-                    style: TextStyle(color: colors.textPrimary, fontSize: 22.sp, fontWeight: FontWeight.bold),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        controller.stationName.value,
+                        style: TextStyle(color: colors.textPrimary, fontSize: 22.sp, fontWeight: FontWeight.bold),
+                      ),
+                      if (controller.isStationActive.value) ...[
+                        SizedBox(width: 6.w),
+                        Icon(
+                          Icons.verified,
+                          color: AppColors.primary,
+                          size: 20.sp,
+                        ),
+                      ],
+                    ],
                   ),
                   SizedBox(height: 4.h),
                   Text(

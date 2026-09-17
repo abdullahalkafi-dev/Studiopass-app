@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
+import 'package:studiopass/core/theme/app_colors.dart';
 import '../controllers/call_controller.dart';
 
 /// Persistent call bar shown at the top of the screen during an active or queued call.
@@ -81,17 +82,31 @@ class CallBar extends GetView<CallController> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      controller.stationName.value.isNotEmpty
-                          ? controller.stationName.value
-                          : 'StudioPass Station',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13.5.sp,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            controller.stationName.value.isNotEmpty
+                                ? controller.stationName.value
+                                : 'StudioPass Station',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13.5.sp,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (controller.isStationActive.value) ...[
+                          SizedBox(width: 4.w),
+                          Icon(
+                            Icons.verified,
+                            color: AppColors.primary,
+                            size: 14.sp,
+                          ),
+                        ],
+                      ],
                     ),
                     Text(
                       subtitleText,

@@ -4,6 +4,7 @@ import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/core/widgets/custom_progress_dialog.dart';
 import 'package:studiopass/core/services/api_service.dart';
 import 'package:studiopass/core/services/notification_service.dart';
+import 'package:studiopass/core/services/deep_link_router.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
 
@@ -97,6 +98,10 @@ class OtpController extends GetxController {
           await Future.delayed(const Duration(milliseconds: 1500));
           Get.back(); // Hide success
           Get.offAllNamed(AppRoutes.main);
+          // Open any deep link queued before login
+          Future.delayed(const Duration(milliseconds: 400), () {
+            DeepLinkRouter.consumePending();
+          });
         } else {
           Get.back();
           _showError(data['message'] ?? "Verification failed");

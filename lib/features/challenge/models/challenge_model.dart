@@ -9,6 +9,10 @@ class ChallengeModel {
   final String startTime;
   final DateTime endDate;
   final String endTime;
+  /// Exact UTC instants when backend provides them (preferred).
+  final DateTime? startsAt;
+  final DateTime? endsAt;
+  final bool hasParticipated;
   final List<ChallengeQuestion> questions;
   final String status;
   final String billingMode;
@@ -34,6 +38,9 @@ class ChallengeModel {
     required this.startTime,
     required this.endDate,
     required this.endTime,
+    this.startsAt,
+    this.endsAt,
+    this.hasParticipated = false,
     required this.questions,
     required this.status,
     required this.billingMode,
@@ -51,6 +58,37 @@ class ChallengeModel {
 
   bool get isActive => status == 'active';
   bool get isCompleted => status == 'completed';
+
+  ChallengeModel copyWith({bool? hasParticipated, int? totalParticipants}) {
+    return ChallengeModel(
+      id: id,
+      stationId: stationId,
+      title: title,
+      type: type,
+      description: description,
+      instructions: instructions,
+      startDate: startDate,
+      startTime: startTime,
+      endDate: endDate,
+      endTime: endTime,
+      startsAt: startsAt,
+      endsAt: endsAt,
+      hasParticipated: hasParticipated ?? this.hasParticipated,
+      questions: questions,
+      status: status,
+      billingMode: billingMode,
+      creditCost: creditCost,
+      totalParticipants: totalParticipants ?? this.totalParticipants,
+      rewardText: rewardText,
+      prizeTypeKey: prizeTypeKey,
+      prizeLabel: prizeLabel,
+      prizeValue: prizeValue,
+      currency: currency,
+      numberOfWinners: numberOfWinners,
+      sponsorName: sponsorName,
+      collectionInstructions: collectionInstructions,
+    );
+  }
 
   String get prizeDisplay {
     if (prizeLabel != null && prizeValue != null) {
@@ -75,15 +113,20 @@ class ChallengeModel {
   factory ChallengeModel.fromJson(Map<String, dynamic> json) {
     return ChallengeModel(
       id: json['id'] ?? json['_id'] ?? '',
-      stationId: json['station'] ?? '',
+      stationId: json['station'] is Map
+          ? (json['station']['_id'] ?? '')
+          : (json['station'] ?? ''),
       title: json['title'] ?? '',
       type: json['type'] ?? '',
       description: json['description'] ?? '',
       instructions: json['instructions'],
-      startDate: DateTime.parse(json['startDate']),
+      startDate: _safeParseDate(json['startDate']),
       startTime: json['startTime'] ?? '',
-      endDate: DateTime.parse(json['endDate']),
+      endDate: _safeParseDate(json['endDate']),
       endTime: json['endTime'] ?? '',
+      startsAt: json['startsAt'] != null ? DateTime.tryParse(json['startsAt'].toString()) : null,
+      endsAt: json['endsAt'] != null ? DateTime.tryParse(json['endsAt'].toString()) : null,
+      hasParticipated: json['hasParticipated'] == true,
       questions: (json['questions'] as List? ?? [])
           .map((q) => ChallengeQuestion.fromJson(q))
           .toList(),
@@ -100,6 +143,15 @@ class ChallengeModel {
       sponsorName: json['sponsorName'],
       collectionInstructions: json['collectionInstructions'],
     );
+  }
+
+  static DateTime _safeParseDate(dynamic value) {
+    if (value == null || value is! String || value.isEmpty) return DateTime.now();
+    try {
+      return DateTime.parse(value);
+    } catch (_) {
+      return DateTime.now();
+    }
   }
 }
 
@@ -120,7 +172,7 @@ class ChallengeQuestion {
       options: (json['options'] as List? ?? [])
           .map((o) => ChallengeOption.fromJson(o))
           .toList(),
-      timeLimit: json['timeLimit'],
+      timeLimit: (json['timeLimit'] as num?)?.toInt(),
     );
   }
 }

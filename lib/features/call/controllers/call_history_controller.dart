@@ -32,6 +32,16 @@ class CallHistoryController extends GetxController {
     pageController = PageController(
       initialPage: selectedFilter.value == CallFilter.all ? 0 : 1,
     );
+    // Do not fetch here — IndexedStack builds this tab on main open.
+    // MainController.changeTabIndex(3) / ensureLoaded() loads on first open.
+  }
+
+  bool _hasLoadedOnce = false;
+
+  /// Load history when the Calls tab is first shown (or forced refresh).
+  void ensureLoaded({bool refresh = false}) {
+    if (!refresh && _hasLoadedOnce && calls.isNotEmpty) return;
+    _hasLoadedOnce = true;
     fetchCalls(refresh: true);
   }
 
@@ -221,6 +231,7 @@ class CallHistoryController extends GetxController {
     final stationName = station['name'] ?? 'Station';
     final stationLogo = station['logo'] as String?;
     final category = (station['category'] ?? '').toString().toLowerCase();
+    final isActive = station['isActive'] == true;
 
     if (stationId.isEmpty) return;
 
@@ -272,6 +283,7 @@ class CallHistoryController extends GetxController {
       stationDisplayName: stationName,
       activeShowName: activeShowName,
       stationLogoUrl: stationLogo,
+      isActive: isActive,
       onRetry: () => recallStation(call),
     );
 

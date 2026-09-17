@@ -75,6 +75,13 @@ class PollController extends GetxController {
           }
           hasMore.value = newPolls.length >= 20;
           totalPolls.value = result['meta']?['total'] ?? polls.length;
+
+          // Sync votedPollIds from backend isVotedByMe field
+          for (var poll in newPolls) {
+            if (poll.isVotedByMe && !votedPollIds.contains(poll.id)) {
+              votedPollIds.add(poll.id);
+            }
+          }
         }
       }
     } catch (e) {
@@ -103,7 +110,13 @@ class PollController extends GetxController {
       final response = await ApiService.get('${ApiEndpoints.polls}/$id');
       final result = ApiService.handleResponse(response);
       if (result['success'] == true) {
-        selectedPoll.value = PollModel.fromJson(result['data']);
+        final poll = PollModel.fromJson(result['data']);
+        selectedPoll.value = poll;
+
+        // Sync votedPollIds from backend isVotedByMe field
+        if (poll.isVotedByMe && !votedPollIds.contains(poll.id)) {
+          votedPollIds.add(poll.id);
+        }
       }
     } catch (e) {
       debugPrint('Error fetching poll: $e');

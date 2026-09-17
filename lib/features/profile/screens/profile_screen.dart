@@ -151,6 +151,13 @@ class ProfileScreen extends GetView<ProfileController> {
       _buildDivider(context),
       _buildMenuItem(
         context,
+        icon: Icons.emoji_events_outlined,
+        title: 'My Challenges',
+        onTap: () => Get.toNamed(AppRoutes.myChallenges),
+      ),
+      _buildDivider(context),
+      _buildMenuItem(
+        context,
         icon: Icons.tune,
         title: 'Preferences',
         onTap: () => Get.toNamed(AppRoutes.preferences),

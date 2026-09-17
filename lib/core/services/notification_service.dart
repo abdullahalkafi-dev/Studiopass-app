@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/services/api_service.dart';
+import 'package:studiopass/core/services/deep_link_router.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
 import 'package:studiopass/core/services/socket_service.dart';
 
@@ -161,13 +162,14 @@ class NotificationService {
 
   static void _handleNotificationTap(RemoteMessage message) {
     debugPrint('FCM: Notification tapped: ${message.data}');
-    final data = message.data;
+    final data = Map<String, dynamic>.from(message.data);
 
     if (data['type'] == 'incoming_call') {
       onIncomingCallNotification?.call(data);
-    } else if (data['type'] == 'reply' && data['stationId'] != null) {
-      onNavigate?.call('/chat/${data['stationId']}');
+      return;
     }
+
+    DeepLinkRouter.openFromData(data);
   }
 
   /// Handle socket notification event — show in-app toast when app is in foreground

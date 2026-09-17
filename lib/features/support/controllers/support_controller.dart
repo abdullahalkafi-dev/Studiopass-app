@@ -24,7 +24,7 @@ class SupportController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    loadActiveConversation();
+    _bootstrapFromArguments();
 
     // Listen to real-time socket messages from Customer Care agents
     _socketSubscription = SocketService.onSupportMessage.listen((data) {
@@ -39,6 +39,45 @@ class SupportController extends GetxController {
         }
       }
     });
+  }
+
+  Future<void> _bootstrapFromArguments() async {
+    String? targetConvId = Get.parameters['conversationId'];
+    final args = Get.arguments;
+    if (targetConvId == null || targetConvId.isEmpty) {
+      if (args is Map) {
+        targetConvId = args['conversationId']?.toString();
+      } else if (args is String && args.isNotEmpty) {
+        targetConvId = args;
+      }
+    }
+
+    await loadActiveConversation();
+
+    if (targetConvId != null &&
+        targetConvId.isNotEmpty &&
+        (activeConversation.value == null ||
+            activeConversation.value!.id != targetConvId)) {
+      await openConversationById(targetConvId);
+    }
+  }
+
+  Future<void> openConversationById(String conversationId) async {
+    isLoading.value = true;
+    try {
+      final result = await _supportService.getConversationWithMessages(conversationId);
+      if (result.conversation != null) {
+        if (activeConversation.value != null) {
+          SocketService.leaveSupportConversation(activeConversation.value!.id);
+        }
+        activeConversation.value = result.conversation;
+        messages.assignAll(result.messages);
+        SocketService.joinSupportConversation(conversationId);
+      }
+    } finally {
+      isLoading.value = false;
+      _scrollToBottom();
+    }
   }
 
   @override

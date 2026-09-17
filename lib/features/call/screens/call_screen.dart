@@ -175,6 +175,7 @@ class _CallScreenState extends State<CallScreen>
       final isConnecting = state == CallState.connecting;
       final isQueued = state == CallState.queued;
       final isRequesting = state == CallState.requesting;
+      final isStationActive = controller.isStationActive.value;
 
       return Column(
         mainAxisSize: MainAxisSize.min,
@@ -240,15 +241,30 @@ class _CallScreenState extends State<CallScreen>
           // ─── Station Name (Most Important Information) ─────────────────────
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 24.w),
-            child: Text(
-              station.isNotEmpty ? station : 'StudioPass Station',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 25.sp,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.3,
-              ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    station.isNotEmpty ? station : 'StudioPass Station',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 25.sp,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
+                ),
+                if (isStationActive) ...[
+                  SizedBox(width: 6.w),
+                  Icon(
+                    Icons.verified,
+                    color: AppColors.primary,
+                    size: 22.sp,
+                  ),
+                ],
+              ],
             ),
           ),
 

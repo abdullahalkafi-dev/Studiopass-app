@@ -37,14 +37,14 @@ android {
         }
     }
 
-    // Audio-only Agora: drop unused video/AI native extensions (~50MB+).
-    // Keep core RTC + AAC + soundtouch for voice calls.
+    // Audio-only Agora: drop unused video/AI native extensions.
+    // NOTE: libagora_ffmpeg.so, libvideo_enc.so, libvideo_dec.so are CORE dependencies
+    // of libagora-rtc-sdk.so — do NOT exclude them.
     packaging {
         jniLibs {
             excludes += setOf(
                 "**/libagora_clear_vision_extension.so",
                 "**/libagora_lip_sync_extension.so",
-                "**/libagora_ffmpeg.so",
                 "**/libagora_spatial_audio_extension.so",
                 "**/libagora_segmentation_extension.so",
                 "**/libagora_face_capture_extension.so",
@@ -55,8 +55,6 @@ android {
                 "**/libagora_video_quality_analyzer_extension.so",
                 "**/libagora_video_encoder_extension.so",
                 "**/libagora_screen_capture_extension.so",
-                "**/libvideo_enc.so",
-                "**/libvideo_dec.so",
                 // Optional AI audio plugins — core SDK still has AEC/NS
                 "**/libagora_ai_noise_suppression_extension.so",
                 "**/libagora_ai_noise_suppression_ll_extension.so",

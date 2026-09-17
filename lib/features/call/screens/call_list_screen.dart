@@ -391,15 +391,29 @@ class CallListScreen extends GetView<CallHistoryController> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    stationName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: colors.textPrimary,
-                      fontSize: 15.sp,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          stationName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 15.sp,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      if (station?['isActive'] == true) ...[
+                        SizedBox(width: 4.w),
+                        Icon(
+                          Icons.verified,
+                          color: AppColors.primary,
+                          size: 16.r,
+                        ),
+                      ],
+                    ],
                   ),
                   SizedBox(height: 3.h),
                   Row(
@@ -497,6 +511,7 @@ class CallListScreen extends GetView<CallHistoryController> {
     final durationStr = historyController.formatDuration(rawDuration);
     final timeStr = historyController.formatCallTime(call);
     final creditsUsed = call['creditsUsed'] ?? 0;
+    final isActive = station?['isActive'] == true;
 
     final isConnected = status == 'answered' || status == 'completed';
 
@@ -544,13 +559,28 @@ class CallListScreen extends GetView<CallHistoryController> {
             SizedBox(height: 12.h),
 
             // Station Name
-            Text(
-              stationName,
-              style: TextStyle(
-                color: colors.textPrimary,
-                fontSize: 18.sp,
-                fontWeight: FontWeight.bold,
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    stationName,
+                    style: TextStyle(
+                      color: colors.textPrimary,
+                      fontSize: 18.sp,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                if (isActive) ...[
+                  SizedBox(width: 6.w),
+                  Icon(
+                    Icons.verified,
+                    color: AppColors.primary,
+                    size: 18.sp,
+                  ),
+                ],
+              ],
             ),
             SizedBox(height: 4.h),
             Text(

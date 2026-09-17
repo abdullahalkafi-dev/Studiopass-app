@@ -15,14 +15,15 @@ class VoicePlaybackManager {
   AudioPlayer? get activePlayer => _activePlayer;
   String? get activeUrl => _activeUrl;
 
-  /// Register a player as active and stop any other playing audio.
+  /// Register a player as active and pause any other playing audio.
+  /// Uses `pause()` instead of `stop()` to preserve playback position for later resume.
   Future<void> registerAndPlay(AudioPlayer player, String url, {VoidCallback? onStateChanged}) async {
     if (_activePlayer != null && _activePlayer != player) {
       try {
-        await _activePlayer?.stop();
+        await _activePlayer?.pause();
         _onStateChanged?.call();
       } catch (e) {
-        debugPrint('[VoicePlaybackManager] Error stopping previous player: $e');
+        debugPrint('[VoicePlaybackManager] Error pausing previous player: $e');
       }
     }
     _activePlayer = player;

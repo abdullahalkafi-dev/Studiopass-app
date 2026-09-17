@@ -38,6 +38,7 @@ import '../../features/challenge/screens/quiz_challenge_screen.dart';
 import '../../features/challenge/screens/fastest_answer_screen.dart';
 import '../../features/challenge/screens/question_of_day_screen.dart';
 import '../../features/challenge/screens/challenge_result_screen.dart';
+import '../../features/challenge/screens/my_challenges_screen.dart';
 import '../../features/channel_poll/screens/channel_poll_list_screen.dart';
 import '../../features/channel_poll/bindings/channel_poll_binding.dart';
 import '../../features/channel_poll/screens/category_detail_screen.dart';
@@ -219,7 +220,25 @@ class AppPages {
       transition: Transition.rightToLeft,
     ),
     GetPage(
+      name: AppRoutes.myChallenges,
+      page: () => const MyChallengesScreen(),
+      binding: ChallengeBinding(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
+      name: AppRoutes.challengeResultById,
+      page: () => ChallengeResultScreen(challengeId: Get.parameters['id'] ?? ''),
+      binding: ChallengeBinding(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
       name: AppRoutes.supportChat,
+      page: () => const SupportChatScreen(),
+      transition: Transition.rightToLeft,
+    ),
+    // Support chat with explicit conversation (deep link)
+    GetPage(
+      name: '${AppRoutes.supportChat}/:conversationId',
       page: () => const SupportChatScreen(),
       transition: Transition.rightToLeft,
     ),

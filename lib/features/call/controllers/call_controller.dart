@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:audio_session/audio_session.dart' as audioSession;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
@@ -35,6 +37,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
   final stationId = ''.obs;
   final stationName = ''.obs;
   final stationLogo = ''.obs;
+  final isStationActive = false.obs;
   final showName = ''.obs;
   final operatorName = ''.obs;
   final duration = 0.obs;
@@ -71,6 +74,88 @@ class CallController extends GetxController with WidgetsBindingObserver {
   StreamSubscription? _callCancelledSub;
   StreamSubscription? _incomingCallSub;
 
+  // ─── iOS Audio Session Interruption Listener ─────────────────────────────
+  StreamSubscription? _audioInterruptionSub;
+
+  // ─── iOS Audio Session Configuration ─────────────────────────────────────
+  /// Configure AVAudioSession for iOS active calls.
+  /// Must be called before Agora joins channel so mic + speaker route correctly.
+  Future<void> _configureAudioSessionForCall() async {
+    if (!Platform.isIOS) return;
+    try {
+      final session = await audioSession.AudioSession.instance;
+      await session.configure(audioSession.AudioSessionConfiguration(
+        avAudioSessionCategory: audioSession.AVAudioSessionCategory.playAndRecord,
+        avAudioSessionCategoryOptions: audioSession.AVAudioSessionCategoryOptions.defaultToSpeaker,
+        avAudioSessionMode: audioSession.AVAudioSessionMode.defaultMode,
+        androidAudioAttributes: const audioSession.AndroidAudioAttributes(
+          contentType: audioSession.AndroidAudioContentType.speech,
+          flags: audioSession.AndroidAudioFlags.none,
+          usage: audioSession.AndroidAudioUsage.voiceCommunication,
+        ),
+        androidAudioFocusGainType: audioSession.AndroidAudioFocusGainType.gain,
+      ));
+      // Activate the session so iOS grants mic access and routes audio
+      await session.setActive(true);
+      debugPrint('[Call] iOS audio session configured for playAndRecord + speaker');
+    } catch (e) {
+      debugPrint('[Call] iOS audio session config warning: $e');
+    }
+  }
+
+  /// Deactivate audio session when call ends (iOS cleanup)
+  Future<void> _deactivateAudioSession() async {
+    if (!Platform.isIOS) return;
+    try {
+      final session = await audioSession.AudioSession.instance;
+      await session.setActive(false);
+      debugPrint('[Call] iOS audio session deactivated');
+    } catch (e) {
+      debugPrint('[Call] iOS audio session deactivate warning: $e');
+    }
+  }
+
+  /// Listen for audio session interruptions on iOS (incoming phone call, Siri, alarm)
+  void _startAudioInterruptionListener() {
+    if (!Platform.isIOS) return;
+    _audioInterruptionSub?.cancel();
+    () async {
+      try {
+        final session = await audioSession.AudioSession.instance;
+        _audioInterruptionSub = session.interruptionEventStream.listen((event) {
+          if (event.begin) {
+            debugPrint('[Call] iOS audio interruption BEGAN (${event.type}) — call audio may pause');
+            // Mute mic during interruption to prevent echo/feedback
+            if (_engine != null && !isMuted.value) {
+              _engine!.muteLocalAudioStream(true);
+            }
+          } else {
+            debugPrint('[Call] iOS audio interruption ENDED — restoring call audio');
+            // Restore mic after interruption ends
+            if (_engine != null && isMuted.value) {
+              _engine!.muteLocalAudioStream(false);
+            }
+            // Re-apply speaker/earpiece routing
+            if (_engine != null) {
+              try {
+                _engine!.setDefaultAudioRouteToSpeakerphone(isSpeakerOn.value);
+                _engine!.setEnableSpeakerphone(isSpeakerOn.value);
+              } catch (_) {}
+            }
+          }
+        });
+      } catch (e) {
+        debugPrint('[Call] iOS audio interruption listener warning: $e');
+      }
+    }();
+  }
+
+  /// Stop audio interruption listener
+  void _stopAudioInterruptionListener() {
+    _audioInterruptionSub?.cancel();
+    _audioInterruptionSub = null;
+  }
+
   // ─── Apply Speaker / Earpiece to Waiting Audio ────────────────────────────
   Future<void> _applySpeakerToWaitingAudio() async {
     if (_waitingAudioPlayer == null) return;
@@ -79,24 +164,24 @@ class CallController extends GetxController with WidgetsBindingObserver {
         AudioContext(
           android: AudioContextAndroid(
             isSpeakerphoneOn: isSpeakerOn.value,
-            stayAwake: true,
-            contentType: AndroidContentType.speech,
-            usageType: AndroidUsageType.voiceCommunication,
-            audioFocus: AndroidAudioFocus.gainTransient,
+            stayAwake: false,
+            contentType: AndroidContentType.music,
+            usageType: AndroidUsageType.media,
+            audioFocus: AndroidAudioFocus.none,
           ),
           iOS: AudioContextIOS(
-            category: AVAudioSessionCategory.playAndRecord,
+            category: isSpeakerOn.value
+                ? AVAudioSessionCategory.playback
+                : AVAudioSessionCategory.playAndRecord,
             options: isSpeakerOn.value
-                ? const {AVAudioSessionOptions.defaultToSpeaker}
-                : const <AVAudioSessionOptions>{},
+                ? {}
+                : {AVAudioSessionOptions.defaultToSpeaker},
           ),
         ),
       );
-      // Earpiece: soft comfortable tone (0.25); Loudspeaker: full volume (1.0)
-      await _waitingAudioPlayer!.setVolume(isSpeakerOn.value ? 1.0 : 0.25);
-      debugPrint('[Call] Waiting audio output: ${isSpeakerOn.value ? "Loudspeaker (1.0)" : "Earpiece (0.25)"}');
+      await _waitingAudioPlayer!.setVolume(1.0);
     } catch (e) {
-      debugPrint('[Call] Error updating waiting audio speakerphone/volume: $e');
+      debugPrint('[Call] Error updating waiting audio context/volume: $e');
     }
   }
 
@@ -164,6 +249,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
     _callRemovedSub?.cancel();
     _callCancelledSub?.cancel();
     _incomingCallSub?.cancel();
+    _audioInterruptionSub?.cancel();
     _endCallCleanup(isDisposing: true);
     super.onClose();
   }
@@ -217,6 +303,8 @@ class CallController extends GetxController with WidgetsBindingObserver {
     _incomingCallSub?.cancel();
 
     _incomingCallSub = SocketService.onIncomingCall.listen((data) {
+      // Ignore incoming call events if user is already in a call (outgoing or active)
+      if (state.value != CallState.idle) return;
       debugPrint('[Call] Incoming call received via socket: $data');
       final callerName = data['callerName'] as String? ?? 'Unknown';
       final showNameData = data['showName'] as String? ?? '';
@@ -227,13 +315,13 @@ class CallController extends GetxController with WidgetsBindingObserver {
       );
     });
 
-    _callAcceptedSub = SocketService.onCallAccepted.listen((data) {
+    _callAcceptedSub = SocketService.onCallAccepted.listen((data) async {
       final incomingCallId = data['callId'] as String?;
       if (incomingCallId != null &&
           incomingCallId == callId.value &&
           (state.value == CallState.queued || state.value == CallState.requesting)) {
-        VoicePlaybackManager.instance.stopAll();
-        _stopWaitingAudio();
+        await VoicePlaybackManager.instance.stopAll();
+        await _stopWaitingAudio();
         final chName = data['channelName'] as String? ?? '';
         final opName = data['operatorName'] as String? ?? 'Operator';
 
@@ -265,14 +353,8 @@ class CallController extends GetxController with WidgetsBindingObserver {
       }
     });
 
-    _callRemovedSub = SocketService.onCallRemoved.listen((data) {
-      final removedCallId = data['callId'] as String?;
-      if (removedCallId != null && removedCallId == callId.value &&
-          (state.value == CallState.queued || state.value == CallState.connecting)) {
-        _endCallCleanup();
-        Get.snackbar('Call', 'Call was removed.');
-      }
-    });
+    // Note: onCallRemoved is a station waiting-queue broadcast event.
+    // Call terminations are handled specifically by onCallEnded and onCallCancelled.
 
     _callCancelledSub = SocketService.onCallCancelled.listen((data) {
       final cancelledCallId = data['callId'] as String?;
@@ -297,6 +379,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
     required String stationDisplayName,
     required String activeShowName,
     String? stationLogoUrl,
+    bool isActive = false,
     VoidCallback? onRetry,
   }) async {
     if (state.value != CallState.idle) return false;
@@ -313,6 +396,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
     this.stationId.value = stationId;
     stationName.value = stationDisplayName;
     stationLogo.value = stationLogoUrl ?? '';
+    isStationActive.value = isActive;
     showName.value = activeShowName;
     errorMessage.value = '';
 
@@ -571,17 +655,29 @@ class CallController extends GetxController with WidgetsBindingObserver {
         _engine = null;
       }
 
+      // Configure iOS audio session BEFORE creating Agora engine
+      await _configureAudioSessionForCall();
+
       _engine = createAgoraRtcEngine();
       await _engine!.initialize(RtcEngineContext(
         appId: _agoraAppId,
         channelProfile: ChannelProfileType.channelProfileCommunication,
+        audioScenario: AudioScenarioType.audioScenarioDefault,
       ));
+
+      // Start listening for iOS audio interruptions (phone call, Siri, alarm)
+      _startAudioInterruptionListener();
 
       _eventHandler = RtcEngineEventHandler(
         onJoinChannelSuccess: (connection, elapsed) {
           debugPrint('[Agora] Joined channel: ${connection.channelId}');
           state.value = CallState.active;
           _startDurationTimer();
+          try {
+            _engine?.setEnableSpeakerphone(isSpeakerOn.value);
+          } catch (e) {
+            debugPrint('[Agora] Non-fatal setEnableSpeakerphone error: $e');
+          }
         },
         onUserJoined: (connection, remoteUid, elapsed) {
           debugPrint('[Agora] Remote user joined: $remoteUid');
@@ -620,10 +716,12 @@ class CallController extends GetxController with WidgetsBindingObserver {
       await _engine!.enableAudio();
       await _engine!.enableLocalAudio(true);
 
+      // Default audio route to speakerphone (loudspeaker) instead of earpiece receiver
       try {
+        await _engine!.setDefaultAudioRouteToSpeakerphone(true);
         await _engine!.setEnableSpeakerphone(isSpeakerOn.value);
       } catch (spkErr) {
-        debugPrint('[Agora] Non-fatal speakerphone route warning: $spkErr');
+        debugPrint('[Agora] Non-fatal audio route warning: $spkErr');
       }
 
       await _engine!.joinChannel(
@@ -634,6 +732,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
           channelProfile: ChannelProfileType.channelProfileCommunication,
           publishMicrophoneTrack: true,
           clientRoleType: ClientRoleType.clientRoleBroadcaster,
+          autoSubscribeAudio: true,
         ),
       );
     } catch (e) {
@@ -668,6 +767,8 @@ class CallController extends GetxController with WidgetsBindingObserver {
     // 1. If Agora engine is running (active call), update Agora speakerphone
     if (_engine != null) {
       try {
+        // Update both default route AND current session for reliable device switching
+        await _engine!.setDefaultAudioRouteToSpeakerphone(isSpeakerOn.value);
         await _engine!.setEnableSpeakerphone(isSpeakerOn.value);
       } catch (e) {
         debugPrint('[Call] Non-fatal Agora speakerphone warning: $e');
@@ -753,6 +854,10 @@ class CallController extends GetxController with WidgetsBindingObserver {
 
   void _endCallCleanup({bool isDisposing = false}) {
     _stopWaitingAudio();
+    // Always dismiss any open loading dialog (e.g. from requestCall)
+    CustomProgressDialog.hide();
+    _stopAudioInterruptionListener();
+    _deactivateAudioSession();
     if (_isCleaningUp) return;
     _isCleaningUp = true;
 
@@ -770,6 +875,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
     stationId.value = '';
     stationName.value = '';
     stationLogo.value = '';
+    isStationActive.value = false;
     showName.value = '';
     operatorName.value = '';
     duration.value = 0;

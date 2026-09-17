@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 
 import 'core/services/location_service.dart';
 import 'core/services/notification_service.dart';
+import 'core/services/deep_link_router.dart';
 import 'core/services/connectivity_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/routes/app_pages.dart';
@@ -17,6 +18,8 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: ".env");
+  // Must init before FCM handlers — cold-start taps read login state
+  await SharedPrefs.init();
 
   // Firebase is optional — app works without it
   try {
@@ -32,11 +35,15 @@ void main() async {
         margin: const EdgeInsets.all(12),
       );
     };
+
+    // Background / cold-start FCM taps → chat or support thread
+    NotificationService.onNavigate = (route) async {
+      await DeepLinkRouter.openRoute(route);
+    };
   } catch (e) {
     debugPrint('Firebase init skipped: $e');
   }
 
-  await SharedPrefs.init();
   Get.put(LocationService());
   Get.put(ThemeController());
   Get.put(ConnectivityService());
