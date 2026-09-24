@@ -37,6 +37,7 @@ abstract class AppRoutes {
 
   // Profile
   static const String profile = '/profile';
+  static const String profileCompletion = '/profile/complete';
   static const String accountInformation = '/profile/account-information';
   static const String preferences = '/profile/preferences';
   static const String about = '/profile/about';

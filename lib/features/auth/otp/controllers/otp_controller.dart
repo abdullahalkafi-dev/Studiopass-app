@@ -7,6 +7,7 @@ import 'package:studiopass/core/services/notification_service.dart';
 import 'package:studiopass/core/services/deep_link_router.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
+import 'package:studiopass/core/utils/profile_gate.dart';
 
 class OtpController extends GetxController {
   final otpController = TextEditingController();
@@ -97,11 +98,15 @@ class OtpController extends GetxController {
 
           await Future.delayed(const Duration(milliseconds: 1500));
           Get.back(); // Hide success
-          Get.offAllNamed(AppRoutes.main);
-          // Open any deep link queued before login
-          Future.delayed(const Duration(milliseconds: 400), () {
-            DeepLinkRouter.consumePending();
-          });
+          // Hard gate: name + image required before Main/Home
+          final route = ProfileGate.postAuthRoute();
+          Get.offAllNamed(route);
+          if (route == AppRoutes.main) {
+            // Open any deep link queued before login only after gate passes
+            Future.delayed(const Duration(milliseconds: 400), () {
+              DeepLinkRouter.consumePending();
+            });
+          }
         } else {
           Get.back();
           _showError(data['message'] ?? "Verification failed");

@@ -89,17 +89,27 @@ class ApiEndpoints {
   static String minioImageUrl(String path) {
     if (path.isEmpty) return '';
 
-    final minioUrl = dotenv.get('MINIO_URL', fallback: 'https://joura.info/studiopass');
-    final isProduction = minioUrl.contains('joura.info');
+    final minioUrl = dotenv.get(
+      'MINIO_URL',
+      fallback: 'https://media.studiopass.africa/studiopass',
+    );
+    final isProduction = minioUrl.contains('studiopass.africa') ||
+        minioUrl.contains('joura.info');
 
     // Handle full HTTP URLs
     if (path.startsWith('http')) {
       if (isProduction) {
         if (path.contains(':9000/studiopass/')) {
-          return path.replaceFirst(RegExp(r'^http://[^/]+:9000/studiopass/'), 'https://joura.info/studiopass/');
+          return path.replaceFirst(
+            RegExp(r'^http://[^/]+:9000/studiopass/'),
+            'https://media.studiopass.africa/studiopass/',
+          );
         }
-        if (path.contains('72.60.26.180')) {
-          return path.replaceFirst(RegExp(r'^http://72\.60\.26\.180(:9000)?/'), 'https://joura.info/');
+        if (path.contains('72.60.26.180') || path.contains('195.35.1.37')) {
+          return path.replaceFirst(
+            RegExp(r'^http://(72\.60\.26\.180|195\.35\.1\.37)(:9000)?/'),
+            'https://media.studiopass.africa/',
+          );
         }
         if (path.startsWith('http://')) {
           return path.replaceFirst('http://', 'https://');

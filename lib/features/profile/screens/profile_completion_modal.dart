@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
+import 'package:studiopass/core/utils/profile_gate.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 
 class ProfileCompletionModal extends GetView<ProfileController> {
@@ -201,11 +202,25 @@ class ProfileCompletionModal extends GetView<ProfileController> {
                     Get.snackbar('Error', 'Please enter your name');
                     return;
                   }
+                  final hasImage = controller.selectedImageFile.value != null ||
+                      (controller.userProfile.value?.avatar ?? '').trim().isNotEmpty;
+                  if (!hasImage) {
+                    Get.snackbar('Error', 'Profile photo is required');
+                    return;
+                  }
                   final success = await controller.updateProfile(
                     fullName: nameController.text.trim(),
                     avatarFile: controller.selectedImageFile.value,
                   );
                   if (success) {
+                    await controller.fetchProfile();
+                    if (!ProfileGate.isComplete(controller.userProfile.value)) {
+                      Get.snackbar(
+                        'Error',
+                        'Name and profile photo are both required to continue',
+                      );
+                      return;
+                    }
                     Get.offAllNamed(AppRoutes.main);
                   }
                 },

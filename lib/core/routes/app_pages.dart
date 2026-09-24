@@ -18,6 +18,7 @@ import '../../features/notification/screens/notification_screen.dart';
 import '../../features/notification/bindings/notification_binding.dart';
 import '../../features/station/screens/station_detail_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
+import '../../features/profile/screens/profile_completion_screen.dart';
 import '../../features/profile/screens/account_information_screen.dart';
 import '../../features/profile/screens/preferences_screen.dart';
 import '../../features/profile/screens/about_screen.dart';
@@ -118,6 +119,12 @@ class AppPages {
       page: () => const ProfileScreen(),
       binding: ProfileBinding(),
       transition: Transition.rightToLeft,
+    ),
+    // Hard gate — name + image required before Main/Home
+    GetPage(
+      name: AppRoutes.profileCompletion,
+      page: () => const ProfileCompletionScreen(),
+      binding: ProfileBinding(),
     ),
     GetPage(
       name: AppRoutes.accountInformation,

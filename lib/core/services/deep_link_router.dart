@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
+import 'package:studiopass/core/utils/profile_gate.dart';
 
 /// Resolves notification payloads into app routes.
 ///
@@ -22,6 +23,7 @@ class DeepLinkRouter {
     AppRoutes.onboarding,
     AppRoutes.login,
     AppRoutes.otp,
+    AppRoutes.profileCompletion,
   };
 
   /// Build a GetX route from notification / socket payload.
@@ -135,6 +137,14 @@ class DeepLinkRouter {
       return;
     }
 
+    // Hard gate: incomplete profile cannot deep-link into the app
+    if (!ProfileGate.isComplete()) {
+      debugPrint('[DeepLinkRouter] Profile incomplete — queuing $route');
+      _pendingRoute = route;
+      _pendingArguments = arguments;
+      return;
+    }
+
     final current = Get.currentRoute;
     if (_authRoutes.contains(current)) {
       debugPrint('[DeepLinkRouter] On auth route ($current) — queuing $route');
@@ -164,6 +174,7 @@ class DeepLinkRouter {
     final pending = _pendingRoute;
     if (pending == null) return;
     if (!_isLoggedIn) return;
+    if (!ProfileGate.isComplete()) return;
 
     final current = Get.currentRoute;
     if (_authRoutes.contains(current)) return;
@@ -173,6 +184,7 @@ class DeepLinkRouter {
     _pendingArguments = null;
     Future.delayed(const Duration(milliseconds: 350), () {
       if (_authRoutes.contains(Get.currentRoute)) return;
+      if (!ProfileGate.isComplete()) return;
       if (Get.currentRoute == pending) return;
       Get.toNamed(pending, arguments: args);
     });

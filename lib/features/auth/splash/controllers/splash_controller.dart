@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/core/services/api_service.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
+import 'package:studiopass/core/utils/profile_gate.dart';
 
 class SplashController extends GetxController {
   @override
@@ -19,8 +20,10 @@ class SplashController extends GetxController {
       debugPrint("User is logged in. Attempting to refresh token...");
       final success = await ApiService.refreshAccessToken();
       if (success) {
-        debugPrint("Token refreshed. Navigating to Main.");
-        Get.offAllNamed(AppRoutes.main);
+        // Hard gate: incomplete profile (missing name and/or image) stays on completion
+        final route = ProfileGate.postAuthRoute();
+        debugPrint("Token refreshed. Navigating to $route.");
+        Get.offAllNamed(route);
         return;
       } else {
         debugPrint("Token refresh failed. Clearing session.");

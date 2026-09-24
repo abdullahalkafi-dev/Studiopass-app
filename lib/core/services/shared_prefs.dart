@@ -48,10 +48,12 @@ class SharedPrefs {
     return UserModel.fromJson(data);
   }
 
-  // Check if profile is complete
+  // Check if profile is complete — hard requirement: name AND avatar
   static bool isProfileComplete() {
-    final data = getUserData();
-    return data?['profileCompleted'] ?? false;
+    final profile = getUserProfile();
+    if (profile == null) return false;
+    return profile.fullName.trim().isNotEmpty &&
+        (profile.avatar ?? '').trim().isNotEmpty;
   }
 
   // Update user data field

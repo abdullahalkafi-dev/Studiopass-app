@@ -8,14 +8,14 @@ import 'package:studiopass/core/services/socket_service.dart';
 import 'package:studiopass/core/services/notification_service.dart';
 import 'package:studiopass/core/models/user_model.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
-import 'package:studiopass/features/profile/screens/profile_completion_modal.dart';
+import 'package:studiopass/core/utils/profile_gate.dart';
 
 class ProfileController extends GetxController {
   var userProfile = Rxn<UserModel>();
   var isLoading = false.obs;
   var isSaving = false.obs;
   var selectedImageFile = Rxn<File>();
-  bool _modalShown = false;
+  bool _gateChecked = false;
 
   /// Resolves avatar URLs — handles MinIO paths, relative paths, and full URLs
   static String resolveAvatarUrl(String? avatar) {
@@ -34,14 +34,24 @@ class ProfileController extends GetxController {
     final local = SharedPrefs.getUserProfile();
     if (local != null) {
       userProfile.value = local;
-      // Check if profile is incomplete and show modal
-      if (!local.profileCompleted && !_modalShown) {
-        _modalShown = true;
-        Future.delayed(const Duration(milliseconds: 500), () {
-          ProfileCompletionModal.show();
-        });
-      }
+      _enforceProfileGate(local);
     }
+  }
+
+  /// Hard gate: incomplete profile (missing name and/or image) → completion screen.
+  void _enforceProfileGate([UserModel? user]) {
+    final profile = user ?? userProfile.value;
+    if (ProfileGate.isComplete(profile) || _gateChecked) return;
+    if (Get.currentRoute == AppRoutes.profileCompletion) {
+      _gateChecked = true;
+      return;
+    }
+    _gateChecked = true;
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (!ProfileGate.isComplete(userProfile.value)) {
+        Get.offAllNamed(AppRoutes.profileCompletion);
+      }
+    });
   }
 
   Future<void> fetchProfile() async {
@@ -55,13 +65,7 @@ class ProfileController extends GetxController {
         update();
         // Update local storage
         await SharedPrefs.updateUserData(result['data']);
-        // Show completion modal if needed
-        if (!user.profileCompleted && !_modalShown) {
-          _modalShown = true;
-          Future.delayed(const Duration(milliseconds: 500), () {
-            ProfileCompletionModal.show();
-          });
-        }
+        _enforceProfileGate(user);
       }
     } catch (e) {
       debugPrint("Error fetching profile: $e");
@@ -188,6 +192,8 @@ class ProfileController extends GetxController {
     SocketService.disconnect();
     SharedPrefs.clear();
     userProfile.value = null;
+    selectedImageFile.value = null;
+    _gateChecked = false;
     Get.offAllNamed(AppRoutes.login);
   }
 }
