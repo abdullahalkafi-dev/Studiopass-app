@@ -46,6 +46,11 @@ class ApiEndpoints {
   static const String creditAdd = '/credit/add';
   static const String creditTransactions = '/credit/transactions';
 
+  // Mobile money payments (MTN via PayLeo, Airtel)
+  static const String paymentPackages = '/payment/packages';
+  static const String paymentInitiate = '/payment/initiate';
+  static String paymentStatus(String transactionId) => '/payment/$transactionId';
+
   // Message Templates
   static const String messageTemplates = '/message-template';
 

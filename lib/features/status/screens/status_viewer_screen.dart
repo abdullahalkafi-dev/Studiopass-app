@@ -536,28 +536,58 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
       Widget videoWidget;
       if (_videoController != null && _videoController!.value.isInitialized) {
         final videoSize = _videoController!.value.size;
-        videoWidget = SizedBox.expand(
-          child: FittedBox(
-            fit: BoxFit.cover,
-            child: SizedBox(
-              width: videoSize.width > 0 ? videoSize.width : 720,
-              height: videoSize.height > 0 ? videoSize.height : 1280,
-              child: VideoPlayer(_videoController!),
+        // Fill the screen only when the video already has (almost) the screen shape;
+        // landscape, square and 3:4 videos are shown whole instead of being cropped.
+        final screenSize = MediaQuery.of(context).size;
+        final videoAspect = videoSize.height > 0 ? videoSize.width / videoSize.height : 0.5625;
+        final screenAspect = screenSize.height > 0 ? screenSize.width / screenSize.height : 0.5;
+        final fillScreen = (videoAspect - screenAspect).abs() <= 0.15;
+        videoWidget = Stack(
+          fit: StackFit.expand,
+          children: [
+            if (!fillScreen) ...[
+              if (status.thumbnail != null && status.thumbnail!.isNotEmpty)
+                Image.network(
+                  _resolveMinioUrl(status.thumbnail!),
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => Container(color: Colors.black),
+                )
+              else
+                Container(color: Colors.black),
+              Container(color: Colors.black.withValues(alpha: 0.65)),
+            ],
+            SizedBox.expand(
+              child: FittedBox(
+                fit: fillScreen ? BoxFit.cover : BoxFit.contain,
+                child: SizedBox(
+                  width: videoSize.width > 0 ? videoSize.width : 720,
+                  height: videoSize.height > 0 ? videoSize.height : 1280,
+                  child: VideoPlayer(_videoController!),
+                ),
+              ),
             ),
-          ),
+          ],
         );
       } else {
         // Show video thumbnail while video loads
         videoWidget = Stack(
           fit: StackFit.expand,
           children: [
-            if (status.thumbnail != null && status.thumbnail!.isNotEmpty)
+            if (status.thumbnail != null && status.thumbnail!.isNotEmpty) ...[
               Image.network(
                 _resolveMinioUrl(status.thumbnail!),
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) => Container(color: Colors.black),
-              )
-            else
+              ),
+              Container(color: Colors.black.withValues(alpha: 0.65)),
+              Center(
+                child: Image.network(
+                  _resolveMinioUrl(status.thumbnail!),
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+                ),
+              ),
+            ] else
               Container(color: Colors.black),
             const Center(
               child: CircularProgressIndicator(color: AppColors.primary),
@@ -604,14 +634,27 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
       );
     }
 
-    // Image Status
+    // Image Status (Adaptive full contain with ambient backdrop)
     return Stack(
       fit: StackFit.expand,
       children: [
+        // Ambient blurred backdrop
         Image.network(
           _resolveMinioUrl(status.media!),
           fit: BoxFit.cover,
           errorBuilder: (context, error, stackTrace) => Container(color: Colors.black),
+        ),
+        // Darkened ambient blur overlay
+        Container(
+          color: Colors.black.withValues(alpha: 0.65),
+        ),
+        // Sharp full-view media centered with contain
+        Center(
+          child: Image.network(
+            _resolveMinioUrl(status.media!),
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) => Container(color: Colors.black),
+          ),
         ),
         // Dark overlay for text readability
         Container(

@@ -11,7 +11,6 @@ import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/core/services/api_service.dart';
 import 'package:studiopass/core/services/socket_service.dart';
-import 'package:studiopass/core/services/notification_service.dart';
 import 'package:studiopass/core/widgets/custom_progress_dialog.dart';
 import 'package:studiopass/features/chat/controllers/chat_controller.dart';
 import 'package:studiopass/features/chat/services/voice_playback_manager.dart';
@@ -59,6 +58,9 @@ class CallController extends GetxController with WidgetsBindingObserver {
   // ─── Re-entrancy guard ──────────────────────────────────────────────────
   bool _isCleaningUp = false;
   bool _isEndingCall = false;
+
+  /// Set when the user cancels while the call request is still in flight
+  bool _cancelRequested = false;
   Future<void>? _engineCleanupFuture;
 
   // ─── Lifecycle ───────────────────────────────────────────────────────────
@@ -72,7 +74,6 @@ class CallController extends GetxController with WidgetsBindingObserver {
   StreamSubscription? _callEndedSub;
   StreamSubscription? _callRemovedSub;
   StreamSubscription? _callCancelledSub;
-  StreamSubscription? _incomingCallSub;
 
   // ─── iOS Audio Session Interruption Listener ─────────────────────────────
   StreamSubscription? _audioInterruptionSub;
@@ -237,7 +238,6 @@ class CallController extends GetxController with WidgetsBindingObserver {
   void onInit() {
     super.onInit();
     WidgetsBinding.instance.addObserver(this);
-    NotificationService.onIncomingCallNotification = _handlePushIncomingCall;
     _listenSocketEvents();
   }
 
@@ -248,25 +248,12 @@ class CallController extends GetxController with WidgetsBindingObserver {
     _callEndedSub?.cancel();
     _callRemovedSub?.cancel();
     _callCancelledSub?.cancel();
-    _incomingCallSub?.cancel();
     _audioInterruptionSub?.cancel();
     _endCallCleanup(isDisposing: true);
     super.onClose();
   }
 
   // ─── App Lifecycle ──────────────────────────────────────────────────────
-
-  void _handlePushIncomingCall(Map<String, dynamic> data) {
-    final callerName = data['callerName'] as String? ?? 'Unknown';
-    final showNameData = data['showName'] as String? ?? '';
-    if (state.value == CallState.idle) {
-      Get.snackbar(
-        'Incoming Call',
-        '$callerName wants to talk${showNameData.isNotEmpty ? ' during $showNameData' : ''}',
-        duration: const Duration(seconds: 10),
-      );
-    }
-  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -300,20 +287,6 @@ class CallController extends GetxController with WidgetsBindingObserver {
     _callEndedSub?.cancel();
     _callRemovedSub?.cancel();
     _callCancelledSub?.cancel();
-    _incomingCallSub?.cancel();
-
-    _incomingCallSub = SocketService.onIncomingCall.listen((data) {
-      // Ignore incoming call events if user is already in a call (outgoing or active)
-      if (state.value != CallState.idle) return;
-      debugPrint('[Call] Incoming call received via socket: $data');
-      final callerName = data['callerName'] as String? ?? 'Unknown';
-      final showNameData = data['showName'] as String? ?? '';
-      Get.snackbar(
-        'Incoming Call',
-        '$callerName wants to talk${showNameData.isNotEmpty ? ' during $showNameData' : ''}',
-        duration: const Duration(seconds: 10),
-      );
-    });
 
     _callAcceptedSub = SocketService.onCallAccepted.listen((data) async {
       final incomingCallId = data['callId'] as String?;
@@ -345,6 +318,8 @@ class CallController extends GetxController with WidgetsBindingObserver {
           Get.snackbar('Call', msg.isNotEmpty ? msg : 'Connection could not be established.');
         } else if (reason == 'operator_disconnected') {
           Get.snackbar('Call', msg.isNotEmpty ? msg : 'Operator disconnected.');
+        } else if (reason == 'show_ended') {
+          Get.snackbar('Call', msg.isNotEmpty ? msg : 'The show has ended.');
         } else if (reason == 'user_disconnected') {
           // User disconnected — we're the operator side, just clean up
         } else {
@@ -361,11 +336,6 @@ class CallController extends GetxController with WidgetsBindingObserver {
       if (cancelledCallId != null &&
           cancelledCallId == callId.value &&
           (state.value == CallState.queued || state.value == CallState.connecting)) {
-        try {
-          if (Get.isRegistered<ChatController>()) {
-            Get.find<ChatController>().remainingMessages.value++;
-          }
-        } catch (_) {}
         _endCallCleanup();
         Get.snackbar('Call', 'Call cancelled. Credit refunded.');
       }
@@ -392,6 +362,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
       return false;
     }
 
+    _cancelRequested = false;
     state.value = CallState.requesting;
     this.stationId.value = stationId;
     stationName.value = stationDisplayName;
@@ -409,6 +380,18 @@ class CallController extends GetxController with WidgetsBindingObserver {
 
       if (result['success'] == true) {
         final data = result['data'];
+
+        // The user cancelled while the request was still in flight: cancel the new call right away
+        if (_cancelRequested) {
+          _cancelRequested = false;
+          final createdCallId = (data['callId'] ?? '').toString();
+          if (createdCallId.isNotEmpty) {
+            await _cancelOnServer(createdCallId);
+          }
+          _refreshCreditBalance();
+          return false;
+        }
+
         callId.value = data['callId'] ?? '';
         channelName.value = data['channelName'] ?? '';
         state.value = CallState.queued;
@@ -589,7 +572,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
         final micStatus = await Permission.microphone.request();
         if (!micStatus.isGranted) {
           debugPrint('[Call] Microphone permission denied');
-          _endCallCleanup();
+          _endCallAndNotifyServer();
           Get.snackbar('Call', 'Microphone permission is required for voice calls.');
           return;
         }
@@ -600,12 +583,12 @@ class CallController extends GetxController with WidgetsBindingObserver {
 
         await _joinAgoraChannel(chName, tok, userUid);
       } else {
-        _endCallCleanup();
+        _endCallAndNotifyServer();
         Get.snackbar('Call', result['message'] ?? 'Failed to connect.');
       }
     } catch (e) {
       debugPrint('[Call] Failed to get token: $e');
-      _endCallCleanup();
+      _endCallAndNotifyServer();
       final errorStr = e.toString().replaceFirst('Exception: ', '');
       Get.snackbar('Call', errorStr.isNotEmpty ? errorStr : 'Failed to connect. Please try again.');
     }
@@ -684,7 +667,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
         },
         onUserOffline: (connection, remoteUid, reason) {
           debugPrint('[Agora] Remote user offline: $remoteUid, reason: $reason');
-          _endCallCleanup();
+          _endCallAndNotifyServer();
           final msg = reason == UserOfflineReasonType.userOfflineQuit
               ? 'Operator ended the call.'
               : 'Call ended.';
@@ -704,7 +687,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
             ErrorCodeType.errNotReady,
           };
           if (fatalTypes.contains(errType)) {
-            _endCallCleanup();
+            _endCallAndNotifyServer();
             Get.snackbar('Call', 'Connection error ($errType). Please try again.');
           } else {
             debugPrint('[Agora] Transient error, keeping call alive: $errType');
@@ -737,7 +720,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
       );
     } catch (e) {
       debugPrint('[Agora] Failed to join channel: $e');
-      _endCallCleanup();
+      _endCallAndNotifyServer();
       Get.snackbar('Call', 'Unable to establish audio connection. Please try again.');
     }
   }
@@ -825,23 +808,71 @@ class CallController extends GetxController with WidgetsBindingObserver {
       _endCallCleanup();
       return;
     }
+
+    // Request still in flight: leave now, requestCall() cancels the new call as soon as it exists
+    if (state.value == CallState.requesting) {
+      _cancelRequested = true;
+      _endCallCleanup();
+      return;
+    }
+
     if (state.value != CallState.queued && state.value != CallState.connecting) return;
     if (callId.value.isEmpty) {
       _endCallCleanup();
       return;
     }
 
-    try {
-      await ApiService.post(ApiEndpoints.callCancel, {'callId': callId.value});
+    // Tell the server first (with one retry); the credit is refreshed from the server afterwards
+    await _cancelOnServer(callId.value);
+    _endCallCleanup();
+  }
+
+  /// Cancel a queued call on the server. Retries once; failures are logged, never hidden by a fake refund.
+  Future<void> _cancelOnServer(String id) async {
+    for (var attempt = 0; attempt < 2; attempt++) {
       try {
-        if (Get.isRegistered<ChatController>()) {
-          Get.find<ChatController>().remainingMessages.value++;
-        }
-      } catch (_) {}
-    } catch (e) {
-      debugPrint('[Call] Failed to cancel call: $e');
+        await ApiService.post(ApiEndpoints.callCancel, {'callId': id})
+            .timeout(const Duration(seconds: 10));
+        return;
+      } catch (e) {
+        debugPrint('[Call] Failed to cancel call (attempt ${attempt + 1}): $e');
+        if (attempt == 0) await Future.delayed(const Duration(seconds: 1));
+      }
+    }
+  }
+
+  /// End the call on the server too. Used when the call was lost locally (audio dropped, app
+  /// returned from background, join failed...). /call/end is idempotent, so it is safe even if
+  /// the studio already ended the call. Without it the server keeps the call open and the user
+  /// gets "You already have an active call" on the next attempt.
+  void _endCallAndNotifyServer() {
+    final id = callId.value;
+    if (id.isNotEmpty) {
+      _endOnServerQuietly(id);
     }
     _endCallCleanup();
+  }
+
+  Future<void> _endOnServerQuietly(String id) async {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        await ApiService.post(ApiEndpoints.callEnd, {'callId': id})
+            .timeout(const Duration(seconds: 10));
+        return;
+      } catch (e) {
+        debugPrint('[Call] Failed to end call on server (attempt ${attempt + 1}): $e');
+        if (attempt == 0) await Future.delayed(const Duration(seconds: 2));
+      }
+    }
+  }
+
+  /// The credit balance on screen always comes from the server (calls are refunded server-side).
+  void _refreshCreditBalance() {
+    try {
+      if (Get.isRegistered<ChatController>()) {
+        Get.find<ChatController>().fetchCreditBalance();
+      }
+    } catch (_) {}
   }
 
   // ─── Minimize / Expand ──────────────────────────────────────────────────
@@ -889,6 +920,9 @@ class CallController extends GetxController with WidgetsBindingObserver {
     if (!isDisposing) {
       _listenSocketEvents();
 
+      // Credits may have been refunded by the server (not answered / timed out / show ended)
+      _refreshCreditBalance();
+
       // Refresh Call History immediately upon call end
       try {
         if (Get.isRegistered<CallHistoryController>()) {
@@ -934,7 +968,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
 
     if (_engine == null) {
       debugPrint('[Call] Agora engine was destroyed in background');
-      _endCallCleanup();
+      _endCallAndNotifyServer();
       Get.snackbar(
         'Call Disconnected',
         'Your call was disconnected while in the background.',
@@ -949,7 +983,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
       debugPrint('[Call] Agora connection state on resume: $connectionState');
       if (connectionState != ConnectionStateType.connectionStateConnected &&
           connectionState != ConnectionStateType.connectionStateConnecting) {
-        _endCallCleanup();
+        _endCallAndNotifyServer();
         Get.snackbar(
           'Call Disconnected',
           'Your call lost connection while in the background.',
