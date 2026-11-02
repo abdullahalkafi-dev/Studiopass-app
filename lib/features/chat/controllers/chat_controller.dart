@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' show Random;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/models/conversation_model.dart';
@@ -544,8 +546,11 @@ class ChatController extends GetxController {
       if (stickerUrl != null) body['stickerUrl'] = stickerUrl;
       if (audioDuration != null) body['audioDuration'] = audioDuration;
       body['mediaType'] = mediaType;
+      // One id per send attempt: if the response is lost the request is repeated with the SAME id and
+      // the server returns the message it already saved, instead of saving (and charging) it twice.
+      body['clientMessageId'] = _newClientMessageId();
 
-      final response = await ApiService.post(ApiEndpoints.messageSend, body);
+      final response = await _postWithOneRetry(ApiEndpoints.messageSend, body);
       final result = ApiService.handleResponse(response);
       if (result['success'] == true) {
         final messageData = result['data']['message'];
@@ -607,6 +612,25 @@ class ChatController extends GetxController {
       Future.delayed(const Duration(seconds: 1), () {
         isCooldown.value = false;
       });
+    }
+  }
+
+  String _newClientMessageId() {
+    final random = Random.secure();
+    final suffix = List.generate(12, (_) => random.nextInt(36).toRadixString(36)).join();
+    return '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-$suffix';
+  }
+
+  /// POSTs once more when the first attempt got no response (timeout or dropped connection).
+  /// Server errors (4xx/5xx) are not repeated: those did get an answer.
+  Future<http.Response> _postWithOneRetry(String endpoint, Map<String, dynamic> body) async {
+    try {
+      return await ApiService.post(endpoint, body);
+    } catch (e) {
+      final lostResponse = e is TimeoutException || e is SocketException || e is http.ClientException;
+      if (!lostResponse) rethrow;
+      await Future.delayed(const Duration(seconds: 2));
+      return ApiService.post(endpoint, body);
     }
   }
 
