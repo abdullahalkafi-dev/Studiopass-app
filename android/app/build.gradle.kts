@@ -50,6 +50,10 @@ android {
     // of libagora-rtc-sdk.so — do NOT exclude them.
     packaging {
         jniLibs {
+            // Store native libraries compressed. The APK is handed out as a direct download, and Android's
+            // default (uncompressed, for loading straight from the APK) made the download ~30 MB bigger.
+            // Cost: the libraries are unpacked once at install (more space on the phone), no code change.
+            useLegacyPackaging = true
             excludes += setOf(
                 "**/libagora_clear_vision_extension.so",
                 "**/libagora_lip_sync_extension.so",

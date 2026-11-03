@@ -1,7 +1,8 @@
 class AppAssets {
   // Images
   static const String splashBg = 'assets/images/splash_bg.jpg';
-  static const String bgImage = 'assets/images/bg_old.png';
+  // 1080 px lossless WebP (was a 2000x3996 PNG of 1.7 MB: 32 MB of memory per decode)
+  static const String bgImage = 'assets/images/chat_bg.webp';
 
   // SVGs
   static const String appLogo = 'assets/images/app_logo.png';
