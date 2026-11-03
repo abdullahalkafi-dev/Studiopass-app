@@ -49,8 +49,9 @@ class NotificationService {
 
     if (pushAllowed) {
       debugPrint('FCM: Permission granted');
-      // Get and send FCM token
-      await _sendTokenToBackend();
+      // Get and send FCM token in the background: this runs before the first frame, and on a slow network
+      // the round trip to the backend would keep the user on the splash screen (it never throws).
+      unawaited(_sendTokenToBackend());
 
       // Listen for token refresh
       _messaging.onTokenRefresh.listen((newToken) {

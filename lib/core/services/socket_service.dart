@@ -101,6 +101,9 @@ class SocketService {
         if (freshToken != null && freshToken.isNotEmpty) {
           _socket!.auth = {'token': freshToken};
         }
+        // connect() alone waits for the manager's back-off timer (up to 30 s; measured +7 s after the network
+        // came back). Closing first resets the back-off so the attempt happens now. The event handlers stay.
+        _socket!.disconnect();
         _socket!.connect();
         return;
       } catch (e) {
