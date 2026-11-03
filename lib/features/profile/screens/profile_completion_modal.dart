@@ -8,6 +8,7 @@ import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/core/utils/profile_gate.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 class ProfileCompletionModal extends GetView<ProfileController> {
   const ProfileCompletionModal({super.key});
@@ -132,8 +133,7 @@ class ProfileCompletionModal extends GetView<ProfileController> {
                     child: localFile != null
                         ? Image.file(localFile, fit: BoxFit.cover)
                         : avatarUrl.isNotEmpty
-                            ? Image.network(avatarUrl, fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Icon(Icons.person, color: colors.textOnPrimary, size: 48.w))
+                            ? AppNetworkImage(url: avatarUrl, fit: BoxFit.cover, fallback: Icon(Icons.person, color: colors.textOnPrimary, size: 48.w))
                             : Icon(Icons.person, color: colors.textOnPrimary, size: 48.w),
                   ),
                 Positioned(

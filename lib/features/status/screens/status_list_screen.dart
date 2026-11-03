@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 import 'package:studiopass/core/models/status_model.dart';
 import '../controllers/status_controller.dart';
 import 'status_viewer_screen.dart';
@@ -47,17 +48,19 @@ class StatusListScreen extends GetView<StatusController> {
           // Status list
           Expanded(
             child: Obx(() {
-              if (controller.isLoading.value && controller.stationStatuses.isEmpty) {
-                return Center(
-                  child: CircularProgressIndicator(color: AppColors.primary),
-                );
-              }
-
-              return RefreshIndicator(
+              return StateView(
+                state: controller.feedState.value,
+                hasContent: controller.stationStatuses.isNotEmpty,
+                skeleton: AppSkeletons.status(),
+                errorMessage: controller.feedError.value,
+                onRetry: () => controller.fetchFeed(),
+                empty: _buildEmptyFeed(context, colors),
+                content: RefreshIndicator(
                 onRefresh: () => controller.fetchFeed(),
                 color: AppColors.primary,
                 child: controller.stationStatuses.isEmpty
                     ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
                         children: [
                           SizedBox(height: MediaQuery.of(context).size.height * 0.25),
                           Column(
@@ -85,6 +88,7 @@ class StatusListScreen extends GetView<StatusController> {
                         ],
                       )
                     : ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(),
                         padding: EdgeInsets.symmetric(vertical: 8.h),
                         itemCount: controller.stationStatuses.length,
                         itemBuilder: (context, index) {
@@ -92,8 +96,28 @@ class StatusListScreen extends GetView<StatusController> {
                           return _buildStationItem(context, colors, stationStatus, index);
                         },
                       ),
+                ),
               );
             }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Loaded fine, nobody has posted: pull-to-refresh still works on this screen.
+  Widget _buildEmptyFeed(BuildContext context, AppColorScheme colors) {
+    return RefreshIndicator(
+      onRefresh: () => controller.fetchFeed(),
+      color: AppColors.primary,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          SizedBox(height: MediaQuery.of(context).size.height * 0.2),
+          const EmptyState(
+            icon: Icons.radio_button_checked,
+            title: 'No status updates',
+            subtitle: 'Follow stations to see their updates here. Pull down to refresh.',
           ),
         ],
       ),

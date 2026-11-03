@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 import '../controllers/call_history_controller.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 class CallListScreen extends GetView<CallHistoryController> {
   const CallListScreen({super.key});
@@ -116,9 +117,7 @@ class CallListScreen extends GetView<CallHistoryController> {
   ) {
     return Obx(() {
       if (historyController.isLoading.value && historyController.calls.isEmpty) {
-        return Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        );
+        return AppSkeletons.conversationList();
       }
 
       if (historyController.errorMessage.value.isNotEmpty &&
@@ -374,12 +373,7 @@ class CallListScreen extends GetView<CallHistoryController> {
               ),
               child: ClipOval(
                 child: logoUrl.isNotEmpty
-                    ? Image.network(
-                        logoUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            _buildAvatarFallback(stationName, colors),
-                      )
+                    ? AppNetworkImage(url: logoUrl, fit: BoxFit.cover, fallback: _buildAvatarFallback(stationName, colors))
                     : _buildAvatarFallback(stationName, colors),
               ),
             ),
@@ -547,12 +541,7 @@ class CallListScreen extends GetView<CallHistoryController> {
               ),
               child: ClipOval(
                 child: logoUrl.isNotEmpty
-                    ? Image.network(
-                        logoUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            _buildAvatarFallback(stationName, colors),
-                      )
+                    ? AppNetworkImage(url: logoUrl, fit: BoxFit.cover, fallback: _buildAvatarFallback(stationName, colors))
                     : _buildAvatarFallback(stationName, colors),
               ),
             ),

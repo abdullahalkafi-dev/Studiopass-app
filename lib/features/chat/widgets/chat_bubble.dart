@@ -105,8 +105,14 @@ class ChatBubble extends StatelessWidget {
         ),
         if (isSentByMe) ...[
           SizedBox(width: 4.w),
-          if (message.isFailed)
-            Icon(Icons.error_outline, size: 14.r, color: Colors.redAccent)
+          if (message.isFailed) ...[
+            Icon(Icons.error_outline, size: 14.r, color: Colors.redAccent),
+            SizedBox(width: 4.w),
+            Text(
+              'Not sent. Tap to retry',
+              style: TextStyle(color: Colors.white70, fontSize: 10.sp, fontStyle: FontStyle.italic),
+            ),
+          ]
           else if (message.id.startsWith('temp_'))
             SizedBox(
               width: 10.r,
@@ -125,7 +131,46 @@ class ChatBubble extends StatelessWidget {
     );
   }
 
+  /// A message that never reached the server can only be sent again or thrown away.
+  void _showFailedActions(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: colors.cardBackground,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(Icons.refresh_rounded, color: colors.textPrimary),
+              title: Text('Try again', style: TextStyle(color: colors.textPrimary)),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                Get.find<ChatController>().retryMessage(message);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
+              title: const Text('Delete', style: TextStyle(color: Colors.redAccent)),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                Get.find<ChatController>().discardFailedMessage(message.id);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showMessageActions(BuildContext context) {
+    if (message.isFailed) {
+      _showFailedActions(context);
+      return;
+    }
     final colors = AppColorScheme.of(context);
     showModalBottomSheet(
       context: context,
@@ -221,6 +266,7 @@ class ChatBubble extends StatelessWidget {
     // Stickers render without bubble chrome (WhatsApp-style)
     if (hasSticker) {
       return GestureDetector(
+        onTap: message.isFailed ? () => _showFailedActions(context) : null,
         onLongPress: () => _showMessageActions(context),
         child: Align(
           alignment: Alignment.centerRight,
@@ -240,6 +286,7 @@ class ChatBubble extends StatelessWidget {
     }
 
     return GestureDetector(
+      onTap: message.isFailed ? () => _showFailedActions(context) : null,
       onLongPress: () => _showMessageActions(context),
       child: Align(
         alignment: Alignment.centerRight,

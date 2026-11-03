@@ -4,8 +4,7 @@ import 'package:get/get.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/services/api_service.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
-import 'package:studiopass/core/services/socket_service.dart';
-import 'package:studiopass/core/services/notification_service.dart';
+import 'package:studiopass/core/services/session_manager.dart';
 import 'package:studiopass/core/models/user_model.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/core/utils/profile_gate.dart';
@@ -187,13 +186,11 @@ class ProfileController extends GetxController {
     }
   }
 
-  void logout() async {
-    await NotificationService.clearTokenOnLogout();
-    SocketService.disconnect();
-    SharedPrefs.clear();
+  void logout() {
     userProfile.value = null;
     selectedImageFile.value = null;
     _gateChecked = false;
-    Get.offAllNamed(AppRoutes.login);
+    // Screen changes at once; the server is told in the background (see SessionManager)
+    SessionManager.logout();
   }
 }

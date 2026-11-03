@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/features/poll/controllers/poll_controller.dart';
 import 'package:studiopass/features/poll/screens/poll_detail_screen.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 class PollListScreen extends StatelessWidget {
   const PollListScreen({super.key});
@@ -111,7 +112,7 @@ class PollListScreen extends StatelessWidget {
     final theme = Theme.of(context);
 
     if (controller.isLoading.value && controller.polls.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return AppSkeletons.cards();
     }
 
     if (displayPolls.isEmpty) {

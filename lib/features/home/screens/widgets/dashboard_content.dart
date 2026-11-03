@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/core/widgets/broadcast_item_card.dart';
 import 'package:studiopass/features/home/controllers/home_controller.dart';
@@ -89,21 +90,24 @@ class DashboardContent extends GetView<HomeController> {
             children: [
               _buildStationList(
                 context: context,
-                isLoading: controller.isLoadingRadios,
+                state: controller.radioState,
+                error: controller.radioError,
                 stations: controller.radioList,
                 emptyText: "No Radios found",
                 onRefresh: () => controller.fetchRadios(),
               ),
               _buildStationList(
                 context: context,
-                isLoading: controller.isLoadingTVs,
+                state: controller.tvState,
+                error: controller.tvError,
                 stations: controller.tvList,
                 emptyText: "No TVs found",
                 onRefresh: () => controller.fetchTVs(),
               ),
               _buildStationList(
                 context: context,
-                isLoading: controller.isLoadingChannels,
+                state: controller.channelState,
+                error: controller.channelError,
                 stations: controller.channelsList,
                 emptyText: "No channels found",
                 onRefresh: () => controller.fetchChannels(),
@@ -118,7 +122,8 @@ class DashboardContent extends GetView<HomeController> {
 
   Widget _buildStationList({
     required BuildContext context,
-    required RxBool isLoading,
+    required Rx<LoadState> state,
+    required Rxn<String> error,
     required RxList<StationModel> stations,
     required String emptyText,
     required Future<void> Function() onRefresh,
@@ -126,54 +131,48 @@ class DashboardContent extends GetView<HomeController> {
     final colors = AppColorScheme.of(context);
 
     return Obx(() {
-      if (isLoading.value && stations.isEmpty) {
-        return const Center(
-          child: Padding(
-            padding: EdgeInsets.all(32.0),
-            child: CircularProgressIndicator(),
+      return StateView(
+        state: state.value,
+        hasContent: stations.isNotEmpty,
+        skeleton: AppSkeletons.stationList(),
+        errorMessage: error.value,
+        onRetry: () => onRefresh(),
+        empty: RefreshIndicator(
+          onRefresh: onRefresh,
+          color: AppColors.primary,
+          backgroundColor: colors.surface,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              SizedBox(height: 80.h),
+              EmptyState(icon: Icons.podcasts, title: emptyText),
+            ],
           ),
-        );
-      }
-
-      return RefreshIndicator(
-        onRefresh: onRefresh,
-        color: AppColors.primary,
-        backgroundColor: colors.surface,
-        child: stations.isEmpty
-            ? ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  SizedBox(height: 80.h),
-                  Center(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 40.h),
-                      child: Text(
-                        emptyText,
-                        style: TextStyle(color: colors.textPrimary),
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            : ListView.separated(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(14.w, 0, 14.w, 90.h),
-                itemCount: stations.length,
-                separatorBuilder: (context, index) => SizedBox(height: 8.h),
-                itemBuilder: (context, index) {
-                  final station = stations[index];
-                  return BroadcastItemCard(
-                    station: station,
-                    onTap: () => _handleStationAction(station),
-                    onDetailsTap: () => Get.toNamed(
-                      AppRoutes.stationDetail,
-                      arguments: station,
-                    ),
-                    onFollowTap: () => controller.toggleFollow(station.id),
-                    onMessageTap: () => _handleStationAction(station),
-                  );
-                },
-              ),
+        ),
+        content: RefreshIndicator(
+          onRefresh: onRefresh,
+          color: AppColors.primary,
+          backgroundColor: colors.surface,
+          child: ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(14.w, 0, 14.w, 90.h),
+            itemCount: stations.length,
+            separatorBuilder: (context, index) => SizedBox(height: 8.h),
+            itemBuilder: (context, index) {
+              final station = stations[index];
+              return BroadcastItemCard(
+                station: station,
+                onTap: () => _handleStationAction(station),
+                onDetailsTap: () => Get.toNamed(
+                  AppRoutes.stationDetail,
+                  arguments: station,
+                ),
+                onFollowTap: () => controller.toggleFollow(station.id),
+                onMessageTap: () => _handleStationAction(station),
+              );
+            },
+          ),
+        ),
       );
     });
   }
@@ -182,16 +181,19 @@ class DashboardContent extends GetView<HomeController> {
     final colors = AppColorScheme.of(context);
 
     return Obx(() {
-      final isAnyLoading = controller.isLoadingRadios.value ||
-          controller.isLoadingTVs.value ||
-          controller.isLoadingChannels.value;
-      if (isAnyLoading && controller.allFollowedStations.isEmpty) {
-        return const Center(
-          child: Padding(
-            padding: EdgeInsets.all(32.0),
-            child: CircularProgressIndicator(),
-          ),
-        );
+      final loadingNow = controller.radioState.value == LoadState.loading ||
+          controller.tvState.value == LoadState.loading ||
+          controller.channelState.value == LoadState.loading;
+      if (loadingNow && controller.allFollowedStations.isEmpty) {
+        return AppSkeletons.stationList();
+      }
+
+      // Every list failed and nothing is known to be followed: an error, not "no followed stations"
+      final allFailed = controller.radioState.value == LoadState.error &&
+          controller.tvState.value == LoadState.error &&
+          controller.channelState.value == LoadState.error;
+      if (allFailed && controller.allFollowedStations.isEmpty) {
+        return ErrorState(onRetry: () => controller.fetchAllRetry());
       }
 
       final followed = controller.allFollowedStations;

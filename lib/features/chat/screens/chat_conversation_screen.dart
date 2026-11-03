@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/models/station_model.dart';
 import 'package:studiopass/core/services/show_service.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 import 'package:studiopass/core/widgets/custom_progress_dialog.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
@@ -15,17 +16,39 @@ import '../controllers/chat_controller.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/chat_input_bar.dart';
 
-class ChatConversationScreen extends GetView<ChatController> {
+/// A chat can be opened by tapping a station (the controller prepares everything first) or by tapping a
+/// notification (only the route is known). The screen therefore tells the controller which station it
+/// shows, and when it is left, instead of assuming someone else already did the work.
+class ChatConversationScreen extends StatefulWidget {
   const ChatConversationScreen({super.key});
+
+  @override
+  State<ChatConversationScreen> createState() => _ChatConversationScreenState();
+}
+
+class _ChatConversationScreenState extends State<ChatConversationScreen> {
+  late final ChatController controller;
+  late final String stationId;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = Get.find<ChatController>();
+    stationId = Get.parameters['id'] ?? '';
+    // After the first frame: the controller changes observable state, which must not happen during build
+    WidgetsBinding.instance.addPostFrameCallback((_) => controller.onChatScreenOpened(stationId));
+  }
+
+  @override
+  void dispose() {
+    // Deferred: observable changes while the widget tree is being torn down are not allowed
+    Future.microtask(() => controller.onChatScreenClosed(stationId));
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColorScheme.of(context);
-    final conversationId = Get.parameters['id'] ?? '';
-
-    final conversation = controller.conversations.firstWhereOrNull(
-      (c) => c.stationId == conversationId,
-    );
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -33,7 +56,8 @@ class ChatConversationScreen extends GetView<ChatController> {
         child: Column(
           children: [
             const CallBar(),
-            _buildHeader(context, colors, conversation, conversationId),
+            const OfflineBanner(),
+            _buildHeader(context, colors),
             _buildShowBanner(colors),
             Expanded(child: _buildMessageList(colors)),
             _buildBalanceBar(colors),
@@ -47,8 +71,44 @@ class ChatConversationScreen extends GetView<ChatController> {
   Widget _buildShowBanner(dynamic colors) {
     return Obx(() {
       final showService = ShowService.to;
-      if (!showService.hasLoaded.value) return const SizedBox.shrink();
       if (showService.isChannel.value) return const SizedBox.shrink();
+
+      // Reserve the banner's height while the show state is unknown, so the thread does not jump down later
+      if (!showService.hasLoaded.value) {
+        return SizedBox(
+          height: 34.h,
+          child: SkeletonShimmer(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
+              child: SkeletonBox(height: 12.h),
+            ),
+          ),
+        );
+      }
+
+      // The check itself failed: say so instead of claiming the station is off air
+      if (showService.fetchFailed.value && !showService.isActive.value) {
+        return GestureDetector(
+          onTap: () => showService.refresh(),
+          child: Container(
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+            color: Colors.grey.withValues(alpha: 0.15),
+            child: Row(
+              children: [
+                Icon(Icons.sync_problem, size: 16.r, color: colors.textSecondary),
+                SizedBox(width: 8.w),
+                Expanded(
+                  child: Text(
+                    "Couldn't check the show status. Tap to retry.",
+                    style: TextStyle(color: colors.textSecondary, fontSize: 12.sp, fontWeight: FontWeight.w500),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
 
       final isActive = showService.isActive.value;
       final showName = showService.showName;
@@ -89,100 +149,91 @@ class ChatConversationScreen extends GetView<ChatController> {
     });
   }
 
-  Widget _buildHeader(
-    BuildContext context,
-    dynamic colors,
-    dynamic conversation,
-    String stationId,
-  ) {
-    final stationName = conversation?.stationName ?? controller.activeStationName.value;
-    final rawLogo = conversation?.stationLogo ?? (controller.activeStationLogo.value.isNotEmpty ? controller.activeStationLogo.value : null);
-    final stationLogo = rawLogo != null ? ProfileController.resolveAvatarUrl(rawLogo) : null;
-    final isActive = conversation?.isActive ?? controller.activeStationActive.value;
+  Widget _buildHeader(BuildContext context, dynamic colors) {
+    // Observed, so the name and logo appear as soon as a notification-opened chat has loaded them
+    return Obx(() {
+      final conversation = controller.conversations.firstWhereOrNull(
+        (c) => c.stationId == stationId,
+      );
+      final stationName = conversation?.stationName ?? controller.activeStationName.value;
+      final rawLogo = conversation?.stationLogo ??
+          (controller.activeStationLogo.value.isNotEmpty ? controller.activeStationLogo.value : null);
+      final stationLogo = rawLogo != null ? ProfileController.resolveAvatarUrl(rawLogo) : null;
+      final isActive = conversation?.isActive ?? controller.activeStationActive.value;
 
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 10.h),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        border: Border(
-          bottom: BorderSide(color: colors.border, width: 0.5),
+      return Container(
+        padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 10.h),
+        decoration: BoxDecoration(
+          color: colors.cardBackground,
+          border: Border(
+            bottom: BorderSide(color: colors.border, width: 0.5),
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => Get.back(),
-            icon: Icon(
-              Icons.arrow_back_ios,
-              color: colors.textPrimary,
-              size: 22.r,
+        child: Row(
+          children: [
+            IconButton(
+              onPressed: () => Get.back(),
+              icon: Icon(
+                Icons.arrow_back_ios,
+                color: colors.textPrimary,
+                size: 22.r,
+              ),
             ),
-          ),
-          Expanded(
-            child: GestureDetector(
-              onTap: () {
-                final station = _findStation(stationId);
-                if (station != null) Get.toNamed('/station/$stationId', arguments: station);
-              },
-              child: Row(
-                children: [
-                  _buildStationAvatar(colors, stationLogo),
-                  SizedBox(width: 10.w),
-                  Expanded(
-                    child: Text(
-                      stationName,
-                      style: TextStyle(
-                        color: colors.textPrimary,
-                        fontSize: 16.sp,
-                        fontWeight: FontWeight.w600,
+            Expanded(
+              child: GestureDetector(
+                onTap: () {
+                  final station = _findStation(stationId);
+                  if (station != null) Get.toNamed('/station/$stationId', arguments: station);
+                },
+                child: Row(
+                  children: [
+                    AppAvatar(url: stationLogo, radius: 22.r, fallbackIcon: Icons.radio),
+                    SizedBox(width: 10.w),
+                    Expanded(
+                      child: stationName.isEmpty
+                          ? SkeletonShimmer(child: SkeletonBox(width: 120.w, height: 14.h))
+                          : Text(
+                              stationName,
+                              style: TextStyle(
+                                color: colors.textPrimary,
+                                fontSize: 16.sp,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                    ),
+                    if (isActive) ...[
+                      SizedBox(width: 4.w),
+                      Icon(
+                        Icons.verified,
+                        color: AppColors.primary,
+                        size: 18.r,
                       ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (isActive) ...[
-                    SizedBox(width: 4.w),
-                    Icon(
-                      Icons.verified,
-                      color: AppColors.primary,
-                      size: 18.r,
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-          const Spacer(),
-          Obx(() {
-            if (ShowService.to.isChannel.value) {
-              return const SizedBox.shrink();
-            }
-            final isShowActive = ShowService.to.isActive.value;
-            return GestureDetector(
-              onTap: isShowActive ? () => _initiateCall(stationId, stationName, rawLogo, isActive) : null,
-              child: Icon(
-                Icons.phone,
-                color: isShowActive ? colors.textPrimary : colors.textSecondary.withValues(alpha: 0.4),
-                size: 24.r,
-              ),
-            );
-          }),
-          SizedBox(width: 8.w),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStationAvatar(dynamic colors, String? logoUrl) {
-    return CircleAvatar(
-      radius: 22.r,
-      backgroundColor: colors.border,
-      backgroundImage: logoUrl != null && logoUrl.isNotEmpty
-          ? NetworkImage(logoUrl)
-          : null,
-      child: (logoUrl == null || logoUrl.isEmpty)
-          ? Icon(Icons.radio, size: 22.r, color: colors.textSecondary)
-          : null,
-    );
+            const Spacer(),
+            Obx(() {
+              if (ShowService.to.isChannel.value) {
+                return const SizedBox.shrink();
+              }
+              final isShowActive = ShowService.to.isActive.value;
+              return GestureDetector(
+                onTap: isShowActive ? () => _initiateCall(stationId, stationName, rawLogo, isActive) : null,
+                child: Icon(
+                  Icons.phone,
+                  color: isShowActive ? colors.textPrimary : colors.textSecondary.withValues(alpha: 0.4),
+                  size: 24.r,
+                ),
+              );
+            }),
+            SizedBox(width: 8.w),
+          ],
+        ),
+      );
+    });
   }
 
   StationModel? _findStation(String stationId) {
@@ -221,7 +272,8 @@ class ChatConversationScreen extends GetView<ChatController> {
         ? Get.find<CallController>()
         : Get.put(CallController());
 
-    CustomProgressDialog.show();
+    // Dismissing the dialog cancels the request (the controller cancels the call as soon as it exists)
+    CustomProgressDialog.show(onCancel: () => callController.cancelCall());
 
     final isQueued = await callController.requestCall(
       stationId: stationId,
@@ -288,47 +340,79 @@ class ChatConversationScreen extends GetView<ChatController> {
           ),
         ),
         Obx(() {
-          return RefreshIndicator(
-            onRefresh: () => controller.refreshMessages(),
-            color: AppColors.primary,
-            child: controller.messages.isEmpty
-                ? ListView(
-                    children: [
-                      SizedBox(height: 200.h),
-                      Center(
-                        child: Text(
-                          'No messages yet',
-                          style: TextStyle(
-                            color: colors.textSecondary,
-                            fontSize: 16.sp,
+          final state = controller.threadState.value;
+          final list = controller.messages;
+
+          // Nothing to show yet: skeleton while loading, a retry when it failed, a hint when really empty
+          if (list.isEmpty) {
+            switch (state) {
+              case LoadState.initial:
+              case LoadState.loading:
+              case LoadState.refreshing:
+                return AppSkeletons.chatThread();
+              case LoadState.error:
+                return ErrorState(
+                  message: controller.threadError.value ?? "Couldn't load this chat.",
+                  onRetry: controller.refreshMessages,
+                );
+              case LoadState.loaded:
+              case LoadState.empty:
+                return const EmptyState(
+                  icon: Icons.chat_bubble_outline,
+                  title: 'No messages yet',
+                  subtitle: 'Send a message to the station during a live show.',
+                );
+            }
+          }
+
+          final showOlderRow = controller.hasOlderMessages.value || controller.isLoadingOlder.value;
+          return Column(
+            children: [
+              RefreshingBar(active: state == LoadState.refreshing),
+              if (state == LoadState.error) StaleStrip(onRetry: controller.refreshMessages),
+              Expanded(
+                // reverse: offset 0 is the newest message, so the list opens at the bottom and new
+                // messages need no manual scrolling; older ones load when the top is reached
+                child: ListView.builder(
+                  controller: controller.scrollController,
+                  reverse: true,
+                  padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+                  itemCount: list.length + (showOlderRow ? 1 : 0),
+                  itemBuilder: (context, index) {
+                    if (index == list.length) {
+                      return Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12.h),
+                        child: const Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           ),
                         ),
-                      ),
-                    ],
-                  )
-                : ListView.builder(
-                    controller: controller.scrollController,
-                    padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-                    itemCount: controller.messages.length,
-                    itemBuilder: (context, index) {
-                      final message = controller.messages[index];
-                      final children = <Widget>[];
-
-                      // Date separator when day changes
-                      final prev = index > 0 ? controller.messages[index - 1] : null;
-                      final showDate = prev == null ||
-                          !_isSameDay(prev.timestamp, message.timestamp);
-                      if (showDate) {
-                        children.add(_buildDateSeparator(message.timestamp, colors));
-                      }
-
-                      children.add(ChatBubble(message: message));
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: children,
                       );
-                    },
-                  ),
+                    }
+
+                    final position = list.length - 1 - index; // chronological position of this message
+                    final message = list[position];
+                    final children = <Widget>[];
+
+                    // Date separator above the first message of each day
+                    final prev = position > 0 ? list[position - 1] : null;
+                    final showDate = prev == null || !_isSameDay(prev.timestamp, message.timestamp);
+                    if (showDate) {
+                      children.add(_buildDateSeparator(message.timestamp, colors));
+                    }
+
+                    children.add(ChatBubble(message: message));
+                    return Column(
+                      key: ValueKey(message.id),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: children,
+                    );
+                  },
+                ),
+              ),
+            ],
           );
         }),
       ],

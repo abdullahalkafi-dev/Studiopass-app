@@ -2,6 +2,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
+import 'package:studiopass/core/services/api_service.dart';
+import 'package:studiopass/core/services/app_resync.dart';
+import 'package:studiopass/core/services/session_manager.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
 
 class SocketService {
@@ -42,6 +45,16 @@ class SocketService {
   /// True while the first handshake is in flight (prevents dispose-flap)
   static bool _isConnecting = false;
 
+  /// True once the socket has been connected at least once in this run (tells a reconnect from the first connect)
+  static bool _hasConnectedBefore = false;
+
+  /// Consecutive rejections of our token by the server; stops the refresh loop for a token that cannot be fixed
+  static int _authFailures = 0;
+  static bool _recoveringAuth = false;
+
+  /// Keeps trying to connect while signed in, even after the library gave up or a rejection ended the attempt
+  static Timer? _watchdog;
+
   static Stream<Map<String, dynamic>> get onNewMessage => _messageController.stream;
   static Stream<Map<String, dynamic>> get onNewUserMessage => _userMessageController.stream;
   static Stream<Map<String, dynamic>> get onShowStarted => _showStartedController.stream;
@@ -67,7 +80,10 @@ class SocketService {
 
   static void connect() {
     // Recreate controllers if they were closed (e.g., after dispose)
-    if (_messageController.isClosed || _callAcceptedController.isClosed) {
+    if (_messageController.isClosed ||
+        _callAcceptedController.isClosed ||
+        _notificationController.isClosed ||
+        _supportMessageController.isClosed) {
       _recreateControllers();
     }
 
@@ -80,6 +96,11 @@ class SocketService {
       // Exists but dropped: try manager reconnect first; only rebuild if that fails
       debugPrint('[Socket] Socket exists but disconnected — reconnecting');
       try {
+        // The handshake token was captured when the socket was created and may be long expired
+        final freshToken = SharedPrefs.getToken();
+        if (freshToken != null && freshToken.isNotEmpty) {
+          _socket!.auth = {'token': freshToken};
+        }
         _socket!.connect();
         return;
       } catch (e) {
@@ -109,15 +130,22 @@ class SocketService {
           .enableReconnection()
           .setReconnectionDelay(3000)
           .setReconnectionDelayMax(30000)
-          .setReconnectionAttempts(10)
+          // No attempt limit: a phone that is offline for an hour must still reconnect when it is back
           .setAuth({'token': token})
           .build(),
     );
 
+    _startWatchdog();
+
     _socket!.onConnect((_) {
       _isConnecting = false;
+      _authFailures = 0;
       debugPrint('[Socket] Connected: ${_socket!.id}');
       _startPing();
+
+      // Back after a gap: everything that happened meanwhile must be fetched again
+      if (_hasConnectedBefore) AppResync.trigger('socket-reconnected');
+      _hasConnectedBefore = true;
 
       // Rejoin station room on reconnect
       if (_currentStationId != null && _currentStationId!.isNotEmpty) {
@@ -130,11 +158,28 @@ class SocketService {
       _isConnecting = false;
       debugPrint('[Socket] Disconnected: $reason');
       _stopPing();
+
+      // "io server disconnect": the server closed us and the library will NOT reconnect by itself
+      if (reason == 'io server disconnect') {
+        unawaited(_recoverAfterServerDrop());
+      }
     });
 
     _socket!.onConnectError((error) {
       _isConnecting = false;
       debugPrint('[Socket] Connection error: $error');
+      unawaited(_handleConnectError(error));
+    });
+
+    // An administrator ended a device session. The event reaches every device of the user, so only
+    // react when it is for this device (or for all of them).
+    _socket!.on('force-logout', (data) {
+      final target = data is Map ? data['sessionId']?.toString() : null;
+      final mine = SessionManager.currentSessionId();
+      if (target == null || target.isEmpty || target == mine) {
+        debugPrint('[Socket] force-logout received');
+        unawaited(SessionManager.logout(notifyServer: false));
+      }
     });
 
     _socket!.onReconnectAttempt((_) {
@@ -290,6 +335,73 @@ class SocketService {
     });
   }
 
+  // ─── Connection recovery ────────────────────────────────────────────────
+
+  static String? _errorCode(dynamic error) {
+    if (error is Map) {
+      final data = error['data'];
+      if (data is Map && data['code'] != null) return data['code'].toString();
+    }
+    return null;
+  }
+
+  static String _errorText(dynamic error) =>
+      (error is Map ? (error['message'] ?? '') : error).toString();
+
+  static Future<void> _handleConnectError(dynamic error) async {
+    final code = _errorCode(error);
+    final text = _errorText(error);
+
+    // The account or this device's session no longer exists: stop and sign out
+    if (code == 'SESSION_REVOKED' || code == 'ACCOUNT_BLOCKED') {
+      unawaited(SessionManager.logout(notifyServer: false));
+      return;
+    }
+
+    // Token expired / unreadable (older servers send only the text)
+    final tokenProblem = code == 'TOKEN_EXPIRED' ||
+        code == 'INVALID_TOKEN' ||
+        code == 'AUTH_REQUIRED' ||
+        text.contains('Invalid token') ||
+        text.contains('Authentication required');
+    if (tokenProblem) await _recoverAfterServerDrop();
+  }
+
+  /// Get a fresh token, then connect again. Gives up after 3 rejections in a row so a token that
+  /// cannot be fixed does not hammer the server; the next successful connect resets the count.
+  static Future<void> _recoverAfterServerDrop() async {
+    if (_recoveringAuth || !SharedPrefs.isLoggedIn()) return;
+    _recoveringAuth = true;
+    try {
+      if (_authFailures >= 3) {
+        debugPrint('[Socket] Token rejected 3 times in a row — waiting for the next sign-in or app start');
+        return;
+      }
+      _authFailures++;
+
+      final result = await ApiService.refreshSession();
+      if (result == RefreshResult.rejected) {
+        unawaited(SessionManager.logout(notifyServer: false));
+        return;
+      }
+      // ok: new token. unavailable: try with what we have; the watchdog keeps trying.
+      connect();
+    } finally {
+      _recoveringAuth = false;
+    }
+  }
+
+  static void _startWatchdog() {
+    _watchdog?.cancel();
+    _watchdog = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (!SharedPrefs.isLoggedIn()) return;
+      if (_socket != null && !_socket!.connected && !_isConnecting && !_recoveringAuth) {
+        debugPrint('[Socket] Watchdog: not connected — reconnecting');
+        connect();
+      }
+    });
+  }
+
   static void joinSupportConversation(String conversationId) {
     if (_socket?.connected ?? false) {
       _socket!.emit('join-support-conversation', conversationId);
@@ -330,6 +442,10 @@ class SocketService {
   static void disconnect() {
     debugPrint('[Socket] Disconnecting');
     _stopPing();
+    _watchdog?.cancel();
+    _watchdog = null;
+    _hasConnectedBefore = false;
+    _authFailures = 0;
     _isConnecting = false;
     _currentStationId = null;
     _socket?.disconnect();
@@ -352,6 +468,7 @@ class SocketService {
     _callRemovedController.close();
     _callCancelledController.close();
     _notificationController.close();
+    _supportMessageController.close();
     disconnect();
   }
 
@@ -384,5 +501,6 @@ class SocketService {
     _callRemovedController = StreamController<Map<String, dynamic>>.broadcast();
     _callCancelledController = StreamController<Map<String, dynamic>>.broadcast();
     _notificationController = StreamController<Map<String, dynamic>>.broadcast();
+    _supportMessageController = StreamController<Map<String, dynamic>>.broadcast();
   }
 }

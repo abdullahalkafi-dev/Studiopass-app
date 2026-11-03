@@ -6,6 +6,7 @@ import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 import '../controllers/call_controller.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 class CallScreen extends StatefulWidget {
   const CallScreen({super.key});
@@ -224,12 +225,7 @@ class _CallScreenState extends State<CallScreen>
                 ),
                 child: ClipOval(
                   child: logoUrl.isNotEmpty
-                      ? Image.network(
-                          logoUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              _buildAvatarFallback(station),
-                        )
+                      ? AppNetworkImage(url: logoUrl, fit: BoxFit.cover, fallback: _buildAvatarFallback(station))
                       : _buildAvatarFallback(station),
                 ),
               ),
@@ -296,16 +292,19 @@ class _CallScreenState extends State<CallScreen>
 
           // ─── Dynamic Call Status ──────────────────────────────────────────
           if (isActive) ...[
-            // Status: Connected + Call Timer
-            Text(
-              'Connected',
-              style: TextStyle(
-                color: const Color(0xFF25D366),
-                fontSize: 14.sp,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.5,
-              ),
-            ),
+            // Status: Connected / Reconnecting + Call Timer
+            Obx(() {
+              final reconnecting = controller.isReconnecting.value;
+              return Text(
+                reconnecting ? 'Reconnecting…' : 'Connected',
+                style: TextStyle(
+                  color: reconnecting ? const Color(0xFFFFB800) : const Color(0xFF25D366),
+                  fontSize: 14.sp,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.5,
+                ),
+              );
+            }),
             SizedBox(height: 6.h),
             Text(
               controller.durationFormatted,

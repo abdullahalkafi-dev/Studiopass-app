@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/services/api_service.dart';
+import 'package:studiopass/core/services/app_resync.dart';
 import 'package:studiopass/core/services/socket_service.dart';
 
 class ShowModel {
@@ -36,6 +37,10 @@ class ShowService extends GetxService {
   final isChannel = false.obs;
   final isPolling = false.obs;
   final hasLoaded = false.obs;
+
+  /// The last attempt to learn the show state failed (no network / server error). The state is then
+  /// UNKNOWN, not "offline": screens must not tell the listener that the station is off air.
+  final fetchFailed = false.obs;
   bool get wasStoppedManually => _isManualStop;
   bool _isManualStop = false;
 
@@ -43,6 +48,7 @@ class ShowService extends GetxService {
   Timer? _pollTimer;
   StreamSubscription? _showStartedSub;
   StreamSubscription? _showEndedSub;
+  StreamSubscription? _resyncSub;
 
   // Deduplication: prevent concurrent fetches
   bool _isFetching = false;
@@ -75,6 +81,9 @@ class ShowService extends GetxService {
       }
     });
 
+    // Network / socket came back or the app returned: the show may have changed meanwhile
+    _resyncSub = AppResync.stream.listen((_) => _fetchActiveShow(force: true));
+
     // Initial fetch
     _fetchActiveShow(force: true);
 
@@ -92,6 +101,9 @@ class ShowService extends GetxService {
     _showStartedSub = null;
     _showEndedSub?.cancel();
     _showEndedSub = null;
+    _resyncSub?.cancel();
+    _resyncSub = null;
+    fetchFailed.value = false;
     isPolling.value = false;
     hasLoaded.value = false;
     currentShow.value = null;
@@ -139,15 +151,20 @@ class ShowService extends GetxService {
           }
         }
         hasLoaded.value = true;
+        fetchFailed.value = false;
         _lastFetchAt = DateTime.now();
       }
     } catch (e) {
       debugPrint('ShowService: Error fetching active show: $e');
       hasLoaded.value = true;
+      fetchFailed.value = true;
     } finally {
       _isFetching = false;
     }
   }
+
+  /// Ask again now (used by the "couldn't check" banner).
+  Future<void> refresh() => _fetchActiveShow(force: true);
 
   String? get showName => currentShow.value?.name;
   int get timeRemaining => currentShow.value?.timeRemainingMinutes ?? 0;

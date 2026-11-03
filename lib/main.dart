@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
@@ -15,8 +17,47 @@ import 'core/controllers/theme_controller.dart';
 import 'features/call/controllers/call_controller.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
-void main() async {
+void main() {
+  // Anything that escapes every try/catch (stream listeners, timers, plugin callbacks) ends up here.
+  // It is logged instead of silently lost; this is also the single place to attach a crash reporter.
+  runZonedGuarded(_bootstrap, (error, stack) {
+    debugPrint('[Uncaught] $error\n$stack');
+  });
+}
+
+Future<void> _bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Release builds must not write phone numbers, message text or tokens into the device log
+  if (kReleaseMode) {
+    debugPrint = (String? message, {int? wrapWidth}) {};
+  }
+
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    debugPrint('[FlutterError] ${details.exceptionAsString()}');
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('[PlatformError] $error\n$stack');
+    return true; // handled: do not crash the app for it
+  };
+
+  // A widget that fails to build shows a small message instead of a red/grey error screen
+  if (kReleaseMode) {
+    ErrorWidget.builder = (details) => const Material(
+          color: Colors.transparent,
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Something went wrong on this screen. Please go back and try again.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        );
+  }
+
   await dotenv.load(fileName: ".env");
   // Must init before FCM handlers — cold-start taps read login state
   await SharedPrefs.init();

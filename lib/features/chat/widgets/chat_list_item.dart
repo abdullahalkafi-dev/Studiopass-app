@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:studiopass/core/models/conversation_model.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 
 class ChatListItem extends StatelessWidget {
@@ -71,16 +72,7 @@ class ChatListItem extends StatelessWidget {
     final logoUrl = conversation.stationLogo != null
         ? ProfileController.resolveAvatarUrl(conversation.stationLogo!)
         : null;
-    return CircleAvatar(
-      radius: 28.r,
-      backgroundColor: colors.border,
-      backgroundImage: logoUrl != null && logoUrl.isNotEmpty
-          ? NetworkImage(logoUrl)
-          : null,
-      child: (logoUrl == null || logoUrl.isEmpty)
-          ? Icon(Icons.radio, size: 28.r, color: colors.textSecondary)
-          : null,
-    );
+    return AppAvatar(url: logoUrl, radius: 28.r, fallbackIcon: Icons.radio);
   }
 
   Widget _buildNameRow(dynamic colors) {

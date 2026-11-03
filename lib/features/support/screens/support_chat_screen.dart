@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/features/support/controllers/support_controller.dart';
 import 'package:studiopass/features/support/models/support_model.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 class SupportChatScreen extends StatelessWidget {
   const SupportChatScreen({Key? key}) : super(key: key);
@@ -232,13 +233,7 @@ class SupportChatScreen extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 4),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: Image.network(
-                      imgUrl,
-                      height: 180,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 40, color: Colors.grey),
-                    ),
+                    child: AppNetworkImage(url: imgUrl, width: double.infinity, height: 180, fit: BoxFit.cover, fallback: const Icon(Icons.broken_image, size: 40, color: Colors.grey)),
                   ),
                 );
               }),

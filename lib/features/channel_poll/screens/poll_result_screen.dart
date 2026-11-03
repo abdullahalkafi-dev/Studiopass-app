@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import '../controllers/channel_poll_controller.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 class PollResultScreen extends StatelessWidget {
   final String pollId;
@@ -142,15 +143,11 @@ class PollResultScreen extends StatelessWidget {
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: photo != null && photo.toString().isNotEmpty
-                          ? Image.network(
-                              ApiEndpoints.minioImageUrl(photo.toString()),
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Icon(
+                          ? AppNetworkImage(url: ApiEndpoints.minioImageUrl(photo.toString()), fit: BoxFit.cover, fallback: Icon(
                                 Icons.person,
                                 color: colors.textSecondary,
                                 size: 18.sp,
-                              ),
-                            )
+                              ))
                           : Icon(
                               Icons.person,
                               color: colors.textSecondary,

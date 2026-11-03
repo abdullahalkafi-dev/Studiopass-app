@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 class ProfileScreen extends GetView<ProfileController> {
   const ProfileScreen({super.key});
@@ -69,11 +70,7 @@ class ProfileScreen extends GetView<ProfileController> {
               ),
               clipBehavior: Clip.antiAlias,
               child: user?.avatar != null && user!.avatar!.isNotEmpty
-                  ? Image.network(
-                      ProfileController.resolveAvatarUrl(user.avatar),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _buildDefaultAvatar(context),
-                    )
+                  ? AppNetworkImage(url: ProfileController.resolveAvatarUrl(user.avatar), fit: BoxFit.cover, fallback: _buildDefaultAvatar(context))
                   : _buildDefaultAvatar(context),
             ),
             SizedBox(width: 16.w),

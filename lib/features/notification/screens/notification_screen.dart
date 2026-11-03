@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/services/deep_link_router.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 import '../controllers/notification_controller.dart';
 import '../models/notification_model.dart';
 
@@ -70,8 +71,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
       ),
       body: Obx(() {
         if (controller.isLoading.value && controller.notifications.isEmpty) {
-          return const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
+          return AppSkeletons.rows();
+        }
+
+        // Failed and nothing to show: say so, with a way to try again (not "No notifications yet")
+        if (controller.notifications.isEmpty && controller.loadError.value != null) {
+          return ErrorState(
+            message: controller.loadError.value!,
+            onRetry: () => controller.fetchNotifications(isRefresh: true),
           );
         }
 
@@ -127,14 +134,32 @@ class _NotificationScreenState extends State<NotificationScreen> {
         return RefreshIndicator(
           onRefresh: () => controller.fetchNotifications(isRefresh: true),
           color: AppColors.primary,
-          child: ListView.separated(
-            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-            itemCount: controller.notifications.length,
-            separatorBuilder: (_, index) => SizedBox(height: 10.h),
-            itemBuilder: (context, index) {
-              final notification = controller.notifications[index];
-              return _buildNotificationItem(context, notification, colors, controller);
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (scroll) {
+              // Near the end: fetch the next page of older notifications
+              if (scroll.metrics.pixels >= scroll.metrics.maxScrollExtent - 200) {
+                controller.loadMore();
+              }
+              return false;
             },
+            child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+              itemCount: controller.notifications.length + (controller.isLoadingMore.value ? 1 : 0),
+              separatorBuilder: (_, index) => SizedBox(height: 10.h),
+              itemBuilder: (context, index) {
+                if (index == controller.notifications.length) {
+                  return Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12.h),
+                    child: const Center(
+                      child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                    ),
+                  );
+                }
+                final notification = controller.notifications[index];
+                return _buildNotificationItem(context, notification, colors, controller);
+              },
+            ),
           ),
         );
       }),

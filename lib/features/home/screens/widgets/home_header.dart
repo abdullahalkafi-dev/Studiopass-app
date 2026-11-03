@@ -5,6 +5,7 @@ import '../../../../core/routes/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../chat/controllers/chat_controller.dart';
 import '../../../profile/controllers/profile_controller.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 import 'qr_scanner_modal.dart';
 
 class HomeHeader extends StatelessWidget {
@@ -188,16 +189,7 @@ class HomeHeader extends StatelessWidget {
 
       return Row(
         children: [
-          CircleAvatar(
-            radius: 20.r,
-            backgroundColor: colors.border,
-            backgroundImage: avatarUrl.isNotEmpty
-                ? NetworkImage(avatarUrl)
-                : null,
-            child: avatarUrl.isEmpty
-                ? Icon(Icons.person, color: colors.textSecondary, size: 20.w)
-                : null,
-          ),
+          AppAvatar(url: avatarUrl, radius: 20.r),
           SizedBox(width: 10.w),
           Text(
             'Hi, $greetingName',

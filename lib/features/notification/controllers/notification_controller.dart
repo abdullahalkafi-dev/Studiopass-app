@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/services/app_resync.dart';
 import '../../../core/services/shared_prefs.dart';
 import '../../../core/services/socket_service.dart';
 import '../models/notification_model.dart';
@@ -13,7 +14,16 @@ class NotificationController extends GetxController {
   final RxBool isRefreshing = false.obs;
   final RxInt unreadCount = 0.obs;
 
+  /// Set when the list could not be loaded and there is nothing to show (null otherwise)
+  final Rxn<String> loadError = Rxn<String>();
+  final RxBool isLoadingMore = false.obs;
+  final RxBool hasMore = true.obs;
+
+  static const int _pageSize = 20;
+  int _page = 1;
+
   StreamSubscription? _socketSubscription;
+  StreamSubscription? _resyncSub;
   bool _listLoadedOnce = false;
 
   @override
@@ -23,6 +33,11 @@ class NotificationController extends GetxController {
       // Home only needs the badge — full list loads when Notifications opens
       fetchUnreadCount();
       _listenToSocketNotifications();
+      // Back from offline / background: the badge and (if already opened once) the list may be stale
+      _resyncSub = AppResync.stream.listen((_) {
+        fetchUnreadCount();
+        if (_listLoadedOnce) fetchNotifications(isRefresh: true);
+      });
     }
   }
 
@@ -37,6 +52,7 @@ class NotificationController extends GetxController {
   @override
   void onClose() {
     _socketSubscription?.cancel();
+    _resyncSub?.cancel();
     super.onClose();
   }
 
@@ -49,19 +65,22 @@ class NotificationController extends GetxController {
         if (data.containsKey('notification')) {
           final notifData = data['notification'];
           if (notifData is Map<String, dynamic>) {
-            final newNotif = NotificationModel.fromJson(notifData);
-            notifications.insert(0, newNotif);
-            unreadCount.value++;
+            _addLive(NotificationModel.fromJson(notifData));
           }
         } else {
-          final newNotif = NotificationModel.fromJson(data);
-          notifications.insert(0, newNotif);
-          unreadCount.value++;
+          _addLive(NotificationModel.fromJson(data));
         }
       });
     } catch (e) {
       debugPrint('[NotificationController] Socket listen error: $e');
     }
+  }
+
+  /// A live notification may also arrive through a list reload: add it once.
+  void _addLive(NotificationModel notification) {
+    if (notification.id.isNotEmpty && notifications.any((n) => n.id == notification.id)) return;
+    notifications.insert(0, notification);
+    unreadCount.value++;
   }
 
   /// Fetch unread notification count
@@ -100,9 +119,10 @@ class NotificationController extends GetxController {
     } else {
       isLoading.value = true;
     }
+    loadError.value = null;
 
     try {
-      final response = await ApiService.get(ApiEndpoints.notifications);
+      final response = await ApiService.get('${ApiEndpoints.notifications}?page=1&limit=$_pageSize');
       if (response.statusCode == 200) {
         final result = ApiService.handleResponse(response);
 
@@ -119,13 +139,52 @@ class NotificationController extends GetxController {
               .map((item) => NotificationModel.fromJson(Map<String, dynamic>.from(item)))
               .toList();
           notifications.assignAll(parsed);
+          _page = 1;
+          hasMore.value = parsed.length >= _pageSize;
         }
       }
     } catch (e) {
       debugPrint('[NotificationController] Error fetching notifications: $e');
+      // Keep what is already on screen; only an empty screen needs an error with a retry
+      if (notifications.isEmpty) loadError.value = ApiService.friendlyError(e);
     } finally {
       isLoading.value = false;
       isRefreshing.value = false;
+    }
+  }
+
+  /// Next page of older notifications (called when the end of the list is reached).
+  Future<void> loadMore() async {
+    if (isLoadingMore.value || isLoading.value || isRefreshing.value || !hasMore.value) return;
+    if (!SharedPrefs.isLoggedIn()) return;
+
+    isLoadingMore.value = true;
+    try {
+      final next = _page + 1;
+      final response = await ApiService.get('${ApiEndpoints.notifications}?page=$next&limit=$_pageSize');
+      if (response.statusCode == 200) {
+        final result = ApiService.handleResponse(response);
+        final rawData = result['data'];
+        List list = [];
+        if (rawData is List) {
+          list = rawData;
+        } else if (rawData is Map && rawData['notifications'] is List) {
+          list = rawData['notifications'];
+        }
+        final known = notifications.map((n) => n.id).toSet();
+        final parsed = list
+            .whereType<Map>()
+            .map((item) => NotificationModel.fromJson(Map<String, dynamic>.from(item)))
+            .where((n) => !known.contains(n.id))
+            .toList();
+        notifications.addAll(parsed);
+        _page = next;
+        hasMore.value = list.length >= _pageSize;
+      }
+    } catch (e) {
+      debugPrint('[NotificationController] Error loading more notifications: $e');
+    } finally {
+      isLoadingMore.value = false;
     }
   }
 
@@ -141,6 +200,10 @@ class NotificationController extends GetxController {
         await ApiService.patch(ApiEndpoints.notificationMarkRead(id), {});
       } catch (e) {
         debugPrint('[NotificationController] Error marking notification as read: $e');
+        // The server did not hear about it: show it as unread again instead of lying
+        final again = notifications.indexWhere((item) => item.id == id);
+        if (again != -1) notifications[again] = notifications[again].copyWith(isRead: false);
+        unreadCount.value++;
       }
     }
   }

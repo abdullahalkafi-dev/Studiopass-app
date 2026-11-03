@@ -8,11 +8,27 @@ import 'package:path_provider/path_provider.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/models/conversation_model.dart';
 import 'package:studiopass/core/models/message_model.dart';
+import 'package:studiopass/core/models/station_model.dart';
 import 'package:studiopass/core/services/api_service.dart';
+import 'package:studiopass/core/services/app_resync.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
 import 'package:studiopass/core/services/socket_service.dart';
 import 'package:studiopass/core/services/show_service.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
+import 'package:studiopass/features/home/controllers/home_controller.dart';
 import 'package:studiopass/features/main/controllers/main_controller.dart';
+
+/// What happened to a send attempt.
+enum SendOutcome {
+  /// Saved on the server.
+  sent,
+
+  /// Not attempted: nothing to send, show offline, no credits, or another send in progress.
+  blocked,
+
+  /// Attempted and failed (the bubble is marked failed and can be retried).
+  failed,
+}
 
 class ChatController extends GetxController {
   var conversations = <ConversationModel>[].obs;
@@ -25,7 +41,19 @@ class ChatController extends GetxController {
   var activeStationLogo = ''.obs;
   var activeStationActive = false.obs;
   var remainingMessages = 0.obs;
-  var isLoading = false.obs;
+
+  /// The conversation list and the open thread load independently: one finishing must never
+  /// switch the other one's skeleton off (they used to share a single flag).
+  final conversationsState = LoadState.initial.obs;
+  final threadState = LoadState.initial.obs;
+  final conversationsError = Rxn<String>();
+  final threadError = Rxn<String>();
+  final isLoadingMoreConversations = false.obs;
+  final isLoadingOlder = false.obs;
+
+  /// Older messages exist on the server and can be loaded by scrolling up.
+  final hasOlderMessages = false.obs;
+
   var isSending = false.obs;
   var isCooldown = false.obs;
   var isSearchOpen = false.obs;
@@ -35,28 +63,51 @@ class ChatController extends GetxController {
 
   final messageController = TextEditingController();
   final searchController = TextEditingController();
+
+  /// The thread list is built with `reverse: true`: offset 0 is the newest message at the bottom.
   final scrollController = ScrollController();
   StreamSubscription? _socketSubscription;
+  StreamSubscription? _resyncSub;
   Worker? _showWorker;
+  Worker? _tabWorker;
 
   /// Temp ids of in-flight optimistic sends — ignore socket echoes for these
   final _pendingSendIds = <String>{};
 
+  /// One id per message, kept while the bubble exists, so a retry repeats the SAME send and the
+  /// server returns the message it already saved instead of saving (and charging) it twice.
+  final _clientIds = <String, String>{};
+
   /// Last known live state for the open chat (null = first load this session)
   bool? _lastShowActive;
 
-  void scrollToBottom({bool animated = true}) {
+  /// The chat screen is on screen (room joined, show tracked). False after the user left it.
+  bool _screenOpen = false;
+
+  /// Newest-first paging of the open thread: page 1 is the newest 50 messages.
+  int _threadPage = 1;
+
+  /// Bumped for every thread load / station switch; a response carrying an older number is ignored.
+  int _threadRequestId = 0;
+  int _listRequestId = 0;
+  DateTime? _lastListFetchAt;
+  Timer? _listRefreshDebounce;
+
+  static const int _pageSize = 50;
+
+  /// Scroll to the newest message. [force] false = only when the reader is already near the bottom.
+  void scrollToBottom({bool animated = true, bool force = true}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (scrollController.hasClients) {
-        if (animated) {
-          scrollController.animateTo(
-            scrollController.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut,
-          );
-        } else {
-          scrollController.jumpTo(scrollController.position.maxScrollExtent);
-        }
+      if (!scrollController.hasClients) return;
+      if (!force && scrollController.offset > 200) return;
+      if (animated) {
+        scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      } else {
+        scrollController.jumpTo(0);
       }
     });
   }
@@ -65,20 +116,35 @@ class ChatController extends GetxController {
   void onInit() {
     super.onInit();
     pageController = PageController(initialPage: selectedTab.value);
+    scrollController.addListener(_onScroll);
     _connectSocket();
     _setupShowListener();
     fetchCreditBalance();
     fetchConversations();
     _cleanupOrphanedAudioFiles();
 
-    // Refresh conversations when chat tab becomes active
+    // Refresh conversations when chat tab becomes active (but not on every quick tab flip)
     final mainController = Get.find<MainController>();
-    ever(mainController.selectedIndex, (int index) {
+    _tabWorker = ever(mainController.selectedIndex, (int index) {
       if (index == 1) {
-        // Chat tab selected — refresh conversations
-        refreshConversations();
+        final last = _lastListFetchAt;
+        if (last == null || DateTime.now().difference(last) > const Duration(seconds: 30)) {
+          refreshConversations();
+        }
       }
     });
+
+    // Network or socket came back, or the app returned from the background: catch up
+    _resyncSub = AppResync.stream.listen((_) => _resync());
+  }
+
+  /// Fetch what may have been missed. The list keeps its content while this runs.
+  void _resync() {
+    fetchCreditBalance();
+    refreshConversations();
+    if (_screenOpen && activeStationId.value.isNotEmpty && activeMsisdn.value.isNotEmpty) {
+      fetchMessages(activeStationId.value, activeMsisdn.value);
+    }
   }
 
   void _cleanupOrphanedAudioFiles() {
@@ -106,20 +172,35 @@ class ChatController extends GetxController {
   @override
   void onClose() {
     _socketSubscription?.cancel();
+    _resyncSub?.cancel();
     _showWorker?.dispose();
+    _tabWorker?.dispose();
+    _listRefreshDebounce?.cancel();
     ShowService.to.stopTracking();
     // Leave station room but keep socket alive for real-time messages
     if (activeStationId.value.isNotEmpty) {
       SocketService.leaveStation(activeStationId.value);
     }
+    scrollController.removeListener(_onScroll);
     pageController.dispose();
     scrollController.dispose();
     super.onClose();
   }
 
+  void _onScroll() {
+    if (!scrollController.hasClients) return;
+    final position = scrollController.position;
+    // Near the top of a reversed list = near the oldest loaded message
+    if (position.pixels >= position.maxScrollExtent - 300) {
+      loadOlderMessages();
+    }
+  }
+
   void _setupShowListener() {
     _showWorker = ever(ShowService.to.isActive, (bool active) {
       if (activeStationId.value.isEmpty) return;
+      // Not looking at a chat: changes of the show state are not news (and leaving a chat resets it)
+      if (!_screenOpen) return;
       if (ShowService.to.wasStoppedManually) return;
 
       final previous = _lastShowActive;
@@ -177,71 +258,81 @@ class ChatController extends GetxController {
   void _connectSocket() {
     SocketService.connect();
     _socketSubscription = SocketService.onNewMessage.listen((data) {
-      final event = data['event'] as String?;
-
-      // Live edit (from this device or staff on another)
-      if (event == 'message-edited') {
-        final messageData = data['message'];
-        if (messageData is Map) {
-          final updated = MessageModel.fromJson(Map<String, dynamic>.from(messageData));
-          final idx = messages.indexWhere((m) => m.id == updated.id);
-          if (idx != -1) {
-            messages[idx] = messages[idx].copyWith(
-              text: updated.text,
-              isEdited: true,
-            );
-          }
-        }
-        return;
-      }
-
-      // Live delete-for-everyone (staff or other device)
-      if (event == 'message-deleted-for-everyone') {
-        final messageId = data['messageId']?.toString() ??
-            data['message']?['id']?.toString() ??
-            data['message']?['_id']?.toString();
-        if (messageId != null && messageId.isNotEmpty) {
-          final idx = messages.indexWhere((m) => m.id == messageId);
-          if (idx != -1) {
-            messages[idx] = messages[idx].copyWith(
-              deletedForEveryone: true,
-              text: null,
-              imageUrl: null,
-              audioUrl: null,
-              stickerUrl: null,
-              mediaType: 'text',
-            );
-          }
-        }
-        return;
-      }
-
-      final messageData = data['message'];
-      if (messageData == null) return;
-
-      final newMessage = MessageModel.fromJson(messageData);
-
-      // Own listener messages: HTTP response inserts the optimistic bubble.
-      // Socket echo would double-render — skip them entirely.
-      if (newMessage.isSentByMe) {
-        return;
-      }
-
-      if (newMessage.conversationId == activeStationId.value) {
-        final alreadyExists = messages.any((m) => m.id == newMessage.id);
-        if (!alreadyExists) {
-          messages.add(newMessage);
-          messages.sort((a, b) => a.timestamp.compareTo(b.timestamp));
-          scrollToBottom(animated: true);
-        }
-      }
-      _updateConversationLastMessage(newMessage);
-
-      // If station replied, decrement unread count on the conversation
-      if (newMessage.senderId == 'station') {
-        _decrementUnreadCount(newMessage.conversationId);
+      try {
+        _handleSocketMessage(data);
+      } catch (e) {
+        // One malformed event must never break the live stream for the rest of the session
+        debugPrint('[ChatController] Ignored bad socket message: $e');
       }
     });
+  }
+
+  void _handleSocketMessage(Map<String, dynamic> data) {
+    final event = data['event'] as String?;
+
+    // Live edit (from this device or staff on another)
+    if (event == 'message-edited') {
+      final messageData = data['message'];
+      if (messageData is Map) {
+        final updated = MessageModel.fromJson(Map<String, dynamic>.from(messageData));
+        final idx = messages.indexWhere((m) => m.id == updated.id);
+        if (idx != -1) {
+          messages[idx] = messages[idx].copyWith(
+            text: updated.text,
+            isEdited: true,
+          );
+        }
+      }
+      return;
+    }
+
+    // Live delete-for-everyone (staff or other device)
+    if (event == 'message-deleted-for-everyone') {
+      final messageId = data['messageId']?.toString() ??
+          data['message']?['id']?.toString() ??
+          data['message']?['_id']?.toString();
+      if (messageId != null && messageId.isNotEmpty) {
+        final idx = messages.indexWhere((m) => m.id == messageId);
+        if (idx != -1) {
+          messages[idx] = messages[idx].copyWith(
+            deletedForEveryone: true,
+            text: null,
+            imageUrl: null,
+            audioUrl: null,
+            stickerUrl: null,
+            mediaType: 'text',
+          );
+        }
+      }
+      return;
+    }
+
+    final messageData = data['message'];
+    if (messageData == null) return;
+
+    final newMessage = MessageModel.fromJson(messageData);
+
+    // Own listener messages: HTTP response inserts the optimistic bubble.
+    // Socket echo would double-render — skip them entirely.
+    if (newMessage.isSentByMe) {
+      return;
+    }
+
+    if (newMessage.conversationId == activeStationId.value) {
+      final alreadyExists = messages.any((m) => m.id == newMessage.id);
+      if (!alreadyExists) {
+        messages.add(newMessage);
+        messages.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+        // Follow new messages only when the reader is already at the bottom
+        scrollToBottom(animated: true, force: false);
+      }
+    }
+    _updateConversationLastMessage(newMessage);
+
+    // If station replied, decrement unread count on the conversation
+    if (newMessage.senderId == 'station') {
+      _decrementUnreadCount(newMessage.conversationId);
+    }
   }
 
   void _decrementUnreadCount(String stationId) {
@@ -302,6 +393,9 @@ class ChatController extends GetxController {
     selectedTab.value = index;
   }
 
+  bool _isNetworkProblem(Object e) =>
+      e is TimeoutException || e is SocketException || e is http.ClientException;
+
   Future<void> fetchCreditBalance() async {
     try {
       final response = await ApiService.get(ApiEndpoints.creditBalance);
@@ -311,26 +405,42 @@ class ChatController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error fetching credit balance: $e');
-      Get.snackbar(
-        'Balance Error',
-        'Could not fetch credit balance. Please check your connection.',
-
-      );
+      // No network: the offline banner already says so, and the last known balance stays on screen.
+      // Only a real server problem is worth a message.
+      if (!_isNetworkProblem(e)) {
+        Get.snackbar(
+          'Balance Error',
+          'Could not fetch credit balance. Please try again.',
+        );
+      }
     }
   }
 
+  // ─── Conversation list ────────────────────────────────────────────────────
+
   Future<void> fetchConversations() async {
-    isLoading.value = true;
+    final requestId = ++_listRequestId;
+    final isFirstPage = currentPage == 1;
+    if (isFirstPage) {
+      conversationsState.value = conversations.isEmpty ? LoadState.loading : LoadState.refreshing;
+    } else {
+      isLoadingMoreConversations.value = true;
+    }
+    conversationsError.value = null;
+
     try {
       final response = await ApiService.get('${ApiEndpoints.messageThreads}?page=$currentPage&limit=20');
       final result = ApiService.handleResponse(response);
+      // A newer request started meanwhile: its answer is the one that counts
+      if (requestId != _listRequestId) return;
+
       if (result['success'] == true) {
         final data = result['data'];
         if (data is List) {
           final newConversations = data
               .map((e) => ConversationModel.fromJson(e as Map<String, dynamic>))
               .toList();
-          if (currentPage == 1) {
+          if (isFirstPage) {
             conversations.value = newConversations;
           } else {
             conversations.addAll(newConversations);
@@ -338,15 +448,27 @@ class ChatController extends GetxController {
           hasMore.value = newConversations.length >= 20;
         }
       }
+      _lastListFetchAt = DateTime.now();
+      conversationsState.value = conversations.isEmpty ? LoadState.empty : LoadState.loaded;
     } catch (e) {
       debugPrint('Error fetching conversations: $e');
+      if (requestId != _listRequestId) return;
+      // A failed "load more" must not skip that page: allow trying it again
+      if (!isFirstPage && currentPage > 1) currentPage--;
+      conversationsError.value = ApiService.friendlyError(e);
+      conversationsState.value = LoadState.error;
     } finally {
-      isLoading.value = false;
+      if (requestId == _listRequestId) isLoadingMoreConversations.value = false;
     }
   }
 
   Future<void> loadMoreConversations() async {
-    if (isLoading.value || !hasMore.value) return;
+    if (isLoadingMoreConversations.value ||
+        conversationsState.value == LoadState.loading ||
+        conversationsState.value == LoadState.refreshing ||
+        !hasMore.value) {
+      return;
+    }
     currentPage++;
     await fetchConversations();
   }
@@ -355,6 +477,12 @@ class ChatController extends GetxController {
     currentPage = 1;
     hasMore.value = true;
     await fetchConversations();
+  }
+
+  /// A message arrived for a station we know nothing about yet: reload the list shortly (once, however many arrive).
+  void _scheduleConversationsRefresh() {
+    _listRefreshDebounce?.cancel();
+    _listRefreshDebounce = Timer(const Duration(seconds: 1), refreshConversations);
   }
 
   Future<void> refreshMessages() async {
@@ -366,32 +494,111 @@ class ChatController extends GetxController {
     ]);
   }
 
+  // ─── Open thread ──────────────────────────────────────────────────────────
+
+  /// Forget the previous thread and invalidate anything still loading for it.
+  void _resetThread() {
+    _threadRequestId++;
+    _threadPage = 1;
+    messages.clear();
+    hasOlderMessages.value = false;
+    isLoadingOlder.value = false;
+    threadError.value = null;
+    threadState.value = LoadState.loading;
+  }
+
+  List<MessageModel> _parseMessages(dynamic result, {required void Function(Map? meta) onMeta}) {
+    final data = result['data'];
+    List<dynamic> list;
+    Map? meta;
+    if (data is List) {
+      list = data;
+    } else if (data is Map<String, dynamic> && data['messages'] is List) {
+      list = data['messages'];
+      meta = data['meta'] is Map ? data['meta'] as Map : null;
+    } else {
+      list = [];
+    }
+    onMeta(meta);
+    return list.map((e) => MessageModel.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  /// Loads the NEWEST page of the thread (the server sorts newest-first when asked with `order=desc`).
   Future<void> fetchMessages(String stationId, String msisdn) async {
-    isLoading.value = true;
+    final requestId = ++_threadRequestId;
+    threadError.value = null;
+    threadState.value = messages.isEmpty ? LoadState.loading : LoadState.refreshing;
+
     try {
       final response = await ApiService.get(
-        '${ApiEndpoints.messageThread}?stationId=$stationId&msisdn=$msisdn&page=1&limit=50',
+        '${ApiEndpoints.messageThread}?stationId=$stationId&msisdn=$msisdn&page=1&limit=$_pageSize&order=desc',
       );
       final result = ApiService.handleResponse(response);
+      // The user opened another chat while this one was loading: drop this answer
+      if (requestId != _threadRequestId || stationId != activeStationId.value) return;
+
       if (result['success'] == true) {
-        final data = result['data'];
-        List<dynamic> messageList;
-        if (data is List) {
-          messageList = data;
-        } else if (data is Map<String, dynamic> && data['messages'] is List) {
-          messageList = data['messages'];
-        } else {
-          messageList = [];
-        }
-        messages.value = messageList
-            .map((e) => MessageModel.fromJson(e as Map<String, dynamic>))
+        Map? meta;
+        final fetched = _parseMessages(result, onMeta: (m) => meta = m);
+
+        // Bubbles that exist only on this phone (sending, failed) are not on the server: keep them
+        final localOnly = messages
+            .where((m) => m.id.startsWith('temp_') && (m.isFailed || m.isUploading))
             .toList();
+        final merged = [...fetched, ...localOnly]..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+        messages.value = merged;
+
+        _threadPage = 1;
+        // An older server ignores `order` and answers oldest-first without saying so: then there is
+        // nothing "older" to page through, exactly as before.
+        final supportsNewestFirst = meta?['order'] == 'desc';
+        final totalPages = (meta?['totalPage'] is num) ? (meta!['totalPage'] as num).toInt() : 1;
+        hasOlderMessages.value = supportsNewestFirst && totalPages > 1;
+
+        threadState.value = messages.isEmpty ? LoadState.empty : LoadState.loaded;
         scrollToBottom(animated: false);
       }
     } catch (e) {
       debugPrint('Error fetching messages: $e');
+      if (requestId != _threadRequestId) return;
+      threadError.value = ApiService.friendlyError(e);
+      threadState.value = LoadState.error;
+    }
+  }
+
+  /// Called while scrolling up: appends the next page of older messages above the loaded ones.
+  Future<void> loadOlderMessages() async {
+    if (isLoadingOlder.value || !hasOlderMessages.value) return;
+    final stationId = activeStationId.value;
+    final msisdn = activeMsisdn.value;
+    if (stationId.isEmpty || msisdn.isEmpty) return;
+
+    final requestId = _threadRequestId;
+    isLoadingOlder.value = true;
+    try {
+      final page = _threadPage + 1;
+      final response = await ApiService.get(
+        '${ApiEndpoints.messageThread}?stationId=$stationId&msisdn=$msisdn&page=$page&limit=$_pageSize&order=desc',
+      );
+      final result = ApiService.handleResponse(response);
+      if (requestId != _threadRequestId || stationId != activeStationId.value) return;
+
+      if (result['success'] == true) {
+        Map? meta;
+        final older = _parseMessages(result, onMeta: (m) => meta = m);
+        final known = messages.map((m) => m.id).toSet();
+        final fresh = older.where((m) => !known.contains(m.id)).toList();
+        if (fresh.isNotEmpty) messages.insertAll(0, fresh);
+
+        _threadPage = page;
+        final totalPages = (meta?['totalPage'] is num) ? (meta!['totalPage'] as num).toInt() : page;
+        hasOlderMessages.value = page < totalPages;
+      }
+    } catch (e) {
+      // Stay quiet: scrolling to the top again tries once more
+      debugPrint('Error loading older messages: $e');
     } finally {
-      isLoading.value = false;
+      isLoadingOlder.value = false;
     }
   }
 
@@ -416,7 +623,8 @@ class ChatController extends GetxController {
     activeStationId.value = stationId;
     activeMsisdn.value = msisdn;
     activeStationName.value = stationName;
-    messages.clear();
+    _resetThread();
+    _screenOpen = true;
     _lastShowActive = null; // fresh open — no “Show Started” nag if already live
     // Ensure socket is connected before joining station room
     SocketService.connect();
@@ -424,6 +632,8 @@ class ChatController extends GetxController {
     ShowService.to.startTracking(stationId);
     if (msisdn.isNotEmpty) {
       fetchMessages(stationId, msisdn);
+    } else {
+      threadState.value = LoadState.empty;
     }
     Get.toNamed('/chat/$stationId');
   }
@@ -438,7 +648,8 @@ class ChatController extends GetxController {
     activeStationName.value = stationName;
     activeStationLogo.value = stationLogo ?? '';
     activeStationActive.value = isActive;
-    messages.clear();
+    _resetThread();
+    _screenOpen = true;
     _lastShowActive = null; // fresh open — banner only when live
     // Ensure socket is connected before joining station room
     SocketService.connect();
@@ -448,63 +659,168 @@ class ChatController extends GetxController {
     final existing = conversations.firstWhereOrNull(
       (c) => c.stationId == stationId,
     );
-    if (existing != null) {
-      activeMsisdn.value = existing.msisdn ?? '';
-      fetchMessages(stationId, existing.msisdn ?? '');
+    final msisdn = (existing?.msisdn?.isNotEmpty ?? false)
+        ? existing!.msisdn!
+        : (SharedPrefs.getUserData()?['phone'] as String? ?? '');
+    activeMsisdn.value = msisdn;
+    if (msisdn.isNotEmpty) {
+      fetchMessages(stationId, msisdn);
     } else {
-      // Fallback: use user's own phone number to open chat
-      final userData = SharedPrefs.getUserData();
-      final userPhone = userData?['phone'] as String? ?? '';
-      activeMsisdn.value = userPhone;
-      if (userPhone.isNotEmpty) {
-        fetchMessages(stationId, userPhone);
-      }
+      threadState.value = LoadState.empty;
     }
     Get.toNamed('/chat/$stationId');
   }
 
-  Future<void> sendMessage({
+  /// The chat screen appeared. Normal entries were prepared by [openStationChat] / [openConversation];
+  /// a notification or deep link only gives the route, so the chat must load itself here.
+  Future<void> onChatScreenOpened(String stationId) async {
+    if (stationId.isEmpty) return;
+    _screenOpen = true;
+
+    if (activeStationId.value == stationId) {
+      // Prepared already. Coming back to a chat that was left: the room and the show tracking were released.
+      SocketService.connect();
+      SocketService.joinStation(stationId);
+      if (!ShowService.to.isPolling.value) {
+        _lastShowActive = null;
+        ShowService.to.startTracking(stationId);
+      }
+      if (threadState.value == LoadState.initial && activeMsisdn.value.isNotEmpty) {
+        fetchMessages(stationId, activeMsisdn.value);
+      }
+      return;
+    }
+
+    await _openStationById(stationId);
+  }
+
+  /// The chat screen was left: stop listening to that station (battery, data), keep the data for the call bar.
+  void onChatScreenClosed(String stationId) {
+    if (!_screenOpen || activeStationId.value != stationId) return;
+    _screenOpen = false;
+    SocketService.leaveStation(stationId);
+    ShowService.to.stopTracking();
+  }
+
+  StationModel? _findKnownStation(String stationId) {
+    if (!Get.isRegistered<HomeController>()) return null;
+    final home = Get.find<HomeController>();
+    for (final list in [home.radioList, home.tvList, home.channelsList]) {
+      final station = list.firstWhereOrNull((s) => s.id == stationId);
+      if (station != null) return station;
+    }
+    return null;
+  }
+
+  Future<void> _openStationById(String stationId) async {
+    if (activeStationId.value.isNotEmpty) {
+      SocketService.leaveStation(activeStationId.value);
+    }
+    ShowService.to.stopTracking();
+
+    final existing = conversations.firstWhereOrNull((c) => c.stationId == stationId);
+    final known = _findKnownStation(stationId);
+
+    activeStationId.value = stationId;
+    activeStationName.value = existing?.stationName ?? known?.name ?? '';
+    activeStationLogo.value = existing?.stationLogo ?? known?.logo ?? '';
+    activeStationActive.value = existing?.isActive ?? known?.isActive ?? false;
+    final msisdn = (existing?.msisdn?.isNotEmpty ?? false)
+        ? existing!.msisdn!
+        : (SharedPrefs.getUserData()?['phone'] as String? ?? '');
+    activeMsisdn.value = msisdn;
+
+    _resetThread();
+    _lastShowActive = null;
+    SocketService.connect();
+    SocketService.joinStation(stationId);
+    ShowService.to.startTracking(stationId);
+
+    if (msisdn.isNotEmpty) {
+      unawaited(fetchMessages(stationId, msisdn));
+    } else {
+      threadState.value = LoadState.empty;
+    }
+
+    // Name and logo of a station we do not know yet (first contact through a notification)
+    if (activeStationName.value.isEmpty) {
+      try {
+        final response = await ApiService.get('/station/$stationId');
+        final data = ApiService.handleResponse(response)['data'];
+        if (data is Map && activeStationId.value == stationId) {
+          activeStationName.value = (data['name'] ?? '').toString();
+          activeStationLogo.value = (data['logo'] ?? '').toString();
+          activeStationActive.value = data['isActive'] == true;
+        }
+      } catch (e) {
+        debugPrint('Could not load station $stationId for the chat header: $e');
+      }
+    }
+  }
+
+  // ─── Sending ──────────────────────────────────────────────────────────────
+
+  Future<SendOutcome> sendMessage({
     String? imageUrl,
     String? audioUrl,
     String? stickerUrl,
     int? audioDuration,
     String? pendingId,
+    String? retryOfId,
+    String? retryText,
   }) async {
-    final text = messageController.text.trim();
+    final text = (retryText ?? messageController.text).trim();
     final hasPendingVoice = pendingId != null;
+    final isRetry = retryOfId != null;
+
     if (!hasPendingVoice &&
+        !isRetry &&
         text.isEmpty &&
         imageUrl == null &&
         audioUrl == null &&
         stickerUrl == null) {
-      return;
+      return SendOutcome.blocked;
     }
-    if (isSending.value || isCooldown.value) return;
+    // A chat that was never prepared would post to station "": never send into the void
+    if (activeStationId.value.isEmpty) {
+      Get.snackbar('Chat not ready', 'Please close this chat and open it again.');
+      return SendOutcome.blocked;
+    }
+    // The cooldown only stops double taps on the send button; a voice note that already uploaded must not wait for it
+    if (!hasPendingVoice && (isSending.value || isCooldown.value)) return SendOutcome.blocked;
 
-    if (!ShowService.to.isChannel.value && !ShowService.to.isActive.value) {
+    if (!_showAllowsMessaging) {
       Get.snackbar(
         'Show Offline',
         'Messaging is only available during live shows.',
       );
-      return;
+      return SendOutcome.blocked;
     }
 
     if (remainingMessages.value <= 0) {
       showQuotaModal();
-      return;
+      return SendOutcome.blocked;
     }
 
-    isSending.value = true;
-    isCooldown.value = true;
+    if (!hasPendingVoice) {
+      isSending.value = true;
+      isCooldown.value = true;
+    }
 
-    // Instant optimistic message insertion (skip if voice pending bubble exists)
-    final tempId = pendingId ?? 'temp_${DateTime.now().millisecondsSinceEpoch}';
+    // Instant optimistic message insertion (skip if a pending/failed bubble already exists)
+    final tempId = pendingId ?? retryOfId ?? 'temp_${DateTime.now().millisecondsSinceEpoch}';
     final mediaType = stickerUrl != null
         ? 'sticker'
         : (audioUrl != null
             ? 'audio'
             : (imageUrl != null ? 'image' : 'text'));
-    if (!hasPendingVoice) {
+    if (isRetry) {
+      final idx = messages.indexWhere((m) => m.id == tempId);
+      if (idx != -1) {
+        messages[idx] = messages[idx].copyWith(isFailed: false, isUploading: false);
+      }
+      _pendingSendIds.add(tempId);
+    } else if (!hasPendingVoice) {
       final optimisticMessage = MessageModel(
         id: tempId,
         conversationId: activeStationId.value,
@@ -532,10 +848,11 @@ class ChatController extends GetxController {
     if (remainingMessages.value > 0) {
       remainingMessages.value = remainingMessages.value - 1;
     }
-    if (!hasPendingVoice) {
+    if (!hasPendingVoice && !isRetry) {
       messageController.clear();
     }
 
+    var outcome = SendOutcome.failed;
     try {
       final body = <String, dynamic>{
         'stationId': activeStationId.value,
@@ -546,9 +863,9 @@ class ChatController extends GetxController {
       if (stickerUrl != null) body['stickerUrl'] = stickerUrl;
       if (audioDuration != null) body['audioDuration'] = audioDuration;
       body['mediaType'] = mediaType;
-      // One id per send attempt: if the response is lost the request is repeated with the SAME id and
+      // One id per bubble (kept for retries): if the response is lost the request is repeated with the SAME id and
       // the server returns the message it already saved, instead of saving (and charging) it twice.
-      body['clientMessageId'] = _newClientMessageId();
+      body['clientMessageId'] = _clientIds.putIfAbsent(tempId, _newClientMessageId);
 
       final response = await _postWithOneRetry(ApiEndpoints.messageSend, body);
       final result = ApiService.handleResponse(response);
@@ -573,6 +890,7 @@ class ChatController extends GetxController {
           // Allow future sockets for this id only after the list is settled
           // Keep real id out of pending for a short window then clear temp
           _pendingSendIds.remove(tempId);
+          _clientIds.remove(tempId);
           Future.delayed(const Duration(seconds: 2), () {
             _pendingSendIds.remove(newMessage.id);
           });
@@ -580,38 +898,54 @@ class ChatController extends GetxController {
         if (newBalance != null) {
           remainingMessages.value = newBalance;
         }
+        outcome = SendOutcome.sent;
       } else {
         throw Exception(result['message'] ?? 'Failed to send message');
       }
     } catch (e) {
       debugPrint('Error sending message: $e');
-      // Rollback optimistic balance and mark message failed
+      // Rollback optimistic balance and mark message failed (kept on screen: tap it to retry)
       remainingMessages.value = remainingMessages.value + 1;
       _pendingSendIds.remove(tempId);
-      final tempIdx = messages.indexWhere((m) => m.id == tempId);
-      if (tempIdx != -1) {
-        messages[tempIdx] = messages[tempIdx].copyWith(
-          isFailed: true,
-          isUploading: false,
-        );
-      }
+      _failBubble(tempId);
+      // The server may have charged before the answer got lost: show what it really says
+      fetchCreditBalance();
 
       final errorMsg = e.toString();
       String userMessage;
-      if (errorMsg.contains('No active show')) {
+      if (_isNetworkProblem(e)) {
+        userMessage = 'No connection. Tap the message to try again.';
+      } else if (errorMsg.contains('No active show')) {
         userMessage = 'No active show right now. Please try again during show hours.';
       } else if (errorMsg.contains('Insufficient credits')) {
         userMessage = 'You don\'t have enough credits. Top up to keep messaging.';
       } else {
-        userMessage = 'Failed to send message. Please try again.';
+        userMessage = 'Failed to send message. Tap the message to try again.';
       }
       Get.snackbar('Error', userMessage);
     } finally {
-      isSending.value = false;
-      // 1-second cooldown delay to prevent double-clicks
-      Future.delayed(const Duration(seconds: 1), () {
-        isCooldown.value = false;
-      });
+      if (!hasPendingVoice) {
+        isSending.value = false;
+        // 1-second cooldown delay to prevent double-clicks
+        Future.delayed(const Duration(seconds: 1), () {
+          isCooldown.value = false;
+        });
+      }
+    }
+    return outcome;
+  }
+
+  /// Channels always allow messages; a station only during a live show. When the show state could not be
+  /// checked (no network) the attempt is allowed: the server decides, and a failure can be retried.
+  bool get _showAllowsMessaging {
+    final show = ShowService.to;
+    return show.isChannel.value || show.isActive.value || show.fetchFailed.value;
+  }
+
+  void _failBubble(String id) {
+    final idx = messages.indexWhere((m) => m.id == id);
+    if (idx != -1) {
+      messages[idx] = messages[idx].copyWith(isFailed: true, isUploading: false);
     }
   }
 
@@ -627,8 +961,7 @@ class ChatController extends GetxController {
     try {
       return await ApiService.post(endpoint, body);
     } catch (e) {
-      final lostResponse = e is TimeoutException || e is SocketException || e is http.ClientException;
-      if (!lostResponse) rethrow;
+      if (!_isNetworkProblem(e)) rethrow;
       await Future.delayed(const Duration(seconds: 2));
       return ApiService.post(endpoint, body);
     }
@@ -636,9 +969,7 @@ class ChatController extends GetxController {
 
   /// WhatsApp-style: show pending voice bubble immediately, then upload + send.
   Future<void> sendVoiceNote(File file, int durationSeconds) async {
-    if (isSending.value || isCooldown.value) return;
-
-    if (!ShowService.to.isChannel.value && !ShowService.to.isActive.value) {
+    if (!_showAllowsMessaging) {
       Get.snackbar(
         'Show Offline',
         'Messaging is only available during live shows.',
@@ -667,28 +998,71 @@ class ChatController extends GetxController {
     _updateConversationLastMessage(pending);
     scrollToBottom(animated: true);
 
+    await _uploadAndSendVoice(tempId, file, durationSeconds);
+  }
+
+  Future<void> _uploadAndSendVoice(String tempId, File file, int durationSeconds) async {
     try {
       final audioUrl = await uploadAudio(file);
       if (audioUrl == null) {
-        throw Exception('Upload failed');
+        // uploadAudio already told the user why
+        _pendingSendIds.remove(tempId);
+        _failBubble(tempId);
+        return;
       }
-      await sendMessage(
+      final outcome = await sendMessage(
         audioUrl: audioUrl,
         audioDuration: durationSeconds,
         pendingId: tempId,
       );
+      // Blocked (show ended / no credits / chat not ready) or failed: never leave the bubble spinning
+      if (outcome != SendOutcome.sent) {
+        _pendingSendIds.remove(tempId);
+        _failBubble(tempId);
+      }
     } catch (e) {
       debugPrint('sendVoiceNote error: $e');
-      final idx = messages.indexWhere((m) => m.id == tempId);
-      if (idx != -1) {
-        messages[idx] = messages[idx].copyWith(
-          isFailed: true,
-          isUploading: false,
-        );
-      }
       _pendingSendIds.remove(tempId);
-      Get.snackbar('Error', 'Could not send voice note. Please try again.');
+      _failBubble(tempId);
+      Get.snackbar('Error', 'Could not send voice note. Tap it to try again.');
     }
+  }
+
+  /// Tap on a failed bubble: send it again (same id, so a send that actually arrived is not duplicated).
+  Future<void> retryMessage(MessageModel failed) async {
+    if (!failed.isFailed) return;
+    final idx = messages.indexWhere((m) => m.id == failed.id);
+    if (idx == -1) return;
+
+    // A voice note whose file never uploaded starts from the upload again
+    final localPath = failed.localAudioPath;
+    if (localPath != null && (failed.audioUrl == null || failed.audioUrl!.isEmpty)) {
+      final file = File(localPath);
+      if (!file.existsSync()) {
+        Get.snackbar('Voice note', 'The recording is no longer on this phone. Please record it again.');
+        return;
+      }
+      messages[idx] = failed.copyWith(isFailed: false, isUploading: true);
+      _pendingSendIds.add(failed.id);
+      await _uploadAndSendVoice(failed.id, file, failed.audioDuration ?? 0);
+      return;
+    }
+
+    await sendMessage(
+      retryOfId: failed.id,
+      retryText: failed.text ?? '',
+      imageUrl: failed.imageUrl,
+      audioUrl: failed.audioUrl,
+      stickerUrl: failed.stickerUrl,
+      audioDuration: failed.audioDuration,
+    );
+  }
+
+  /// Remove a message that never reached the server.
+  void discardFailedMessage(String id) {
+    messages.removeWhere((m) => m.id == id && m.isFailed);
+    _pendingSendIds.remove(id);
+    _clientIds.remove(id);
   }
 
   Future<bool> editMessage(String messageId, String newContent) async {
@@ -797,7 +1171,7 @@ class ChatController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error uploading audio: $e');
-      Get.snackbar('Error', 'Failed to upload voice note.');
+      Get.snackbar('Error', 'Failed to upload voice note. Tap it to try again.');
     }
     return null;
   }
@@ -824,20 +1198,29 @@ class ChatController extends GetxController {
       final conv = conversations.removeAt(convIndex);
       conversations.insert(0, conv);
     } else if (message.conversationId.isNotEmpty) {
-      // Create new conversation entry if it doesn't exist in the list
-      final stationId = message.conversationId;
-      final newConversation = ConversationModel(
-        id: stationId,
-        stationId: stationId,
-        stationName: activeStationName.value,
-        stationLogo: activeStationLogo.value.isNotEmpty ? activeStationLogo.value : null,
-        isActive: activeStationActive.value,
-        lastMessage: previewText,
-        lastMessageTime: message.timestamp,
-        unreadCount: 0,
-        msisdn: activeMsisdn.value,
-      );
-      conversations.insert(0, newConversation);
+      if (message.conversationId == activeStationId.value) {
+        // First message of a brand-new conversation that is open right now: its details are the active chat's
+        final stationId = message.conversationId;
+        final newConversation = ConversationModel(
+          id: stationId,
+          stationId: stationId,
+          stationName: activeStationName.value,
+          stationLogo: activeStationLogo.value.isNotEmpty ? activeStationLogo.value : null,
+          isActive: activeStationActive.value,
+          lastMessage: previewText,
+          lastMessageTime: message.timestamp,
+          unreadCount: 0,
+          msisdn: activeMsisdn.value,
+        );
+        conversations.insert(0, newConversation);
+        if (conversationsState.value != LoadState.loaded) {
+          conversationsState.value = LoadState.loaded;
+        }
+      } else {
+        // A message for a station we have not loaded (page 2 of the list, or new): never borrow the open chat's
+        // name and logo for it. Ask the server for the real row instead.
+        _scheduleConversationsRefresh();
+      }
     }
   }
 

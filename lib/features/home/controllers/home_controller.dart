@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/services/api_service.dart';
+import 'package:studiopass/core/services/app_resync.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
 import 'package:studiopass/core/models/station_model.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 class HomeController extends GetxController {
   var selectedCategoryIndex = 0.obs;
@@ -20,7 +22,22 @@ class HomeController extends GetxController {
   var channelsList = <StationModel>[].obs;
   var isLoadingChannels = false.obs;
 
+  /// One state + error per category (a failed load must not look like "no stations")
+  final radioState = LoadState.initial.obs;
+  final tvState = LoadState.initial.obs;
+  final channelState = LoadState.initial.obs;
+  final radioError = Rxn<String>();
+  final tvError = Rxn<String>();
+  final channelError = Rxn<String>();
+
   String? _countryId;
+
+  /// Stations whose follow request is still running: a second tap is ignored until the first one answered
+  final Set<String> _followInFlight = <String>{};
+  StreamSubscription? _resyncSub;
+
+  /// The API caps a page at 100; asking for all of them stops stations 21+ from silently disappearing
+  static const int _stationLimit = 100;
 
   @override
   void onInit() {
@@ -32,10 +49,18 @@ class HomeController extends GetxController {
     _hydrateFromDisk('tv', tvList);
     _hydrateFromDisk('channel', channelsList);
     fetchRadios(); // Load default tab data (refreshes cache)
+
+    // Network or socket came back / app resumed: refresh the lists that are already on screen
+    _resyncSub = AppResync.stream.listen((_) {
+      fetchRadios();
+      if (tvList.isNotEmpty) fetchTVs();
+      if (channelsList.isNotEmpty) fetchChannels();
+    });
   }
 
   void _hydrateFromDisk(String category, RxList<StationModel> target) {
-    final cached = SharedPrefs.getStationListCache(category);
+    // Old saved data beats an empty screen when the phone is offline; the fresh fetch replaces it at once
+    final cached = SharedPrefs.getStationListCache(category, maxAge: const Duration(days: 7));
     if (cached != null && target.isEmpty) {
       try {
         target.value = cached
@@ -47,6 +72,7 @@ class HomeController extends GetxController {
 
   @override
   void onClose() {
+    _resyncSub?.cancel();
     pageController.dispose();
     super.onClose();
   }
@@ -80,6 +106,11 @@ class HomeController extends GetxController {
     }
   }
 
+  /// Retry for the "Following" tab: load all three categories again, even those that failed.
+  Future<void> fetchAllRetry() async {
+    await Future.wait([fetchRadios(), fetchTVs(), fetchChannels()]);
+  }
+
   Future<void> fetchAllForFollowed() async {
     final futures = <Future>[];
     if (radioList.isEmpty) futures.add(fetchRadios());
@@ -102,6 +133,9 @@ class HomeController extends GetxController {
       }
     }
     if (station == null) return;
+
+    // Already running for this station: two quick taps would send two toggles and end in a random state
+    if (!_followInFlight.add(stationId)) return;
 
     final wasFollowing = station.isFollowing;
     final oldCount = station.followersCount;
@@ -133,6 +167,8 @@ class HomeController extends GetxController {
       debugPrint("Error toggling follow: $e");
       // Revert on error
       _updateStationInLists(stationId, station);
+    } finally {
+      _followInFlight.remove(stationId);
     }
   }
 
@@ -180,63 +216,59 @@ class HomeController extends GetxController {
     }
   }
 
-  Future<void> fetchRadios() async {
-    isLoadingRadios.value = radioList.isEmpty;
-    try {
-      final params = <String, String>{'category': 'radio'};
-      if (_countryId != null) params['country'] = _countryId!;
-      final query = params.entries.map((e) => '${e.key}=${e.value}').join('&');
-      final response = await ApiService.get('${ApiEndpoints.stations}?$query');
-      final result = ApiService.handleResponse(response);
-      if (result['success'] == true) {
-        final List data = result['data'];
-        radioList.value = data.map((e) => StationModel.fromJson(e)).toList();
-        unawaited(SharedPrefs.saveStationListCache('radio', data));
-      }
-    } catch (e) {
-      debugPrint("Error fetching radios: $e");
-    } finally {
-      isLoadingRadios.value = false;
-    }
-  }
+  Future<void> fetchRadios() => _fetchCategory(
+        category: 'radio',
+        list: radioList,
+        loadingFlag: isLoadingRadios,
+        state: radioState,
+        error: radioError,
+      );
 
-  Future<void> fetchTVs() async {
-    isLoadingTVs.value = tvList.isEmpty;
-    try {
-      final params = <String, String>{'category': 'tv'};
-      if (_countryId != null) params['country'] = _countryId!;
-      final query = params.entries.map((e) => '${e.key}=${e.value}').join('&');
-      final response = await ApiService.get('${ApiEndpoints.stations}?$query');
-      final result = ApiService.handleResponse(response);
-      if (result['success'] == true) {
-        final List data = result['data'];
-        tvList.value = data.map((e) => StationModel.fromJson(e)).toList();
-        unawaited(SharedPrefs.saveStationListCache('tv', data));
-      }
-    } catch (e) {
-      debugPrint("Error fetching TVs: $e");
-    } finally {
-      isLoadingTVs.value = false;
-    }
-  }
+  Future<void> fetchTVs() => _fetchCategory(
+        category: 'tv',
+        list: tvList,
+        loadingFlag: isLoadingTVs,
+        state: tvState,
+        error: tvError,
+      );
 
-  Future<void> fetchChannels() async {
-    isLoadingChannels.value = channelsList.isEmpty;
+  Future<void> fetchChannels() => _fetchCategory(
+        category: 'channel',
+        list: channelsList,
+        loadingFlag: isLoadingChannels,
+        state: channelState,
+        error: channelError,
+      );
+
+  Future<void> _fetchCategory({
+    required String category,
+    required RxList<StationModel> list,
+    required RxBool loadingFlag,
+    required Rx<LoadState> state,
+    required Rxn<String> error,
+  }) async {
+    loadingFlag.value = list.isEmpty;
+    state.value = list.isEmpty ? LoadState.loading : LoadState.refreshing;
+    error.value = null;
     try {
-      final params = <String, String>{'category': 'channel'};
+      final params = <String, String>{'category': category, 'limit': '$_stationLimit'};
       if (_countryId != null) params['country'] = _countryId!;
       final query = params.entries.map((e) => '${e.key}=${e.value}').join('&');
       final response = await ApiService.get('${ApiEndpoints.stations}?$query');
       final result = ApiService.handleResponse(response);
       if (result['success'] == true) {
         final List data = result['data'];
-        channelsList.value = data.map((e) => StationModel.fromJson(e)).toList();
-        unawaited(SharedPrefs.saveStationListCache('channel', data));
+        list.value = data.map((e) => StationModel.fromJson(e)).toList();
+        unawaited(SharedPrefs.saveStationListCache(category, data));
       }
+      state.value = list.isEmpty ? LoadState.empty : LoadState.loaded;
     } catch (e) {
-      debugPrint("Error fetching channels: $e");
+      debugPrint("Error fetching $category stations: $e");
+      error.value = ApiService.friendlyError(e);
+      // With saved stations on screen this only shows a small "couldn't refresh" strip
+      state.value = LoadState.error;
     } finally {
-      isLoadingChannels.value = false;
+      loadingFlag.value = false;
     }
   }
 }

@@ -10,6 +10,7 @@ import 'package:studiopass/core/services/deep_link_router.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/utils/profile_gate.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 /// Hard gate: user cannot reach Home until name AND profile photo are set.
 class ProfileCompletionScreen extends StatefulWidget {
@@ -186,15 +187,11 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen> {
                             child: localFile != null
                                 ? Image.file(localFile, fit: BoxFit.cover)
                                 : avatarUrl.isNotEmpty
-                                    ? Image.network(
-                                        avatarUrl,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, _, _) => Icon(
+                                    ? AppNetworkImage(url: avatarUrl, fit: BoxFit.cover, fallback: Icon(
                                           Icons.person,
                                           color: colors.textOnPrimary,
                                           size: 52.w,
-                                        ),
-                                      )
+                                        ))
                                     : Icon(
                                         Icons.person,
                                         color: colors.textOnPrimary,

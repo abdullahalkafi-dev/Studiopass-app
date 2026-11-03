@@ -17,6 +17,7 @@ class SharedPrefs {
   static const String _keyIsLoggedIn = 'is_logged_in';
   static const String _keyFavouriteStations = 'favourite_stations';
   static const String _keyCachedStations = 'cached_stations_v1';
+  static const String _keyPendingEndCall = 'pending_end_call_id';
 
   // Save Session
   static Future<void> saveSession({
@@ -115,6 +116,16 @@ class SharedPrefs {
     return null;
   }
 
+  /// A call the user ended on screen but the server may not have heard about yet (no signal at that moment)
+  static String? getPendingEndCall() => _prefs.getString(_keyPendingEndCall);
+  static Future<void> setPendingEndCall(String? callId) async {
+    if (callId == null || callId.isEmpty) {
+      await _prefs.remove(_keyPendingEndCall);
+    } else {
+      await _prefs.setString(_keyPendingEndCall, callId);
+    }
+  }
+
   // Clear Session (logout — remove auth data only)
   static Future<void> clearSession() async {
     await _prefs.remove(_keyToken);
@@ -126,5 +137,18 @@ class SharedPrefs {
   // Clear All (logout — remove everything)
   static Future<void> clear() async {
     await _prefs.clear();
+  }
+
+  /// Logout / rejected session: removes everything that belongs to the signed-in user (tokens, profile,
+  /// follow flags, cached station lists) so the next person on this phone never sees it, but keeps
+  /// device-level settings.
+  static Future<void> clearUserScope() async {
+    await _prefs.remove(_keyToken);
+    await _prefs.remove(_keyRefreshToken);
+    await _prefs.remove(_keyUserData);
+    await _prefs.remove(_keyFavouriteStations);
+    await _prefs.remove(_keyCachedStations);
+    await _prefs.remove(_keyPendingEndCall);
+    await _prefs.setBool(_keyIsLoggedIn, false);
   }
 }

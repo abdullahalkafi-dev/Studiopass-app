@@ -6,6 +6,7 @@ class ApiEndpoints {
   static const String verifyOtp = '/auth/verify-otp';
   static const String resendOtp = '/auth/initiate';
   static const String refreshAccessToken = '/auth/refresh';
+  static const String logout = '/auth/logout';
 
   // Stations
   static const String stations = '/station/public';
@@ -71,6 +72,7 @@ class ApiEndpoints {
   static const String callEnd = '/call/end';
   static const String callCancel = '/call/cancel';
   static const String callHistory = '/call/history';
+  static const String callActive = '/call/active';
 
   // Status
   static String statusFeed(String countryId) => '/status/feed?countryId=$countryId';

@@ -8,6 +8,7 @@ import 'quiz_challenge_screen.dart';
 import 'fastest_answer_screen.dart';
 import 'question_of_day_screen.dart';
 import 'challenge_result_screen.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 class ChallengeListScreen extends StatefulWidget {
   final String stationId;
@@ -343,7 +344,7 @@ class _ChallengeListScreenState extends State<ChallengeListScreen> {
           Expanded(
             child: Obx(() {
               if (controller.isLoading.value && controller.challenges.isEmpty) {
-                return const Center(child: CircularProgressIndicator());
+                return AppSkeletons.cards();
               }
 
               // Swipeable filter pages — same pattern as Calls (All / Missed)

@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../theme/app_colors.dart';
 import '../models/station_model.dart';
 import '../../features/profile/controllers/profile_controller.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 class BroadcastFavouriteCard extends StatelessWidget {
   final StationModel station;
@@ -29,12 +30,7 @@ class BroadcastFavouriteCard extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: logoUrl.isNotEmpty
-            ? Image.network(
-                logoUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) =>
-                    Icon(Icons.radio, color: colors.textSecondary, size: 40.w),
-              )
+            ? AppNetworkImage(url: logoUrl, fit: BoxFit.cover, fallback: Icon(Icons.radio, color: colors.textSecondary, size: 40.w))
             : Icon(Icons.radio, color: colors.textSecondary, size: 40.w),
       ),
     );

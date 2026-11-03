@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/features/statement/controllers/statement_controller.dart';
 import 'package:studiopass/features/statement/screens/statement_detail_screen.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 class StatementListScreen extends StatelessWidget {
   const StatementListScreen({super.key});
@@ -40,7 +41,7 @@ class StatementListScreen extends StatelessWidget {
           Expanded(
             child: Obx(() {
               if (controller.isLoading.value && controller.statements.isEmpty) {
-                return const Center(child: CircularProgressIndicator());
+                return AppSkeletons.rows();
               }
 
               if (controller.statements.isEmpty) {

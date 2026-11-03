@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import '../controllers/challenge_controller.dart';
 import 'challenge_result_screen.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 class MyChallengesScreen extends StatefulWidget {
   const MyChallengesScreen({super.key});
@@ -50,7 +51,7 @@ class _MyChallengesScreenState extends State<MyChallengesScreen> {
       ),
       body: Obx(() {
         if (controller.isLoadingMine.value && controller.myParticipations.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
+          return AppSkeletons.cards();
         }
 
         if (controller.myParticipations.isEmpty) {

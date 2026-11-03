@@ -14,14 +14,19 @@ class CustomProgressDialog extends StatelessWidget {
     this.message,
   });
 
-  static void show({bool isSuccess = false}) {
+  /// With [onCancel] the user can dismiss the dialog (back button / tap outside) and [onCancel] runs,
+  /// so a slow request never traps them behind a spinner they cannot close.
+  static void show({bool isSuccess = false, VoidCallback? onCancel}) {
     if (_isOpen) return;
     _isOpen = true;
     Get.dialog(
       CustomProgressDialog(isSuccess: isSuccess),
-      barrierDismissible: false,
+      barrierDismissible: onCancel != null,
     ).then((_) {
+      // hide() clears the flag BEFORE it closes the dialog: a flag that is still set means the user closed it
+      final dismissedByUser = _isOpen;
       _isOpen = false;
+      if (dismissedByUser) onCancel?.call();
     });
   }
 

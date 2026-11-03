@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 import '../controllers/chat_controller.dart';
 import '../widgets/chat_list_item.dart';
@@ -43,21 +44,16 @@ class ChatListScreen extends GetView<ChatController> {
 
   Widget _buildHeader(BuildContext context, dynamic colors) {
     final profileController = Get.find<ProfileController>();
-    final avatar = profileController.userProfile.value?.avatar;
-    final avatarUrl = ProfileController.resolveAvatarUrl(avatar);
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 22.r,
-            backgroundColor: colors.border,
-            backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
-            child: avatarUrl.isEmpty
-                ? Icon(Icons.person, size: 22.r, color: colors.textSecondary)
-                : null,
-          ),
+          // Observed: the photo appears as soon as the profile has loaded
+          Obx(() {
+            final avatarUrl = ProfileController.resolveAvatarUrl(profileController.userProfile.value?.avatar);
+            return AppAvatar(url: avatarUrl, radius: 22.r);
+          }),
           SizedBox(width: 12.w),
           Text(
             'Chats',
@@ -165,46 +161,83 @@ class ChatListScreen extends GetView<ChatController> {
                   ? 'No favourite conversations yet'
                   : 'No conversations yet');
 
-      return RefreshIndicator(
-        onRefresh: () => controller.refreshConversations(),
-        color: AppColors.primary,
-        child: filtered.isEmpty
-            ? ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  SizedBox(height: 160.h),
-                  Center(
-                    child: Text(
-                      emptyMessage,
-                      style: TextStyle(
-                        color: colors.textSecondary,
-                        fontSize: 16.sp,
+      // Whether anything is loaded at all (not whether THIS tab has rows): decides skeleton vs content
+      final hasContent = controller.conversations.isNotEmpty;
+      final loadingMore = controller.isLoadingMoreConversations.value;
+
+      return StateView(
+        state: controller.conversationsState.value,
+        hasContent: hasContent,
+        skeleton: AppSkeletons.conversationList(),
+        errorMessage: controller.conversationsError.value,
+        onRetry: controller.refreshConversations,
+        empty: EmptyState(
+          icon: Icons.chat_bubble_outline,
+          title: emptyMessage,
+          subtitle: 'Open a station and send your first message to start a conversation.',
+        ),
+        content: RefreshIndicator(
+          onRefresh: () => controller.refreshConversations(),
+          color: AppColors.primary,
+          child: filtered.isEmpty
+              ? ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
+                    SizedBox(height: 160.h),
+                    Center(
+                      child: Text(
+                        emptyMessage,
+                        style: TextStyle(
+                          color: colors.textSecondary,
+                          fontSize: 16.sp,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              )
-            : ListView.separated(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.only(top: 8.h, bottom: 80.h),
-                itemCount: filtered.length,
-                separatorBuilder: (context, index) => Divider(
-                  height: 1,
-                  indent: 72.w,
-                  color: colors.divider,
-                ),
-                itemBuilder: (context, index) {
-                  final conversation = filtered[index];
-                  return ChatListItem(
-                    conversation: conversation,
-                    onTap: () => controller.openConversation(
-                      conversation.stationId,
-                      conversation.msisdn ?? '',
-                      conversation.stationName,
+                  ],
+                )
+              : NotificationListener<ScrollNotification>(
+                  onNotification: (notification) {
+                    // Near the end of the list: fetch the next 20 conversations
+                    if (notification.metrics.pixels >= notification.metrics.maxScrollExtent - 200) {
+                      controller.loadMoreConversations();
+                    }
+                    return false;
+                  },
+                  child: ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.only(top: 8.h, bottom: 80.h),
+                    itemCount: filtered.length + (loadingMore ? 1 : 0),
+                    separatorBuilder: (context, index) => Divider(
+                      height: 1,
+                      indent: 72.w,
+                      color: colors.divider,
                     ),
-                  );
-                },
-              ),
+                    itemBuilder: (context, index) {
+                      if (index == filtered.length) {
+                        return Padding(
+                          padding: EdgeInsets.symmetric(vertical: 16.h),
+                          child: const Center(
+                            child: SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
+                        );
+                      }
+                      final conversation = filtered[index];
+                      return ChatListItem(
+                        conversation: conversation,
+                        onTap: () => controller.openConversation(
+                          conversation.stationId,
+                          conversation.msisdn ?? '',
+                          conversation.stationName,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+        ),
       );
     });
   }

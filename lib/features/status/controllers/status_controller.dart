@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:studiopass/core/services/app_resync.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/services/api_service.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
@@ -9,6 +12,11 @@ import 'package:studiopass/features/main/controllers/main_controller.dart';
 class StatusController extends GetxController {
   var stationStatuses = <StationWithStatuses>[].obs;
   var isLoading = false.obs;
+
+  /// Feed state + error for the Status tab (a failed load must not look like "no status updates")
+  final feedState = LoadState.initial.obs;
+  final feedError = Rxn<String>();
+  StreamSubscription? _resyncSub;
   var selectedStationIndex = 0.obs;
   var selectedStatusIndex = 0.obs;
   var isMuted = false.obs;
@@ -45,6 +53,17 @@ class StatusController extends GetxController {
     // Record view whenever active status or station index changes
     ever(selectedStatusIndex, (_) => markCurrentStatusViewed());
     ever(selectedStationIndex, (_) => markCurrentStatusViewed());
+
+    // Network or socket came back / app resumed: refresh a feed that is already on screen
+    _resyncSub = AppResync.stream.listen((_) {
+      if (stationStatuses.isNotEmpty) fetchFeed();
+    });
+  }
+
+  @override
+  void onClose() {
+    _resyncSub?.cancel();
+    super.onClose();
   }
 
   List<StationWithStatuses> get followedStations => stationStatuses;
@@ -123,10 +142,16 @@ class StatusController extends GetxController {
     if (_countryId == null) {
       debugPrint("fetchFeed skipped: countryId is not available");
       isLoading.value = false;
+      if (stationStatuses.isEmpty) {
+        feedError.value = 'Your country is not set yet. Complete your profile to see status updates.';
+        feedState.value = LoadState.error;
+      }
       return;
     }
 
     isLoading.value = true;
+    feedError.value = null;
+    feedState.value = stationStatuses.isEmpty ? LoadState.loading : LoadState.refreshing;
     try {
       final response = await ApiService.get(ApiEndpoints.statusFeed(_countryId!));
       final result = ApiService.handleResponse(response);
@@ -147,8 +172,12 @@ class StatusController extends GetxController {
 
         stationStatuses.value = list;
       }
+      feedState.value = stationStatuses.isEmpty ? LoadState.empty : LoadState.loaded;
     } catch (e) {
       debugPrint("Error fetching status feed: $e");
+      feedError.value = ApiService.friendlyError(e);
+      // With statuses on screen this shows a small "couldn't refresh" strip; without, an error with Retry
+      feedState.value = LoadState.error;
     } finally {
       isLoading.value = false;
     }
@@ -159,6 +188,8 @@ class StatusController extends GetxController {
       await ApiService.post(ApiEndpoints.statusView(statusId), {});
     } catch (e) {
       debugPrint("Error recording view: $e");
+      // The server never counted it: forget that it was "recorded" so the next time it is shown it is sent again
+      _recordedViewsInSession.remove(statusId);
     }
   }
 

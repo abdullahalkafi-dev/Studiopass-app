@@ -6,6 +6,7 @@ import 'package:studiopass/features/channel_poll/controllers/channel_poll_contro
 import 'package:studiopass/features/channel_poll/models/channel_poll_model.dart';
 import 'package:studiopass/features/channel_poll/screens/category_detail_screen.dart';
 import 'package:studiopass/features/channel_poll/screens/poll_result_screen.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 class ChannelPollListScreen extends StatelessWidget {
   final String stationId;
@@ -49,7 +50,7 @@ class ChannelPollListScreen extends StatelessWidget {
       ),
       body: Obx(() {
         if (pollController.isLoading.value) {
-          return const Center(child: CircularProgressIndicator());
+          return AppSkeletons.cards();
         }
 
         final polls = pollController.polls;

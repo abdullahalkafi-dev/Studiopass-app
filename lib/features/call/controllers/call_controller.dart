@@ -6,10 +6,13 @@ import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:audio_session/audio_session.dart' as audioSession;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/core/services/api_service.dart';
+import 'package:studiopass/core/services/app_resync.dart';
+import 'package:studiopass/core/services/shared_prefs.dart';
 import 'package:studiopass/core/services/socket_service.dart';
 import 'package:studiopass/core/widgets/custom_progress_dialog.dart';
 import 'package:studiopass/features/chat/controllers/chat_controller.dart';
@@ -45,6 +48,9 @@ class CallController extends GetxController with WidgetsBindingObserver {
   final errorMessage = ''.obs;
   final isMinimized = false.obs;
 
+  /// Agora lost the connection and is trying to get it back (the call screen shows "Reconnecting…")
+  final isReconnecting = false.obs;
+
   // ─── Agora ───────────────────────────────────────────────────────────────
   RtcEngine? _engine;
   RtcEngineEventHandler? _eventHandler;
@@ -62,6 +68,28 @@ class CallController extends GetxController with WidgetsBindingObserver {
   /// Set when the user cancels while the call request is still in flight
   bool _cancelRequested = false;
   Future<void>? _engineCleanupFuture;
+
+  /// The server-side end/cancel of the call that was just closed on screen. A new call request waits for it,
+  /// otherwise the server still sees the old call and answers "You already have an active call".
+  Future<void>? _pendingEndFuture;
+
+  /// While queued: asks the server every 15 s whether the call was answered or ended (socket events can be missed)
+  Timer? _queuePollTimer;
+
+  /// Agora has been reconnecting for too long -> give up
+  Timer? _reconnectTimer;
+
+  /// The operator's connection dropped (not a deliberate hang-up): wait briefly for them to come back
+  Timer? _remoteDropTimer;
+
+  StreamSubscription? _resyncSub;
+  bool _isResyncing = false;
+
+  static const Duration _reconnectGiveUp = Duration(seconds: 30);
+  static const Duration _remoteDropGrace = Duration(seconds: 12);
+
+  bool _noAnswer(Object e) =>
+      e is TimeoutException || e is SocketException || e is http.ClientException;
 
   // ─── Lifecycle ───────────────────────────────────────────────────────────
   bool _wasInCallBeforeBg = false;
@@ -239,10 +267,21 @@ class CallController extends GetxController with WidgetsBindingObserver {
     super.onInit();
     WidgetsBinding.instance.addObserver(this);
     _listenSocketEvents();
+
+    // Network/socket came back or the app returned: re-check a waiting call, finish an unsent "end"
+    _resyncSub = AppResync.stream.listen((_) {
+      _resyncCallState();
+      _finishPendingEnd();
+    });
+    _finishPendingEnd();
   }
 
   @override
   void onClose() {
+    _resyncSub?.cancel();
+    _queuePollTimer?.cancel();
+    _reconnectTimer?.cancel();
+    _remoteDropTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _callAcceptedSub?.cancel();
     _callEndedSub?.cancel();
@@ -272,6 +311,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
           _verifyCallSurvival();
         }
         _wasInCallBeforeBg = false;
+        _resyncCallState();
         break;
       case AppLifecycleState.detached:
       case AppLifecycleState.inactive:
@@ -294,6 +334,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
           incomingCallId == callId.value &&
           (state.value == CallState.queued || state.value == CallState.requesting)) {
         await VoicePlaybackManager.instance.stopAll();
+        _stopQueuePoll();
         await _stopWaitingAudio();
         final chName = data['channelName'] as String? ?? '';
         final opName = data['operatorName'] as String? ?? 'Operator';
@@ -354,11 +395,23 @@ class CallController extends GetxController with WidgetsBindingObserver {
   }) async {
     if (state.value != CallState.idle) return false;
 
+    // The previous call was closed on screen but the server may not know yet: let that finish first
+    final pending = _pendingEndFuture;
+    if (pending != null) {
+      try {
+        await pending.timeout(const Duration(seconds: 8));
+      } catch (_) {}
+    }
+
     // Upfront Microphone Permission Check
     final micStatus = await Permission.microphone.request();
     if (!micStatus.isGranted) {
       debugPrint('[Call] Microphone permission denied upfront');
-      Get.snackbar('Microphone Required', 'Microphone permission is required to make voice calls.');
+      if (micStatus.isPermanentlyDenied) {
+        _showMicrophoneSettingsDialog();
+      } else {
+        Get.snackbar('Microphone Required', 'Microphone permission is required to make voice calls.');
+      }
       return false;
     }
 
@@ -396,6 +449,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
         channelName.value = data['channelName'] ?? '';
         state.value = CallState.queued;
         _startWaitingAudio();
+        _startQueuePoll();
 
         final remaining = data['remainingBalance'];
         if (remaining != null) {
@@ -413,6 +467,11 @@ class CallController extends GetxController with WidgetsBindingObserver {
         return false;
       }
     } catch (e) {
+      // No answer at all: the server may have created the call anyway (and charged for it).
+      // Ask it instead of guessing; adopt that call, or cancel it when the user already gave up.
+      if (_noAnswer(e) && await _recoverRequestedCall(stationId)) {
+        return true;
+      }
       state.value = CallState.idle;
       CustomProgressDialog.hide();
       final errorMsg = e.toString();
@@ -554,13 +613,32 @@ class CallController extends GetxController with WidgetsBindingObserver {
 
   // ─── Get Token + Join Agora ─────────────────────────────────────────────
 
+  /// Asks the server for the Agora token. The operator already accepted, and the server ends the call
+  /// if we have not joined within its join window (45 s), so a slow network gets several tries inside
+  /// that window (3 x 12 s + pauses) instead of ending the call on the first timeout.
+  Future<dynamic> _fetchJoinToken() async {
+    const pauses = [Duration(seconds: 1), Duration(seconds: 2)];
+    for (var attempt = 0;; attempt++) {
+      try {
+        final response = await ApiService.post(
+          ApiEndpoints.callJoin,
+          {'callId': callId.value},
+        ).timeout(const Duration(seconds: 12));
+        return ApiService.handleResponse(response);
+      } catch (e) {
+        // An answer (even an error such as "call ended") is final. Only silence is retried.
+        if (!_noAnswer(e) || attempt >= pauses.length) rethrow;
+        if (state.value != CallState.connecting) rethrow;
+        debugPrint('[Call] /call/join got no answer, retrying (${attempt + 1})');
+        await Future.delayed(pauses[attempt]);
+        if (state.value != CallState.connecting) rethrow;
+      }
+    }
+  }
+
   Future<void> _joinCallAndGetToken() async {
     try {
-      final response = await ApiService.post(
-        ApiEndpoints.callJoin,
-        {'callId': callId.value},
-      ).timeout(const Duration(seconds: 15));
-      final result = ApiService.handleResponse(response);
+      final result = await _fetchJoinToken();
 
       if (result['success'] == true) {
         final data = result['data'];
@@ -664,14 +742,45 @@ class CallController extends GetxController with WidgetsBindingObserver {
         },
         onUserJoined: (connection, remoteUid, elapsed) {
           debugPrint('[Agora] Remote user joined: $remoteUid');
+          // The operator came back within the grace period: the call goes on
+          _remoteDropTimer?.cancel();
+          _remoteDropTimer = null;
         },
         onUserOffline: (connection, remoteUid, reason) {
           debugPrint('[Agora] Remote user offline: $remoteUid, reason: $reason');
-          _endCallAndNotifyServer();
-          final msg = reason == UserOfflineReasonType.userOfflineQuit
-              ? 'Operator ended the call.'
-              : 'Call ended.';
-          Get.snackbar('Call', msg);
+          if (reason == UserOfflineReasonType.userOfflineQuit) {
+            _endCallAndNotifyServer();
+            Get.snackbar('Call', 'Operator ended the call.');
+            return;
+          }
+          // Dropped (their network blipped): give them a moment to rejoin before ending the call
+          _remoteDropTimer?.cancel();
+          _remoteDropTimer = Timer(_remoteDropGrace, () {
+            if (state.value == CallState.active) {
+              _endCallAndNotifyServer();
+              Get.snackbar('Call', 'Call ended.');
+            }
+          });
+        },
+        onConnectionStateChanged: (connection, connState, reason) {
+          debugPrint('[Agora] Connection state: $connState ($reason)');
+          if (connState == ConnectionStateType.connectionStateReconnecting) {
+            isReconnecting.value = true;
+            _reconnectTimer?.cancel();
+            _reconnectTimer = Timer(_reconnectGiveUp, () {
+              if (isReconnecting.value && state.value != CallState.idle) {
+                _endCallAndNotifyServer();
+                Get.snackbar('Call', 'Connection lost. The call was ended.');
+              }
+            });
+          } else if (connState == ConnectionStateType.connectionStateConnected) {
+            isReconnecting.value = false;
+            _reconnectTimer?.cancel();
+            _reconnectTimer = null;
+          } else if (connState == ConnectionStateType.connectionStateFailed) {
+            _endCallAndNotifyServer();
+            Get.snackbar('Call', 'Connection lost. The call was ended.');
+          }
         },
         onTokenPrivilegeWillExpire: (connection, token) async {
           debugPrint('[Agora] Token privilege will expire soon. Renewing token...');
@@ -728,9 +837,11 @@ class CallController extends GetxController with WidgetsBindingObserver {
   // ─── Duration Timer ──────────────────────────────────────────────────────
 
   void _startDurationTimer() {
+    _durationTimer?.cancel();
     duration.value = 0;
     _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      duration.value++;
+      // The clock stands still while the connection is being recovered
+      if (!isReconnecting.value) duration.value++;
     });
   }
 
@@ -786,18 +897,19 @@ class CallController extends GetxController with WidgetsBindingObserver {
     }
 
     _isEndingCall = true;
-    _stopWaitingAudio();
     final callIdVal = callId.value;
-    state.value = CallState.idle;
 
-    try {
-      await ApiService.post(ApiEndpoints.callEnd, {'callId': callIdVal})
-          .timeout(const Duration(seconds: 10));
-    } catch (e) {
-      debugPrint('[Call] Failed to end call: $e');
-    }
-    _isEndingCall = false;
+    // 1. The user must stop being heard and see the call close NOW, whatever the network does.
+    //    Remember the id first: if the app dies before the server hears about it, the next start finishes it.
+    await SharedPrefs.setPendingEndCall(callIdVal);
     _endCallCleanup();
+
+    // 2. Tell the server in the background (two tries). A new call request waits for this.
+    _pendingEndFuture = _endOnServerQuietly(callIdVal).whenComplete(() {
+      _pendingEndFuture = null;
+      _isEndingCall = false;
+      _refreshCreditBalance();
+    });
   }
 
   // ─── Cancel Call ─────────────────────────────────────────────────────────
@@ -822,9 +934,14 @@ class CallController extends GetxController with WidgetsBindingObserver {
       return;
     }
 
-    // Tell the server first (with one retry); the credit is refreshed from the server afterwards
-    await _cancelOnServer(callId.value);
+    // Close the call on screen at once; the server is told right after (with one retry) and a new call
+    // request waits for it. The credit is refreshed from the server afterwards.
+    final id = callId.value;
     _endCallCleanup();
+    _pendingEndFuture = _cancelOnServer(id).whenComplete(() {
+      _pendingEndFuture = null;
+      _refreshCreditBalance();
+    });
   }
 
   /// Cancel a queued call on the server. Retries once; failures are logged, never hidden by a fake refund.
@@ -848,7 +965,11 @@ class CallController extends GetxController with WidgetsBindingObserver {
   void _endCallAndNotifyServer() {
     final id = callId.value;
     if (id.isNotEmpty) {
-      _endOnServerQuietly(id);
+      unawaited(SharedPrefs.setPendingEndCall(id));
+      _pendingEndFuture = _endOnServerQuietly(id).whenComplete(() {
+        _pendingEndFuture = null;
+        _refreshCreditBalance();
+      });
     }
     _endCallCleanup();
   }
@@ -858,12 +979,27 @@ class CallController extends GetxController with WidgetsBindingObserver {
       try {
         await ApiService.post(ApiEndpoints.callEnd, {'callId': id})
             .timeout(const Duration(seconds: 10));
+        if (SharedPrefs.getPendingEndCall() == id) await SharedPrefs.setPendingEndCall(null);
+        return;
+      } on ApiException catch (e) {
+        // The server answered: it knows the call (or already ended it). Nothing more to retry.
+        debugPrint('[Call] Server refused end-call: $e');
+        if (SharedPrefs.getPendingEndCall() == id) await SharedPrefs.setPendingEndCall(null);
         return;
       } catch (e) {
         debugPrint('[Call] Failed to end call on server (attempt ${attempt + 1}): $e');
         if (attempt == 0) await Future.delayed(const Duration(seconds: 2));
       }
     }
+    // Still unsent: it stays in SharedPrefs and is retried on the next resync / app start
+  }
+
+  /// Sends a call-end that never reached the server (no signal at the time, or the app was closed).
+  Future<void> _finishPendingEnd() async {
+    final id = SharedPrefs.getPendingEndCall();
+    if (id == null || id.isEmpty || id == callId.value) return;
+    if (!SharedPrefs.isLoggedIn()) return;
+    await _endOnServerQuietly(id);
   }
 
   /// The credit balance on screen always comes from the server (calls are refunded server-side).
@@ -894,6 +1030,12 @@ class CallController extends GetxController with WidgetsBindingObserver {
 
     _durationTimer?.cancel();
     _durationTimer = null;
+    _stopQueuePoll();
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _remoteDropTimer?.cancel();
+    _remoteDropTimer = null;
+    isReconnecting.value = false;
 
     final oldEngine = _engine;
     _engine = null;
@@ -957,6 +1099,127 @@ class CallController extends GetxController with WidgetsBindingObserver {
       debugPrint('[Agora] Cleanup error: $e');
     }
     _eventHandler = null;
+  }
+
+  // ─── Recovery helpers ────────────────────────────────────────────────────
+
+  /// Logout: drop any call without touching screens. The server is told with the token that is still valid.
+  Future<void> forceReset() async {
+    final id = callId.value;
+    if (id.isNotEmpty && state.value != CallState.idle) {
+      unawaited(_endOnServerQuietly(id));
+    }
+    _cancelRequested = false;
+    _endCallCleanup(isDisposing: true);
+  }
+
+  void _startQueuePoll() {
+    _queuePollTimer?.cancel();
+    _queuePollTimer = Timer.periodic(const Duration(seconds: 15), (_) => _resyncCallState());
+  }
+
+  void _stopQueuePoll() {
+    _queuePollTimer?.cancel();
+    _queuePollTimer = null;
+  }
+
+  /// A request got no answer. Did the server create the call anyway?
+  Future<bool> _recoverRequestedCall(String requestedStationId) async {
+    try {
+      final response = await ApiService.get(ApiEndpoints.callActive).timeout(const Duration(seconds: 10));
+      final data = ApiService.handleResponse(response)['data'];
+      if (data is! Map) return false; // no call on the server: the request really failed
+      final recoveredId = (data['callId'] ?? '').toString();
+      if (recoveredId.isEmpty || (data['stationId'] ?? '').toString() != requestedStationId) return false;
+
+      // The user pressed Cancel while we did not know: close the call that exists
+      if (_cancelRequested) {
+        _cancelRequested = false;
+        await _cancelOnServer(recoveredId);
+        _refreshCreditBalance();
+        return false;
+      }
+
+      debugPrint('[Call] Recovered call $recoveredId after a lost response');
+      callId.value = recoveredId;
+      channelName.value = (data['channelName'] ?? '').toString();
+      CustomProgressDialog.hide();
+      if (data['status'] == 'answered') {
+        operatorName.value = (data['operatorName'] ?? 'Operator').toString();
+        state.value = CallState.connecting;
+        unawaited(_joinCallAndGetToken());
+      } else {
+        state.value = CallState.queued;
+        _startWaitingAudio();
+        _startQueuePoll();
+      }
+      _refreshCreditBalance();
+      return true;
+    } catch (e) {
+      debugPrint('[Call] Could not check for an existing call: $e');
+      return false;
+    }
+  }
+
+  /// While waiting for an operator: compare with the server. Fixes a missed "accepted"/"ended" socket event.
+  Future<void> _resyncCallState() async {
+    if (_isResyncing) return;
+    if (state.value != CallState.queued && state.value != CallState.connecting) return;
+    if (callId.value.isEmpty) return;
+
+    _isResyncing = true;
+    final knownId = callId.value;
+    try {
+      final response = await ApiService.get(ApiEndpoints.callActive).timeout(const Duration(seconds: 10));
+      // The state may have changed while we were asking
+      if (callId.value != knownId) return;
+
+      final data = ApiService.handleResponse(response)['data'];
+      if (data is! Map || (data['callId'] ?? '').toString() != knownId) {
+        // The server no longer has this call: it was ended or cancelled while we were not listening
+        if (state.value == CallState.queued || state.value == CallState.connecting) {
+          _endCallCleanup();
+          Get.snackbar('Call', 'Your call ended. Any unused credit was refunded.');
+        }
+        return;
+      }
+
+      if (data['status'] == 'answered' && state.value == CallState.queued) {
+        // The operator accepted, we just did not hear about it
+        await VoicePlaybackManager.instance.stopAll();
+        _stopQueuePoll();
+        await _stopWaitingAudio();
+        channelName.value = (data['channelName'] ?? channelName.value).toString();
+        operatorName.value = (data['operatorName'] ?? 'Operator').toString();
+        state.value = CallState.connecting;
+        unawaited(_joinCallAndGetToken());
+      }
+    } catch (e) {
+      debugPrint('[Call] Resync skipped: $e');
+    } finally {
+      _isResyncing = false;
+    }
+  }
+
+  void _showMicrophoneSettingsDialog() {
+    Get.dialog(
+      AlertDialog(
+        title: const Text('Microphone is blocked'),
+        content: const Text(
+          'Calls need the microphone. Open the app settings and allow Microphone access, then try again.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Get.back(), child: const Text('Not now')),
+          TextButton(
+            onPressed: () {
+              Get.back();
+              openAppSettings();
+            },
+            child: const Text('Open settings'),
+          ),
+        ],
+      ),
+    );
   }
 
   // ─── Helpers ─────────────────────────────────────────────────────────────

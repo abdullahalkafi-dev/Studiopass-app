@@ -4,6 +4,7 @@ import 'package:studiopass/core/models/poll_model.dart';
 import 'package:studiopass/core/widgets/full_screen_image_viewer.dart';
 import 'package:studiopass/features/poll/controllers/poll_controller.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 class PollDetailScreen extends StatelessWidget {
   final String pollId;
@@ -187,11 +188,7 @@ class PollDetailScreen extends StatelessWidget {
                                     color: Colors.black.withOpacity(0.2),
                                     child: AspectRatio(
                                       aspectRatio: 16 / 9,
-                                      child: Image.network(
-                                        ProfileController.resolveAvatarUrl(optionImg),
-                                        fit: BoxFit.contain,
-                                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                                      ),
+                                      child: AppNetworkImage(url: ProfileController.resolveAvatarUrl(optionImg), fit: BoxFit.contain, fallback: const SizedBox.shrink()),
                                     ),
                                   ),
                                 ),

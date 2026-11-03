@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 class AccountInformationScreen extends StatefulWidget {
   const AccountInformationScreen({super.key});
@@ -224,11 +225,7 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
               child: localFile != null
                   ? Image.file(localFile, fit: BoxFit.cover)
                   : avatarUrl.isNotEmpty
-                      ? Image.network(
-                          avatarUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => _buildDefaultAvatar(context),
-                        )
+                      ? AppNetworkImage(url: avatarUrl, fit: BoxFit.cover, fallback: _buildDefaultAvatar(context))
                       : _buildDefaultAvatar(context),
             ),
           ),

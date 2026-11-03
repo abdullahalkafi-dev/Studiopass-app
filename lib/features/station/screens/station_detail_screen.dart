@@ -14,6 +14,7 @@ import 'package:studiopass/features/channel_poll/controllers/channel_poll_contro
 import 'package:studiopass/features/channel_poll/screens/channel_poll_list_screen.dart';
 import 'package:studiopass/features/channel_poll/screens/category_detail_screen.dart';
 import 'package:studiopass/features/channel_poll/screens/poll_result_screen.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 class StationDetailScreen extends StatelessWidget {
   const StationDetailScreen({super.key});
@@ -116,12 +117,7 @@ class StationDetailScreen extends StatelessWidget {
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: coverUrl.isNotEmpty
-                            ? Image.network(
-                                coverUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    _buildCoverPlaceholder(colors),
-                              )
+                            ? AppNetworkImage(url: coverUrl, fit: BoxFit.cover, fallback: _buildCoverPlaceholder(colors))
                             : _buildCoverPlaceholder(colors),
                       ),
                     ),
@@ -158,13 +154,7 @@ class StationDetailScreen extends StatelessWidget {
                             ),
                             clipBehavior: Clip.antiAlias,
                             child: logoUrl.isNotEmpty
-                                ? Image.network(
-                                    logoUrl,
-                                    fit: BoxFit.cover,
-                                    errorBuilder:
-                                        (context, error, stackTrace) =>
-                                            _buildLogoPlaceholder(colors),
-                                  )
+                                ? AppNetworkImage(url: logoUrl, fit: BoxFit.cover, fallback: _buildLogoPlaceholder(colors))
                                 : _buildLogoPlaceholder(colors),
                           ),
                         ),
@@ -580,16 +570,11 @@ class StationDetailScreen extends StatelessWidget {
                     child: InteractiveViewer(
                       minScale: 0.5,
                       maxScale: 4.0,
-                      child: Image.network(
-                        imageUrl,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const Icon(
+                      child: AppNetworkImage(url: imageUrl, fit: BoxFit.contain, fallback: const Icon(
                           Icons.broken_image,
                           color: Colors.white54,
                           size: 64,
-                        ),
-                      ),
+                        )),
                     ),
                   ),
                   Positioned(

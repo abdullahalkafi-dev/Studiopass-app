@@ -43,21 +43,25 @@ class NotificationService {
       sound: true,
     );
 
-    if (settings.authorizationStatus == AuthorizationStatus.authorized) {
+    // iOS "provisional" delivers quietly and is a granted state too
+    final pushAllowed = settings.authorizationStatus == AuthorizationStatus.authorized ||
+        settings.authorizationStatus == AuthorizationStatus.provisional;
+
+    if (pushAllowed) {
       debugPrint('FCM: Permission granted');
+      // Get and send FCM token
+      await _sendTokenToBackend();
+
+      // Listen for token refresh
+      _messaging.onTokenRefresh.listen((newToken) {
+        debugPrint('FCM: Token refreshed');
+        _sendTokenToBackend(token: newToken);
+      });
     } else {
-      debugPrint('FCM: Permission denied');
-      return;
+      // Only the PHONE'S push notifications are off. In-app toasts (socket) and opening the right screen from a
+      // notification do not depend on that permission, so they are still set up below.
+      debugPrint('FCM: Permission denied (push token not registered)');
     }
-
-    // Get and send FCM token
-    await _sendTokenToBackend();
-
-    // Listen for token refresh
-    _messaging.onTokenRefresh.listen((newToken) {
-      debugPrint('FCM: Token refreshed');
-      _sendTokenToBackend(token: newToken);
-    });
 
     // Handle foreground messages
     _foregroundSub?.cancel();

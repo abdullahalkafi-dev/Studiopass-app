@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/routes/app_routes.dart';
+import '../../../core/widgets/app_states.dart';
 import '../../../core/widgets/broadcast_item_card.dart';
 import '../controllers/global_search_controller.dart';
 
@@ -73,30 +74,48 @@ class SearchScreen extends GetView<GlobalSearchController> {
           Expanded(
             child: Obx(() {
               final results = controller.filteredResults;
+              final searching = controller.isSearchingRemote.value;
               if (results.isEmpty) {
+                // Waiting for the server: a skeleton, not "No results found" (which may turn out wrong)
+                if (searching) return AppSkeletons.stationList(count: 4);
+                if (controller.searchFailed.value) {
+                  return ErrorState(
+                    message: "Couldn't search. Check your connection and try again.",
+                    onRetry: () => controller.updateQuery(controller.searchQuery.value),
+                  );
+                }
                 return _buildEmptyState(context);
               }
-              return ListView.separated(
-                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
-                itemCount: results.length,
-                separatorBuilder: (context, index) => SizedBox(height: 16.h),
-                itemBuilder: (context, index) {
-                  return BroadcastItemCard(
-                    station: results[index],
-                    showTypeBadge: true,
-                    onTap: () => _handleStationAction(results[index]),
-                    onDetailsTap: () => Get.toNamed(
-                      AppRoutes.stationDetail,
-                      arguments: results[index],
+              return Column(
+                children: [
+                  RefreshingBar(active: searching),
+                  if (controller.searchFailed.value)
+                    const StaleStrip(),
+                  Expanded(
+                    child: ListView.separated(
+                      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
+                      itemCount: results.length,
+                      separatorBuilder: (context, index) => SizedBox(height: 16.h),
+                      itemBuilder: (context, index) {
+                        return BroadcastItemCard(
+                          station: results[index],
+                          showTypeBadge: true,
+                          onTap: () => _handleStationAction(results[index]),
+                          onDetailsTap: () => Get.toNamed(
+                            AppRoutes.stationDetail,
+                            arguments: results[index],
+                          ),
+                          onFollowTap: () {
+                            if (Get.isRegistered<HomeController>()) {
+                              Get.find<HomeController>().toggleFollow(results[index].id);
+                            }
+                          },
+                          onMessageTap: () => _handleStationAction(results[index]),
+                        );
+                      },
                     ),
-                    onFollowTap: () {
-                      if (Get.isRegistered<HomeController>()) {
-                        Get.find<HomeController>().toggleFollow(results[index].id);
-                      }
-                    },
-                    onMessageTap: () => _handleStationAction(results[index]),
-                  );
-                },
+                  ),
+                ],
               );
             }),
           ),
