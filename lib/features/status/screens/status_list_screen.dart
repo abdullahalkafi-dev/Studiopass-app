@@ -1,3 +1,4 @@
+import 'package:studiopass/core/utils/app_time.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -132,7 +133,7 @@ class StatusListScreen extends GetView<StatusController> {
   ) {
     final station = stationStatus.station;
     final latestStatus = stationStatus.latestStatus;
-    final timeStr = latestStatus != null ? _formatTime(latestStatus.createdAt) : '';
+    final timeStr = latestStatus != null ? formatDayTime(latestStatus.createdAt) : '';
 
     // Viewed vs Unviewed ring distinction:
     // If ANY status is unviewed -> active colored ring
@@ -227,7 +228,7 @@ class StatusListScreen extends GetView<StatusController> {
                   ),
                   SizedBox(height: 4.h),
                   Text(
-                    'Today, $timeStr',
+                    timeStr,
                     style: TextStyle(
                       fontSize: 13.sp,
                       color: colors.textSecondary,
@@ -268,12 +269,6 @@ class StatusListScreen extends GetView<StatusController> {
         color: colors.textSecondary,
       ),
     );
-  }
-
-  String _formatTime(DateTime dt) {
-    final hour = dt.hour.toString().padLeft(2, '0');
-    final minute = dt.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
   }
 
   String _resolveMinioUrl(String path) {

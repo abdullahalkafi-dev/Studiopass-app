@@ -1,3 +1,4 @@
+import 'package:studiopass/core/utils/app_time.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -814,7 +815,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                       ),
                       SizedBox(height: 2.h),
                       Text(
-                        'Today, ${_formatTime(status.createdAt)}',
+                        formatDayTime(status.createdAt),
                         style: TextStyle(
                           fontSize: 12.sp,
                           color: Colors.white70,
@@ -939,12 +940,6 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
         color: Colors.white54,
       ),
     );
-  }
-
-  String _formatTime(DateTime dt) {
-    final hour = dt.hour.toString().padLeft(2, '0');
-    final minute = dt.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
   }
 
   String _resolveMinioUrl(String path) {
