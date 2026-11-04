@@ -1,14 +1,13 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
-import 'package:studiopass/core/models/station_model.dart';
 import 'package:studiopass/core/services/show_service.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
 import 'package:studiopass/core/widgets/custom_progress_dialog.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
-import 'package:studiopass/features/home/controllers/home_controller.dart';
 import 'package:studiopass/features/call/controllers/call_controller.dart';
 import 'package:studiopass/features/call/widgets/call_bar.dart';
 import 'package:studiopass/core/utils/app_contents.dart';
@@ -181,10 +180,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             ),
             Expanded(
               child: GestureDetector(
-                onTap: () {
-                  final station = _findStation(stationId);
-                  if (station != null) Get.toNamed('/station/$stationId', arguments: station);
-                },
+                onTap: () => _openStationProfile(stationId),
                 child: Row(
                   children: [
                     AppAvatar(url: stationLogo, radius: 22.r, fallbackIcon: Icons.radio),
@@ -236,19 +232,26 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     });
   }
 
-  StationModel? _findStation(String stationId) {
+  /// Header tap: open the station's profile, loading the station first when the home lists do not have it yet.
+  bool _openingProfile = false;
+  Future<void> _openStationProfile(String stationId) async {
+    if (stationId.isEmpty || _openingProfile) return;
+    _openingProfile = true;
+    final loadTimer = Timer(const Duration(milliseconds: 250), () => CustomProgressDialog.show());
     try {
-      final homeController = Get.find<HomeController>();
-      for (final list in [
-        homeController.radioList,
-        homeController.tvList,
-        homeController.channelsList,
-      ]) {
-        final idx = list.indexWhere((s) => s.id == stationId);
-        if (idx != -1) return list[idx];
+      final station = await controller.stationForProfile(stationId);
+      loadTimer.cancel();
+      CustomProgressDialog.hide();
+      if (!mounted) return;
+      if (station != null) {
+        Get.toNamed('/station/$stationId', arguments: station);
+      } else {
+        Get.snackbar('Station', 'Could not open the station profile. Check your connection and try again.');
       }
-    } catch (_) {}
-    return null;
+    } finally {
+      loadTimer.cancel();
+      _openingProfile = false;
+    }
   }
 
   Future<void> _initiateCall(String stationId, String stationDisplayName, [String? stationLogo, bool isActive = false]) async {

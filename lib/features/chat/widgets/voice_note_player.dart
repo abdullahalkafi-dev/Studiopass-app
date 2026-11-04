@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
@@ -11,11 +12,19 @@ class VoiceNotePlayer extends StatefulWidget {
   final int? initialDurationSeconds;
   final bool isSentByMe;
 
+  /// The sender's own recording still on this phone: played from there (instant, no download)
+  final String? localPath;
+
+  /// Real loudness bars recorded with the note; older notes have none
+  final List<double>? waveform;
+
   const VoiceNotePlayer({
     super.key,
     required this.audioUrl,
     this.initialDurationSeconds,
     this.isSentByMe = false,
+    this.localPath,
+    this.waveform,
   });
 
   @override
@@ -23,27 +32,45 @@ class VoiceNotePlayer extends StatefulWidget {
 }
 
 class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
+  static const int _barCount = 28;
+
   late final AudioPlayer _player;
   bool _isPlaying = false;
+  bool _isLoading = false;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   double _speed = 1.0;
   bool _isInitialized = false;
 
-  // Waveform bars with pseudo-random amplitudes based on audioUrl hash
   late final List<double> _waveformBars;
 
   @override
   void initState() {
     super.initState();
     _player = AudioPlayer();
+    // Keep the loaded file after it ends: playing it again is instant instead of a new download
+    _player.setReleaseMode(ReleaseMode.stop);
     _duration = Duration(seconds: widget.initialDurationSeconds ?? 0);
-
-    // Generate consistent visual waveform for this audio URL
-    final random = Random(widget.audioUrl.hashCode);
-    _waveformBars = List.generate(28, (_) => 0.2 + random.nextDouble() * 0.8);
+    _waveformBars = _barsFrom(widget.waveform);
 
     _initPlayer();
+  }
+
+  /// Real bars squeezed / stretched to the bubble's bar count; a fixed pattern (from the URL) for older notes.
+  List<double> _barsFrom(List<double>? wave) {
+    if (wave == null || wave.isEmpty) {
+      final random = Random(widget.audioUrl.hashCode);
+      return List.generate(_barCount, (_) => 0.2 + random.nextDouble() * 0.8);
+    }
+    return List.generate(_barCount, (i) {
+      final start = (i * wave.length / _barCount).floor();
+      final end = max(start + 1, ((i + 1) * wave.length / _barCount).ceil());
+      var peak = 0.0;
+      for (var j = start; j < end && j < wave.length; j++) {
+        peak = max(peak, wave[j]);
+      }
+      return peak.clamp(0.15, 1.0);
+    });
   }
 
   void _initPlayer() {
@@ -51,6 +78,7 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
       if (mounted) {
         setState(() {
           _isPlaying = state == PlayerState.playing;
+          if (_isPlaying) _isLoading = false;
         });
       }
     });
@@ -64,7 +92,7 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
     });
 
     _player.onDurationChanged.listen((dur) {
-      if (mounted && dur.inSeconds > 0) {
+      if (mounted && dur.inMilliseconds > 0) {
         setState(() {
           _duration = dur;
         });
@@ -90,7 +118,29 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
     super.dispose();
   }
 
+  Source get _source {
+    final local = widget.localPath;
+    if (local != null && local.isNotEmpty && File(local).existsSync()) {
+      return DeviceFileSource(local);
+    }
+    return UrlSource(widget.audioUrl);
+  }
+
+  /// Loads the note once (a download for other people's notes: a spinner shows meanwhile).
+  Future<void> _ensureLoaded() async {
+    if (_isInitialized) return;
+    if (mounted) setState(() => _isLoading = true);
+    try {
+      await _player.setSource(_source);
+      await _player.setPlaybackRate(_speed);
+      _isInitialized = true;
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
   Future<void> _togglePlay() async {
+    if (_isLoading) return;
     try {
       if (_isPlaying) {
         await _player.pause();
@@ -102,15 +152,12 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
             if (mounted) setState(() => _isPlaying = false);
           },
         );
-        if (!_isInitialized) {
-          await _player.setSourceUrl(widget.audioUrl);
-          await _player.setPlaybackRate(_speed);
-          _isInitialized = true;
-        }
+        await _ensureLoaded();
         await _player.resume();
       }
     } catch (e) {
       debugPrint('VoiceNotePlayer error: $e');
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -128,10 +175,16 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
     }
   }
 
-  Future<void> _seek(double percent) async {
-    if (_duration.inMilliseconds > 0) {
-      final target = Duration(milliseconds: (_duration.inMilliseconds * percent).round());
+  /// Tap / drag on the waveform: jump there (loads the note first if needed).
+  Future<void> _seek(double fraction) async {
+    if (_duration.inMilliseconds <= 0) return;
+    final target = Duration(milliseconds: (_duration.inMilliseconds * fraction).round());
+    setState(() => _position = target);
+    try {
+      await _ensureLoaded();
       await _player.seek(target);
+    } catch (e) {
+      debugPrint('VoiceNotePlayer seek error: $e');
     }
   }
 
@@ -140,6 +193,8 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
     final seconds = d.inSeconds % 60;
     return '${minutes.toString().padLeft(1, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
+
+  String get _speedLabel => _speed == 1.5 ? '1.5x' : '${_speed.toInt()}x';
 
   @override
   Widget build(BuildContext context) {
@@ -152,6 +207,7 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
     final progress = _duration.inMilliseconds > 0
         ? (_position.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0)
         : 0.0;
+    final showPosition = _isPlaying || _position > Duration.zero;
 
     return Container(
       width: 240.w,
@@ -162,7 +218,7 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
         children: [
           Row(
             children: [
-              // Play / Pause button
+              // Play / Pause button (spinner while a note downloads)
               GestureDetector(
                 onTap: _togglePlay,
                 child: Container(
@@ -175,56 +231,53 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
                     shape: BoxShape.circle,
                   ),
                   child: Center(
-                    child: Icon(
-                      _isPlaying ? Icons.pause : Icons.play_arrow,
-                      color: activeColor,
-                      size: 20.r,
-                    ),
+                    child: _isLoading
+                        ? SizedBox(
+                            width: 16.r,
+                            height: 16.r,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: activeColor),
+                          )
+                        : Icon(
+                            _isPlaying ? Icons.pause : Icons.play_arrow,
+                            color: activeColor,
+                            size: 20.r,
+                          ),
                   ),
                 ),
               ),
               SizedBox(width: 8.w),
 
-              // Interactive Waveform Bars
+              // Interactive Waveform Bars (positions measured on the waveform itself, not the whole player)
               Expanded(
-                child: GestureDetector(
-                  onHorizontalDragUpdate: (details) {
-                    final box = context.findRenderObject() as RenderBox?;
-                    if (box != null) {
-                      final local = box.globalToLocal(details.globalPosition);
-                      final fraction = (local.dx / box.size.width).clamp(0.0, 1.0);
-                      _seek(fraction);
-                    }
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    void seekAt(double dx) => _seek((dx / box.maxWidth).clamp(0.0, 1.0));
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragUpdate: (details) => seekAt(details.localPosition.dx),
+                      onTapDown: (details) => seekAt(details.localPosition.dx),
+                      child: SizedBox(
+                        height: 32.h,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: List.generate(_waveformBars.length, (index) {
+                            final barProgress = index / _waveformBars.length;
+                            final isPlayed = showPosition && barProgress <= progress;
+                            final heightFactor = _waveformBars[index];
+                            return Container(
+                              width: 3.w,
+                              height: (24.h * heightFactor).clamp(6.h, 24.h),
+                              decoration: BoxDecoration(
+                                color: isPlayed ? activeColor : inactiveColor,
+                                borderRadius: BorderRadius.circular(2.r),
+                              ),
+                            );
+                          }),
+                        ),
+                      ),
+                    );
                   },
-                  onTapDown: (details) {
-                    final box = context.findRenderObject() as RenderBox?;
-                    if (box != null) {
-                      final local = box.globalToLocal(details.globalPosition);
-                      final fraction = (local.dx / box.size.width).clamp(0.0, 1.0);
-                      _seek(fraction);
-                    }
-                  },
-                  child: Container(
-                    height: 32.h,
-                    color: Colors.transparent,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: List.generate(_waveformBars.length, (index) {
-                        final barProgress = index / _waveformBars.length;
-                        final isPlayed = barProgress <= progress;
-                        final heightFactor = _waveformBars[index];
-                        return Container(
-                          width: 3.w,
-                          height: (24.h * heightFactor).clamp(6.h, 24.h),
-                          decoration: BoxDecoration(
-                            color: isPlayed ? activeColor : inactiveColor,
-                            borderRadius: BorderRadius.circular(2.r),
-                          ),
-                        );
-                      }),
-                    ),
-                  ),
                 ),
               ),
             ],
@@ -236,7 +289,7 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                _isPlaying ? _formatDuration(_position) : _formatDuration(_duration),
+                showPosition ? _formatDuration(_position) : _formatDuration(_duration),
                 style: TextStyle(
                   color: widget.isSentByMe ? Colors.white70 : colors.textSecondary,
                   fontSize: 11.sp,
@@ -254,7 +307,7 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
                     borderRadius: BorderRadius.circular(10.r),
                   ),
                   child: Text(
-                    '${_speed.toStringAsFixed(1)}x',
+                    _speedLabel,
                     style: TextStyle(
                       color: widget.isSentByMe ? Colors.white : colors.textPrimary,
                       fontSize: 10.sp,

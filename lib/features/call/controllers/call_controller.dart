@@ -160,9 +160,9 @@ class CallController extends GetxController with WidgetsBindingObserver {
             }
           } else {
             debugPrint('[Call] iOS audio interruption ENDED — restoring call audio');
-            // Restore mic after interruption ends
-            if (_engine != null && isMuted.value) {
-              _engine!.muteLocalAudioStream(false);
+            // Restore the mic to what the user chose (a muted caller stays muted)
+            if (_engine != null) {
+              _engine!.muteLocalAudioStream(isMuted.value);
             }
             // Re-apply speaker/earpiece routing
             if (_engine != null) {
@@ -186,31 +186,46 @@ class CallController extends GetxController with WidgetsBindingObserver {
   }
 
   // ─── Apply Speaker / Earpiece to Waiting Audio ────────────────────────────
+  /// The waiting prompt plays as CALL audio (voice communication), like the call itself. As media audio Android
+  /// always used the loudspeaker, whatever the Speaker button said.
+  AudioContext _waitingAudioContext() {
+    return AudioContext(
+      android: AudioContextAndroid(
+        isSpeakerphoneOn: isSpeakerOn.value,
+        stayAwake: false,
+        contentType: AndroidContentType.speech,
+        usageType: AndroidUsageType.voiceCommunication,
+        audioFocus: AndroidAudioFocus.gain,
+        audioMode: AndroidAudioMode.inCommunication,
+      ),
+      iOS: AudioContextIOS(
+        category: AVAudioSessionCategory.playAndRecord,
+        options: isSpeakerOn.value ? {AVAudioSessionOptions.defaultToSpeaker} : {},
+      ),
+    );
+  }
+
+  /// Speaker button while waiting: move the prompt and carry on from the same point (a new context re-prepares it).
   Future<void> _applySpeakerToWaitingAudio() async {
-    if (_waitingAudioPlayer == null) return;
+    final player = _waitingAudioPlayer;
+    if (player == null) return;
     try {
-      await _waitingAudioPlayer!.setAudioContext(
-        AudioContext(
-          android: AudioContextAndroid(
-            isSpeakerphoneOn: isSpeakerOn.value,
-            stayAwake: false,
-            contentType: AndroidContentType.music,
-            usageType: AndroidUsageType.media,
-            audioFocus: AndroidAudioFocus.none,
-          ),
-          iOS: AudioContextIOS(
-            category: isSpeakerOn.value
-                ? AVAudioSessionCategory.playback
-                : AVAudioSessionCategory.playAndRecord,
-            options: isSpeakerOn.value
-                ? {}
-                : {AVAudioSessionOptions.defaultToSpeaker},
-          ),
-        ),
-      );
-      await _waitingAudioPlayer!.setVolume(1.0);
+      final position = await player.getCurrentPosition();
+      await player.setAudioContext(_waitingAudioContext());
+      if (position != null && position > Duration.zero) {
+        await player.seek(position);
+      }
     } catch (e) {
-      debugPrint('[Call] Error updating waiting audio context/volume: $e');
+      debugPrint('[Call] Error updating waiting audio route: $e');
+    }
+  }
+
+  /// Back to normal media audio after a call, so voice notes and other sounds are not left in call mode.
+  Future<void> _restoreNormalAudio() async {
+    try {
+      await AudioPlayer.global.setAudioContext(AudioContextConfig().build());
+    } catch (e) {
+      debugPrint('[Call] Could not restore normal audio mode: $e');
     }
   }
 
@@ -220,7 +235,8 @@ class CallController extends GetxController with WidgetsBindingObserver {
       await _stopWaitingAudio();
       _waitingAudioPlayer = AudioPlayer();
       await _waitingAudioPlayer!.setReleaseMode(ReleaseMode.stop);
-      await _applySpeakerToWaitingAudio();
+      await _waitingAudioPlayer!.setAudioContext(_waitingAudioContext());
+      await _waitingAudioPlayer!.setVolume(1.0);
 
       _audioPlayerCompleteSub = _waitingAudioPlayer!.onPlayerComplete.listen((_) {
         debugPrint('[Call] Waiting audio prompt finished. Pausing 3.5s before repeating...');
@@ -807,6 +823,10 @@ class CallController extends GetxController with WidgetsBindingObserver {
 
       await _engine!.enableAudio();
       await _engine!.enableLocalAudio(true);
+      // Muted while waiting: the caller joins muted
+      if (isMuted.value) {
+        await _engine!.muteLocalAudioStream(true);
+      }
 
       // Default audio route to speakerphone (loudspeaker) instead of earpiece receiver
       try {
@@ -848,9 +868,12 @@ class CallController extends GetxController with WidgetsBindingObserver {
   // ─── Toggle Mute ─────────────────────────────────────────────────────────
 
   Future<void> toggleMute() async {
-    if (_engine == null) return;
+    if (state.value == CallState.idle) return;
     isMuted.value = !isMuted.value;
-    await _engine!.muteLocalAudioStream(isMuted.value);
+    // While waiting there is no call audio yet: the choice is kept and applied when the call connects
+    if (_engine != null) {
+      await _engine!.muteLocalAudioStream(isMuted.value);
+    }
   }
 
   // ─── Toggle Speakerphone ─────────────────────────────────────────────────
@@ -1020,7 +1043,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
   // ─── Cleanup (re-entrancy safe) ─────────────────────────────────────────
 
   void _endCallCleanup({bool isDisposing = false}) {
-    _stopWaitingAudio();
+    _stopWaitingAudio().then((_) => _restoreNormalAudio());
     // Always dismiss any open loading dialog (e.g. from requestCall)
     CustomProgressDialog.hide();
     _stopAudioInterruptionListener();

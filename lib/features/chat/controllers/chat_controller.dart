@@ -702,6 +702,25 @@ class ChatController extends GetxController {
     ShowService.to.stopTracking();
   }
 
+  /// The station for its profile page: from the home lists, or loaded by id when the lists do not have it yet
+  /// (fresh install, a TV or channel chat opened from the Chats tab or a notification).
+  Future<StationModel?> stationForProfile(String stationId) async {
+    final known = _findKnownStation(stationId);
+    if (known != null) return known;
+    // Also fill the home lists: the profile page then switches to the live entry (follow state, counts)
+    if (Get.isRegistered<HomeController>()) {
+      unawaited(Get.find<HomeController>().fetchAllForFollowed());
+    }
+    try {
+      final response = await ApiService.get('/station/$stationId').timeout(const Duration(seconds: 15));
+      final data = ApiService.handleResponse(response)['data'];
+      if (data is Map<String, dynamic>) return StationModel.fromJson(data);
+    } catch (e) {
+      debugPrint('Could not load station $stationId for its profile: $e');
+    }
+    return null;
+  }
+
   StationModel? _findKnownStation(String stationId) {
     if (!Get.isRegistered<HomeController>()) return null;
     final home = Get.find<HomeController>();
@@ -765,6 +784,7 @@ class ChatController extends GetxController {
     String? audioUrl,
     String? stickerUrl,
     int? audioDuration,
+    List<double>? waveform,
     String? pendingId,
     String? retryOfId,
     String? retryText,
@@ -862,6 +882,7 @@ class ChatController extends GetxController {
       if (audioUrl != null) body['audioUrl'] = audioUrl;
       if (stickerUrl != null) body['stickerUrl'] = stickerUrl;
       if (audioDuration != null) body['audioDuration'] = audioDuration;
+      if (waveform != null && waveform.isNotEmpty) body['waveform'] = waveform;
       body['mediaType'] = mediaType;
       // One id per bubble (kept for retries): if the response is lost the request is repeated with the SAME id and
       // the server returns the message it already saved, instead of saving (and charging) it twice.
@@ -873,7 +894,16 @@ class ChatController extends GetxController {
         final messageData = result['data']['message'];
         final newBalance = result['data']['remainingBalance'];
         if (messageData != null) {
-          final newMessage = MessageModel.fromJson(messageData);
+          var newMessage = MessageModel.fromJson(messageData);
+          // Own voice note: keep playing it from the phone (instant, no download)
+          final pendingIdx = messages.indexWhere((m) => m.id == tempId);
+          final localAudio = pendingIdx != -1 ? messages[pendingIdx].localAudioPath : null;
+          if (localAudio != null) {
+            newMessage = newMessage.copyWith(
+              localAudioPath: localAudio,
+              waveform: newMessage.waveform ?? messages[pendingIdx].waveform,
+            );
+          }
           // Register real id so socket echo (if it arrives later) is ignored
           _pendingSendIds.add(newMessage.id);
           final tempIdx = messages.indexWhere((m) => m.id == tempId);
@@ -968,16 +998,40 @@ class ChatController extends GetxController {
   }
 
   /// WhatsApp-style: show pending voice bubble immediately, then upload + send.
-  Future<void> sendVoiceNote(File file, int durationSeconds) async {
+  /// Asked BEFORE a voice note is recorded, so nobody talks for a minute and then hears "show offline".
+  bool canRecordVoiceNote() {
+    if (activeStationId.value.isEmpty) {
+      Get.snackbar('Chat not ready', 'Please close this chat and open it again.');
+      return false;
+    }
     if (!_showAllowsMessaging) {
       Get.snackbar(
         'Show Offline',
         'Messaging is only available during live shows.',
       );
+      return false;
+    }
+    if (remainingMessages.value <= 0) {
+      showQuotaModal();
+      return false;
+    }
+    return true;
+  }
+
+  /// The recording file belongs to the chat from here on: it is kept until the note is sent (retry needs it, and
+  /// the sender replays it from the phone), and deleted when a failed note is thrown away.
+  Future<void> sendVoiceNote(File file, int durationSeconds, {List<double>? waveform}) async {
+    if (!_showAllowsMessaging) {
+      Get.snackbar(
+        'Show Offline',
+        'Messaging is only available during live shows.',
+      );
+      _deleteLocalFile(file.path);
       return;
     }
     if (remainingMessages.value <= 0) {
       showQuotaModal();
+      _deleteLocalFile(file.path);
       return;
     }
 
@@ -988,6 +1042,7 @@ class ChatController extends GetxController {
       senderId: 'user',
       mediaType: 'audio',
       audioDuration: durationSeconds,
+      waveform: waveform,
       localAudioPath: file.path,
       timestamp: DateTime.now(),
       isSentByMe: true,
@@ -998,10 +1053,18 @@ class ChatController extends GetxController {
     _updateConversationLastMessage(pending);
     scrollToBottom(animated: true);
 
-    await _uploadAndSendVoice(tempId, file, durationSeconds);
+    await _uploadAndSendVoice(tempId, file, durationSeconds, waveform);
   }
 
-  Future<void> _uploadAndSendVoice(String tempId, File file, int durationSeconds) async {
+  void _deleteLocalFile(String? path) {
+    if (path == null || path.isEmpty) return;
+    try {
+      final f = File(path);
+      if (f.existsSync()) f.deleteSync();
+    } catch (_) {}
+  }
+
+  Future<void> _uploadAndSendVoice(String tempId, File file, int durationSeconds, List<double>? waveform) async {
     try {
       final audioUrl = await uploadAudio(file);
       if (audioUrl == null) {
@@ -1013,6 +1076,7 @@ class ChatController extends GetxController {
       final outcome = await sendMessage(
         audioUrl: audioUrl,
         audioDuration: durationSeconds,
+        waveform: waveform,
         pendingId: tempId,
       );
       // Blocked (show ended / no credits / chat not ready) or failed: never leave the bubble spinning
@@ -1044,7 +1108,7 @@ class ChatController extends GetxController {
       }
       messages[idx] = failed.copyWith(isFailed: false, isUploading: true);
       _pendingSendIds.add(failed.id);
-      await _uploadAndSendVoice(failed.id, file, failed.audioDuration ?? 0);
+      await _uploadAndSendVoice(failed.id, file, failed.audioDuration ?? 0, failed.waveform);
       return;
     }
 
@@ -1060,6 +1124,8 @@ class ChatController extends GetxController {
 
   /// Remove a message that never reached the server.
   void discardFailedMessage(String id) {
+    final idx = messages.indexWhere((m) => m.id == id && m.isFailed);
+    if (idx != -1) _deleteLocalFile(messages[idx].localAudioPath);
     messages.removeWhere((m) => m.id == id && m.isFailed);
     _pendingSendIds.remove(id);
     _clientIds.remove(id);

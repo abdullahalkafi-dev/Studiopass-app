@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -25,28 +26,51 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
   late final ChatController controller;
   late final AudioRecorder _audioRecorder;
   late final AnimationController _pulseController;
+  late final Future<Directory> _tempDirFuture;
 
   bool _hasText = false;
   bool _isRecording = false;
   bool _isLocked = false;
   bool _isCancelling = false;
-  int _recordDurationSeconds = 0;
   Timer? _recordTimer;
   String? _currentAudioPath;
   double _dragX = 0;
   double _dragY = 0;
 
+  /// Real recording length (a 1-second timer used to round 1.9 s down to 1 s and refuse anything under 1 s)
+  final Stopwatch _recordWatch = Stopwatch();
+  StreamSubscription<Amplitude>? _amplitudeSub;
+  final List<double> _levels = [];
+  bool _startInProgress = false;
+  bool _isStopping = false;
+
   // Listener-based hold gesture (WhatsApp-like, ~180ms, survives slides)
   Timer? _holdStartTimer;
   bool _pointerDown = false;
   bool _releaseDuringStart = false;
+  bool _holdFired = false;
   Offset? _pointerDownGlobal;
+
+  // Listen before sending: a locked recording stopped with the stop button
+  String? _previewPath;
+  int _previewDurationMs = 0;
+  List<double>? _previewWaveform;
+  AudioPlayer? _previewPlayer;
+  bool _previewPlaying = false;
+  Duration _previewPosition = Duration.zero;
+  final List<StreamSubscription> _previewSubs = [];
+
+  static const int _minVoiceMs = 500;
+  static const Duration _maxVoiceLength = Duration(minutes: 15);
+  static const int _waveformBars = 48;
+  static bool _oldNotesCleaned = false;
 
   @override
   void initState() {
     super.initState();
     controller = Get.find<ChatController>();
     _audioRecorder = AudioRecorder();
+    _tempDirFuture = getTemporaryDirectory();
 
     _pulseController = AnimationController(
       vsync: this,
@@ -55,6 +79,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
 
     _hasText = controller.messageController.text.trim().isNotEmpty;
     controller.messageController.addListener(_onTextChanged);
+    _cleanOldVoiceNotes();
   }
 
   @override
@@ -62,11 +87,33 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     controller.messageController.removeListener(_onTextChanged);
     _recordTimer?.cancel();
     _holdStartTimer?.cancel();
+    _amplitudeSub?.cancel();
     _pulseController.dispose();
+    // Leaving the chat throws away an unsent recording or preview
+    final unsent = _currentAudioPath ?? _previewPath;
     try {
       _audioRecorder.dispose();
     } catch (_) {}
+    _disposePreviewPlayer();
+    _cleanupTempAudio(unsent);
     super.dispose();
+  }
+
+  /// Sent notes stay on the phone for instant replay; files older than two days are removed once per app run.
+  Future<void> _cleanOldVoiceNotes() async {
+    if (_oldNotesCleaned) return;
+    _oldNotesCleaned = true;
+    try {
+      final dir = await _tempDirFuture;
+      final cutoff = DateTime.now().subtract(const Duration(days: 2));
+      await for (final entity in dir.list()) {
+        if (entity is File &&
+            entity.uri.pathSegments.last.startsWith('studiopass_vn_') &&
+            (await entity.lastModified()).isBefore(cutoff)) {
+          await entity.delete();
+        }
+      }
+    } catch (_) {}
   }
 
   void _onTextChanged() {
@@ -80,27 +127,40 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
 
   // --- Voice Note Recording Handlers ---
 
-  Future<void> _startRecording() async {
-    if (_isRecording) return;
-    try {
-      // Silence any active voice note playback before recording
-      await VoicePlaybackManager.instance.stopAll();
+  int get _recordSeconds => _recordWatch.elapsed.inSeconds;
 
-      final hasPermission = await _audioRecorder.hasPermission();
-      if (!hasPermission) {
+  Future<void> _startRecording() async {
+    if (_isRecording || _startInProgress) return;
+    // Show offline / no credits: say so now, not after the user has talked
+    if (!controller.canRecordVoiceNote()) return;
+    _startInProgress = true;
+    try {
+      // First use: the permission dialog takes the finger off the mic, so ask and stop there
+      if (!await Permission.microphone.isGranted) {
         final status = await Permission.microphone.request();
-        if (!status.isGranted) {
+        _releaseDuringStart = false;
+        if (status.isGranted) {
+          Get.snackbar(
+            'Voice Note',
+            'Microphone allowed. Hold the mic to record.',
+            duration: const Duration(seconds: 2),
+            snackPosition: SnackPosition.BOTTOM,
+          );
+        } else {
           Get.snackbar(
             'Permission Denied',
             'Microphone access is required to record voice notes.',
             backgroundColor: Colors.red.withValues(alpha: 0.8),
             colorText: Colors.white,
           );
-          return;
         }
+        return;
       }
 
-      final tempDir = await getTemporaryDirectory();
+      // Silence any voice note that is playing (not awaited: recording must start at once)
+      unawaited(VoicePlaybackManager.instance.stopAll());
+
+      final tempDir = await _tempDirFuture;
       final filePath =
           '${tempDir.path}/studiopass_vn_${DateTime.now().millisecondsSinceEpoch}.m4a';
       _currentAudioPath = filePath;
@@ -115,24 +175,33 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
         ),
         path: filePath,
       );
+      _recordWatch
+        ..reset()
+        ..start();
+      _levels.clear();
+      _amplitudeSub?.cancel();
+      _amplitudeSub = _audioRecorder
+          .onAmplitudeChanged(const Duration(milliseconds: 100))
+          .listen((amp) => _levels.add(_normalizeLevel(amp.current)));
 
       HapticFeedback.mediumImpact();
 
       if (!mounted) return;
+      // _isCancelling is kept: a gesture cancelled while the recorder was starting must still discard it
       setState(() {
         _isRecording = true;
         _isLocked = false;
-        _isCancelling = false;
-        _recordDurationSeconds = 0;
       });
 
       _recordTimer?.cancel();
-      _recordTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-        if (mounted) {
-          setState(() {
-            _recordDurationSeconds++;
-          });
+      _recordTimer = Timer.periodic(const Duration(milliseconds: 250), (timer) {
+        if (!mounted) return;
+        // A forgotten recording (phone in a pocket) ends by itself
+        if (_recordWatch.elapsed >= _maxVoiceLength) {
+          _isLocked ? _stopToPreview() : _stopAndSendRecording();
+          return;
         }
+        setState(() {});
       });
 
       // Finger already lifted while recorder was starting → finish now
@@ -147,51 +216,227 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     } catch (e) {
       debugPrint('Error starting voice note recording: $e');
       _releaseDuringStart = false;
+      _recordWatch.stop();
+      _cleanupTempAudio(_currentAudioPath);
+      _currentAudioPath = null;
       _resetRecordingState();
+    } finally {
+      _startInProgress = false;
     }
   }
 
-  Future<void> _stopAndSendRecording() async {
-    _recordTimer?.cancel();
-    final duration = _recordDurationSeconds;
-    final path = _currentAudioPath;
+  /// dBFS (about -60 quiet .. 0 loud) to a 0..1 bar height
+  double _normalizeLevel(double db) {
+    if (db.isNaN || db.isInfinite) return 0.05;
+    return ((db + 50) / 50).clamp(0.05, 1.0);
+  }
 
-    _resetRecordingState();
-
-    if (duration < 1 || path == null || !File(path).existsSync()) {
-      _cleanupTempAudio(path);
-      Get.snackbar(
-        'Voice Note',
-        'Hold the mic to record a voice note.',
-        duration: const Duration(seconds: 2),
-        snackPosition: SnackPosition.BOTTOM,
-      );
-      return;
+  /// The recorded loudness squeezed into a fixed number of bars for the bubble
+  List<double>? _compactWaveform(List<double> levels) {
+    if (levels.isEmpty) return null;
+    final bars = <double>[];
+    for (var i = 0; i < _waveformBars; i++) {
+      final start = (i * levels.length / _waveformBars).floor();
+      final end = ((i + 1) * levels.length / _waveformBars).ceil().clamp(start + 1, levels.length);
+      var peak = 0.0;
+      for (var j = start; j < end && j < levels.length; j++) {
+        if (levels[j] > peak) peak = levels[j];
+      }
+      bars.add(double.parse(peak.toStringAsFixed(2)));
     }
+    return bars;
+  }
 
+  int _secondsFor(int ms) => (ms / 1000).round().clamp(1, 1 << 30);
+
+  /// Always stops the recorder (a hold under 1 s used to leave it running, so the next note failed).
+  Future<({String? path, int ms, List<double>? waveform})> _finishRecording() async {
+    _recordTimer?.cancel();
+    await _amplitudeSub?.cancel();
+    _amplitudeSub = null;
+    _recordWatch.stop();
+    final ms = _recordWatch.elapsedMilliseconds;
+    final path = _currentAudioPath;
+    _currentAudioPath = null;
     try {
       await _audioRecorder.stop();
-      // Pending bubble immediately — upload happens in controller
-      await controller.sendVoiceNote(File(path), duration);
-      _cleanupTempAudio(path);
     } catch (e) {
-      debugPrint('Error stopping and sending recording: $e');
-      _cleanupTempAudio(path);
+      debugPrint('Error stopping voice note recording: $e');
+    }
+    return (path: path, ms: ms, waveform: _compactWaveform(_levels));
+  }
+
+  void _showHoldHint() {
+    Get.snackbar(
+      'Voice Note',
+      'Hold the mic to record. Slide left to cancel, up to lock.',
+      duration: const Duration(seconds: 2),
+      snackPosition: SnackPosition.BOTTOM,
+    );
+  }
+
+  Future<void> _stopAndSendRecording() async {
+    if (_isStopping || !_isRecording) return;
+    _isStopping = true;
+    // Composer comes back at once; the note appears as a sending bubble
+    _resetRecordingState();
+    try {
+      final rec = await _finishRecording();
+      final path = rec.path;
+      if (path == null) return;
+      if (rec.ms < _minVoiceMs || !File(path).existsSync()) {
+        _cleanupTempAudio(path);
+        _showHoldHint();
+        return;
+      }
+      HapticFeedback.lightImpact();
+      // The chat owns the file from here (kept for retry and replay)
+      unawaited(controller.sendVoiceNote(File(path), _secondsFor(rec.ms), waveform: rec.waveform));
+    } finally {
+      _isStopping = false;
     }
   }
 
   Future<void> _cancelRecording() async {
-    _recordTimer?.cancel();
-    final path = _currentAudioPath;
+    if (_isStopping) return;
+    _isStopping = true;
     _resetRecordingState();
     HapticFeedback.lightImpact();
-
     try {
-      await _audioRecorder.stop();
-      _cleanupTempAudio(path);
-    } catch (e) {
-      debugPrint('Error cancelling recording: $e');
+      final rec = await _finishRecording();
+      _cleanupTempAudio(rec.path);
+    } finally {
+      _isStopping = false;
     }
+  }
+
+  // --- Listen before sending (locked mode) ---
+
+  Future<void> _stopToPreview() async {
+    if (_isStopping || !_isRecording) return;
+    _isStopping = true;
+    try {
+      final rec = await _finishRecording();
+      final path = rec.path;
+      if (!mounted) return;
+      if (path == null || rec.ms < _minVoiceMs || !File(path).existsSync()) {
+        _cleanupTempAudio(path);
+        _resetRecordingState();
+        _showHoldHint();
+        return;
+      }
+      HapticFeedback.lightImpact();
+      setState(() {
+        _isRecording = false;
+        _isLocked = false;
+        _isCancelling = false;
+        _dragX = 0;
+        _dragY = 0;
+        _previewPath = path;
+        _previewDurationMs = rec.ms;
+        _previewWaveform = rec.waveform;
+        _previewPosition = Duration.zero;
+        _previewPlaying = false;
+      });
+    } finally {
+      _isStopping = false;
+    }
+  }
+
+  AudioPlayer _createPreviewPlayer() {
+    final player = AudioPlayer();
+    player.setReleaseMode(ReleaseMode.stop);
+    _previewSubs.addAll([
+      player.onPlayerStateChanged.listen((s) {
+        if (mounted) setState(() => _previewPlaying = s == PlayerState.playing);
+      }),
+      player.onPositionChanged.listen((p) {
+        if (mounted) setState(() => _previewPosition = p);
+      }),
+      player.onPlayerComplete.listen((_) {
+        if (mounted) {
+          setState(() {
+            _previewPlaying = false;
+            _previewPosition = Duration.zero;
+          });
+        }
+      }),
+    ]);
+    return player;
+  }
+
+  Future<void> _togglePreviewPlay() async {
+    final path = _previewPath;
+    if (path == null) return;
+    try {
+      final player = _previewPlayer ??= _createPreviewPlayer();
+      if (_previewPlaying) {
+        await player.pause();
+        return;
+      }
+      unawaited(VoicePlaybackManager.instance.stopAll());
+      if (player.source == null || _previewPosition == Duration.zero) {
+        await player.play(DeviceFileSource(path));
+      } else {
+        await player.resume();
+      }
+    } catch (e) {
+      debugPrint('Voice note preview error: $e');
+    }
+  }
+
+  Future<void> _seekPreview(double fraction) async {
+    final player = _previewPlayer;
+    if (player == null || _previewDurationMs <= 0) return;
+    final target = Duration(milliseconds: (_previewDurationMs * fraction).round());
+    try {
+      if (player.source == null) await player.setSource(DeviceFileSource(_previewPath!));
+      await player.seek(target);
+      if (mounted) setState(() => _previewPosition = target);
+    } catch (_) {}
+  }
+
+  void _disposePreviewPlayer() {
+    for (final s in _previewSubs) {
+      s.cancel();
+    }
+    _previewSubs.clear();
+    final player = _previewPlayer;
+    _previewPlayer = null;
+    if (player != null) {
+      player.stop().whenComplete(player.dispose);
+    }
+  }
+
+  void _clearPreview({required bool deleteFile}) {
+    final path = _previewPath;
+    _disposePreviewPlayer();
+    if (deleteFile) _cleanupTempAudio(path);
+    if (mounted) {
+      setState(() {
+        _previewPath = null;
+        _previewDurationMs = 0;
+        _previewWaveform = null;
+        _previewPlaying = false;
+        _previewPosition = Duration.zero;
+      });
+    }
+  }
+
+  void _discardPreview() {
+    HapticFeedback.lightImpact();
+    _clearPreview(deleteFile: true);
+  }
+
+  void _sendPreview() {
+    final path = _previewPath;
+    if (path == null) return;
+    final seconds = _secondsFor(_previewDurationMs);
+    final waveform = _previewWaveform;
+    _clearPreview(deleteFile: false);
+    if (!File(path).existsSync()) return;
+    HapticFeedback.lightImpact();
+    unawaited(controller.sendVoiceNote(File(path), seconds, waveform: waveform));
   }
 
   void _cleanupTempAudio(String? path) {
@@ -211,7 +456,6 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
         _isRecording = false;
         _isLocked = false;
         _isCancelling = false;
-        _recordDurationSeconds = 0;
         _dragX = 0;
         _dragY = 0;
         _releaseDuringStart = false;
@@ -466,12 +710,14 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
           top: BorderSide(color: colors.border, width: 0.5),
         ),
       ),
-      // Locked hands-free bar replaces the composer entirely.
+      // Preview / locked hands-free bar replace the composer entirely.
       // Unlocked recording keeps the SAME Stack so the long-press
       // GestureDetector on the mic never unmounts mid-gesture.
-      child: _isRecording && _isLocked
-          ? _buildLockedRecordingBar(colors)
-          : _buildComposerStack(colors),
+      child: _previewPath != null
+          ? _buildPreviewBar(colors)
+          : _isRecording && _isLocked
+              ? _buildLockedRecordingBar(colors)
+              : _buildComposerStack(colors),
     );
   }
 
@@ -560,15 +806,10 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                 onPointerUp: _onMicPointerUp,
                 onPointerCancel: _onMicPointerCancel,
                 child: GestureDetector(
-                  // Tap still needed for the "hold mic" hint (quick tap)
+                  // Quick tap only: the hint must not pop up after a note was recorded and sent
                   onTap: () {
-                    if (_isRecording || _pointerDown) return;
-                    Get.snackbar(
-                      'Voice Note',
-                      'Hold the mic to record. Slide left to cancel, up to lock.',
-                      duration: const Duration(seconds: 2),
-                      snackPosition: SnackPosition.BOTTOM,
-                    );
+                    if (_isRecording || _pointerDown || _holdFired) return;
+                    _showHoldHint();
                   },
                   child: Padding(
                     // Enlarge hit target around the 48px mic
@@ -585,15 +826,18 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
   }
 
   void _onMicPointerDown(PointerDownEvent event) {
-    if (_isRecording || _isLocked || _hasText) return;
+    if (_isRecording || _isLocked || _hasText || _previewPath != null || _isStopping) return;
     _pointerDown = true;
     _releaseDuringStart = false;
+    _holdFired = false;
+    _isCancelling = false;
     _pointerDownGlobal = event.position;
 
     // WhatsApp starts after a short hold (~180ms), not full 500ms long-press
     _holdStartTimer?.cancel();
     _holdStartTimer = Timer(const Duration(milliseconds: 180), () {
       if (!_pointerDown || _isRecording || _hasText) return;
+      _holdFired = true;
       _startRecording();
     });
   }
@@ -648,8 +892,8 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     }
 
     if (!_isRecording) {
-      // Still starting (async) — finish after start completes
-      _releaseDuringStart = true;
+      // Recorder still starting (async): finish as soon as it runs. A quick tap never started it.
+      if (_startInProgress) _releaseDuringStart = true;
       return;
     }
 
@@ -666,8 +910,10 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     _pointerDownGlobal = null;
     if (_isRecording && !_isLocked) {
       _cancelRecording();
-    } else {
-      _releaseDuringStart = false;
+    } else if (_startInProgress) {
+      // The gesture was taken away while the recorder was starting: throw that recording away
+      _isCancelling = true;
+      _releaseDuringStart = true;
     }
   }
 
@@ -705,7 +951,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
           ),
           SizedBox(width: 8.w),
           Text(
-            _formatDuration(_recordDurationSeconds),
+            _formatDuration(_recordSeconds),
             style: TextStyle(
               color: colors.textPrimary,
               fontWeight: FontWeight.w700,
@@ -737,23 +983,18 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     );
   }
 
-  /// Hands-free locked recording bar (trash · timer · send).
+  /// Hands-free locked recording bar (trash · timer · live level · stop to listen · send).
   Widget _buildLockedRecordingBar(dynamic colors) {
     return SizedBox(
       height: 48.h,
       child: Row(
         children: [
-          GestureDetector(
+          _roundIconButton(
+            icon: Icons.delete,
+            color: Colors.red,
+            background: Colors.red.withValues(alpha: 0.12),
             onTap: _cancelRecording,
-            child: Container(
-              width: 40.w,
-              height: 40.w,
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.delete, color: Colors.red, size: 20.r),
-            ),
+            tooltip: 'Delete recording',
           ),
           SizedBox(width: 10.w),
           FadeTransition(
@@ -769,7 +1010,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
           ),
           SizedBox(width: 8.w),
           Text(
-            _formatDuration(_recordDurationSeconds),
+            _formatDuration(_recordSeconds),
             style: TextStyle(
               color: colors.textPrimary,
               fontWeight: FontWeight.w700,
@@ -777,31 +1018,148 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
+          SizedBox(width: 10.w),
+          // Live loudness of the last few seconds
+          Expanded(child: _buildLevelBars(_recentLevels(), colors.textSecondary, colors.textSecondary)),
           SizedBox(width: 8.w),
-          Expanded(
-            child: Text(
-              'Locked — recording',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: colors.textSecondary,
-                fontSize: 12.sp,
-              ),
-            ),
+          _roundIconButton(
+            icon: Icons.stop_rounded,
+            color: Colors.red,
+            background: colors.inputBackground,
+            onTap: _stopToPreview,
+            tooltip: 'Stop and listen',
           ),
-          GestureDetector(
+          SizedBox(width: 8.w),
+          _roundIconButton(
+            icon: Icons.send,
+            color: Colors.white,
+            background: const Color(0xFF0084FE),
             onTap: _stopAndSendRecording,
-            child: Container(
-              width: 44.w,
-              height: 44.w,
-              decoration: const BoxDecoration(
-                color: Color(0xFF0084FE),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.send, color: Colors.white, size: 20.r),
-            ),
+            tooltip: 'Send voice note',
+            size: 44,
           ),
         ],
+      ),
+    );
+  }
+
+  /// Recorded, not sent yet: listen, then send or delete.
+  Widget _buildPreviewBar(dynamic colors) {
+    final total = _previewDurationMs;
+    final progress = total > 0 ? (_previewPosition.inMilliseconds / total).clamp(0.0, 1.0) : 0.0;
+    final shown = _previewPlaying || _previewPosition > Duration.zero
+        ? _previewPosition.inSeconds
+        : _secondsFor(total);
+    final bars = _previewWaveform ?? List<double>.filled(_waveformBars, 0.3);
+
+    return SizedBox(
+      height: 48.h,
+      child: Row(
+        children: [
+          _roundIconButton(
+            icon: Icons.delete,
+            color: Colors.red,
+            background: Colors.red.withValues(alpha: 0.12),
+            onTap: _discardPreview,
+            tooltip: 'Delete recording',
+          ),
+          SizedBox(width: 8.w),
+          _roundIconButton(
+            icon: _previewPlaying ? Icons.pause : Icons.play_arrow,
+            color: AppColors.primary,
+            background: AppColors.primary.withValues(alpha: 0.12),
+            onTap: _togglePreviewPlay,
+            tooltip: _previewPlaying ? 'Pause' : 'Listen',
+          ),
+          SizedBox(width: 8.w),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                void seekAt(double dx) => _seekPreview((dx / box.maxWidth).clamp(0.0, 1.0));
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (d) => seekAt(d.localPosition.dx),
+                  onHorizontalDragUpdate: (d) => seekAt(d.localPosition.dx),
+                  child: SizedBox(
+                    height: 32.h,
+                    child: _buildLevelBars(
+                      bars,
+                      AppColors.primary,
+                      colors.textSecondary.withValues(alpha: 0.35),
+                      progress: progress,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          SizedBox(width: 8.w),
+          Text(
+            _formatDuration(shown),
+            style: TextStyle(
+              color: colors.textPrimary,
+              fontWeight: FontWeight.w600,
+              fontSize: 13.sp,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          SizedBox(width: 8.w),
+          _roundIconButton(
+            icon: Icons.send,
+            color: Colors.white,
+            background: const Color(0xFF0084FE),
+            onTap: _sendPreview,
+            tooltip: 'Send voice note',
+            size: 44,
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<double> _recentLevels() {
+    const count = 24;
+    if (_levels.length >= count) return _levels.sublist(_levels.length - count);
+    return [...List<double>.filled(count - _levels.length, 0.05), ..._levels];
+  }
+
+  /// Bars up to [progress] use [playedColor]; the rest [restColor].
+  Widget _buildLevelBars(List<double> bars, Color playedColor, Color restColor, {double progress = 1.0}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: List.generate(bars.length, (i) {
+        final played = progress >= 1.0 || (i + 1) / bars.length <= progress;
+        return Container(
+          width: 2.5.w,
+          height: (24.h * bars[i]).clamp(4.h, 24.h),
+          decoration: BoxDecoration(
+            color: played ? playedColor : restColor,
+            borderRadius: BorderRadius.circular(2.r),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _roundIconButton({
+    required IconData icon,
+    required Color color,
+    required Color background,
+    required VoidCallback onTap,
+    required String tooltip,
+    double size = 40,
+  }) {
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: size.w,
+          height: size.w,
+          decoration: BoxDecoration(color: background, shape: BoxShape.circle),
+          child: Icon(icon, color: color, size: 20.r),
+        ),
       ),
     );
   }

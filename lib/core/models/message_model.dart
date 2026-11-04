@@ -9,6 +9,8 @@ class MessageModel {
   final String? audioUrl;
   final String? stickerUrl;
   final int? audioDuration;
+  /// Loudness bars of a voice note (0..1), recorded on the sender's phone; null for older notes
+  final List<double>? waveform;
   final String? mediaType;
   final DateTime timestamp;
   final bool isRead;
@@ -32,6 +34,7 @@ class MessageModel {
     this.audioUrl,
     this.stickerUrl,
     this.audioDuration,
+    this.waveform,
     this.mediaType,
     required this.timestamp,
     this.isRead = false,
@@ -55,6 +58,7 @@ class MessageModel {
     String? audioUrl,
     String? stickerUrl,
     int? audioDuration,
+    List<double>? waveform,
     String? mediaType,
     DateTime? timestamp,
     bool? isRead,
@@ -77,6 +81,7 @@ class MessageModel {
       audioUrl: audioUrl ?? this.audioUrl,
       stickerUrl: stickerUrl ?? this.stickerUrl,
       audioDuration: audioDuration ?? this.audioDuration,
+      waveform: waveform ?? this.waveform,
       mediaType: mediaType ?? this.mediaType,
       timestamp: timestamp ?? this.timestamp,
       isRead: isRead ?? this.isRead,
@@ -127,6 +132,13 @@ class MessageModel {
         ? int.tryParse(json['audioDuration'].toString())
         : null;
 
+    final rawWave = json['waveform'];
+    final waveform = rawWave is List && rawWave.isNotEmpty
+        ? rawWave
+            .map((v) => (v is num ? v.toDouble() : double.tryParse(v.toString()) ?? 0.0).clamp(0.0, 1.0))
+            .toList()
+        : null;
+
     final type = json['mediaType']?.toString() ??
         (parsedSticker != null
             ? 'sticker'
@@ -143,6 +155,7 @@ class MessageModel {
       audioUrl: parsedAudio,
       stickerUrl: parsedSticker,
       audioDuration: duration,
+      waveform: waveform,
       mediaType: type,
       timestamp: json['timestamp'] != null
           ? DateTime.tryParse(json['timestamp'].toString()) ?? DateTime.now()

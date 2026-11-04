@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
@@ -179,10 +180,26 @@ class ChatBubble extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
       ),
       builder: (ctx) {
+        final canCopy = message.text != null && message.text!.trim().isNotEmpty;
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (canCopy)
+                ListTile(
+                  leading: const Icon(Icons.copy_rounded),
+                  title: const Text('Copy'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    Clipboard.setData(ClipboardData(text: message.text!));
+                    Get.snackbar(
+                      'Copied',
+                      'Message copied',
+                      duration: const Duration(seconds: 1),
+                      snackPosition: SnackPosition.BOTTOM,
+                    );
+                  },
+                ),
               if (message.isSentByMe && !message.isUploading) ...[
                 ListTile(
                   leading: const Icon(Icons.edit_outlined),
@@ -358,6 +375,31 @@ class ChatBubble extends StatelessWidget {
                     audioUrl: resolvedAudioUrl,
                     initialDurationSeconds: message.audioDuration,
                     isSentByMe: true,
+                    localPath: message.localAudioPath,
+                    waveform: message.waveform,
+                  ),
+                ),
+              ] else if (message.isFailed &&
+                  message.localAudioPath != null &&
+                  message.localAudioPath!.isNotEmpty) ...[
+                // A voice note that did not go out: say so (the bubble used to be empty)
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.mic_off_rounded, size: 18.r, color: Colors.white70),
+                      SizedBox(width: 8.w),
+                      Flexible(
+                        child: Text(
+                          'Voice note not sent${message.audioDuration != null ? " (${message.audioDuration}s)" : ""}. Tap to retry.',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.9),
+                            fontSize: 13.sp,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ] else if (message.isUploading &&
@@ -530,6 +572,7 @@ class ChatBubble extends StatelessWidget {
                     audioUrl: resolvedAudioUrl,
                     initialDurationSeconds: message.audioDuration,
                     isSentByMe: false,
+                    waveform: message.waveform,
                   ),
                 ),
               ],
