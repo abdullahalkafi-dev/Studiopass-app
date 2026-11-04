@@ -3,10 +3,14 @@ import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/core/theme/chat_style.dart';
+import 'package:studiopass/core/widgets/app_states.dart';
 
 import 'package:studiopass/features/chat/services/voice_playback_manager.dart';
 
+/// A voice note inside a chat bubble (WhatsApp layout):
+/// [avatar with mic badge | speed while playing] [play] [waveform with position dot]
+///                                                 0:05                    time ✓✓
 class VoiceNotePlayer extends StatefulWidget {
   final String audioUrl;
   final int? initialDurationSeconds;
@@ -18,6 +22,13 @@ class VoiceNotePlayer extends StatefulWidget {
   /// Real loudness bars recorded with the note; older notes have none
   final List<double>? waveform;
 
+  /// Photo shown on the left: the listener's own photo, or the station logo
+  final String? avatarUrl;
+  final IconData avatarFallbackIcon;
+
+  /// Time and ticks, drawn at the bottom right
+  final Widget? meta;
+
   const VoiceNotePlayer({
     super.key,
     required this.audioUrl,
@@ -25,6 +36,9 @@ class VoiceNotePlayer extends StatefulWidget {
     this.isSentByMe = false,
     this.localPath,
     this.waveform,
+    this.avatarUrl,
+    this.avatarFallbackIcon = Icons.person,
+    this.meta,
   });
 
   @override
@@ -32,8 +46,6 @@ class VoiceNotePlayer extends StatefulWidget {
 }
 
 class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
-  static const int _barCount = 28;
-
   late final AudioPlayer _player;
   bool _isPlaying = false;
   bool _isLoading = false;
@@ -42,8 +54,6 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
   double _speed = 1.0;
   bool _isInitialized = false;
 
-  late final List<double> _waveformBars;
-
   @override
   void initState() {
     super.initState();
@@ -51,26 +61,7 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
     // Keep the loaded file after it ends: playing it again is instant instead of a new download
     _player.setReleaseMode(ReleaseMode.stop);
     _duration = Duration(seconds: widget.initialDurationSeconds ?? 0);
-    _waveformBars = _barsFrom(widget.waveform);
-
     _initPlayer();
-  }
-
-  /// Real bars squeezed / stretched to the bubble's bar count; a fixed pattern (from the URL) for older notes.
-  List<double> _barsFrom(List<double>? wave) {
-    if (wave == null || wave.isEmpty) {
-      final random = Random(widget.audioUrl.hashCode);
-      return List.generate(_barCount, (_) => 0.2 + random.nextDouble() * 0.8);
-    }
-    return List.generate(_barCount, (i) {
-      final start = (i * wave.length / _barCount).floor();
-      final end = max(start + 1, ((i + 1) * wave.length / _barCount).ceil());
-      var peak = 0.0;
-      for (var j = start; j < end && j < wave.length; j++) {
-        peak = max(peak, wave[j]);
-      }
-      return peak.clamp(0.15, 1.0);
-    });
   }
 
   void _initPlayer() {
@@ -191,89 +182,86 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
   String _formatDuration(Duration d) {
     final minutes = d.inMinutes;
     final seconds = d.inSeconds % 60;
-    return '${minutes.toString().padLeft(1, '0')}:${seconds.toString().padLeft(2, '0')}';
+    return '$minutes:${seconds.toString().padLeft(2, '0')}';
   }
 
   String get _speedLabel => _speed == 1.5 ? '1.5x' : '${_speed.toInt()}x';
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColorScheme.of(context);
-    final activeColor = widget.isSentByMe ? Colors.white : AppColors.primary;
-    final inactiveColor = widget.isSentByMe
-        ? Colors.white.withValues(alpha: 0.35)
-        : colors.textSecondary.withValues(alpha: 0.35);
+    final style = ChatStyle.of(context);
+    final mine = widget.isSentByMe;
+    final played = mine ? Colors.white : ChatStyle.brand;
+    final rest = mine ? style.waveRestOnSent : style.waveRest;
+    final dot = mine ? style.readTick : ChatStyle.brand;
+    final metaColor = mine ? style.sentMeta : style.receivedMeta;
 
     final progress = _duration.inMilliseconds > 0
         ? (_position.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0)
         : 0.0;
-    final showPosition = _isPlaying || _position > Duration.zero;
+    final started = _isPlaying || _position > Duration.zero;
+    // While a note plays (or after the speed was changed) the speed button takes the avatar's place
+    final showSpeed = started || _speed != 1.0;
 
-    return Container(
-      width: 240.w,
-      padding: EdgeInsets.symmetric(vertical: 4.h),
+    return SizedBox(
+      width: 262.w,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              // Play / Pause button (spinner while a note downloads)
-              GestureDetector(
-                onTap: _togglePlay,
-                child: Container(
-                  width: 36.w,
-                  height: 36.w,
-                  decoration: BoxDecoration(
-                    color: widget.isSentByMe
-                        ? Colors.white.withValues(alpha: 0.2)
-                        : AppColors.primary.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: _isLoading
-                        ? SizedBox(
-                            width: 16.r,
-                            height: 16.r,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: activeColor),
-                          )
-                        : Icon(
-                            _isPlaying ? Icons.pause : Icons.play_arrow,
-                            color: activeColor,
-                            size: 20.r,
-                          ),
+              SizedBox(
+                width: 46.r,
+                height: 46.r,
+                child: showSpeed ? _speedButton(style, mine) : _avatarWithMic(style, mine),
+              ),
+              SizedBox(width: 4.w),
+              Semantics(
+                button: true,
+                label: _isPlaying ? 'Pause voice note' : 'Play voice note',
+                child: InkResponse(
+                  onTap: _togglePlay,
+                  radius: 24.r,
+                  child: SizedBox(
+                    width: 38.r,
+                    height: 44.r,
+                    child: Center(
+                      child: _isLoading
+                          ? SizedBox(
+                              width: 18.r,
+                              height: 18.r,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: played),
+                            )
+                          : Icon(
+                              _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                              color: mine ? Colors.white : (started ? ChatStyle.brand : style.receivedText),
+                              size: 32.r,
+                            ),
+                    ),
                   ),
                 ),
               ),
-              SizedBox(width: 8.w),
-
-              // Interactive Waveform Bars (positions measured on the waveform itself, not the whole player)
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, box) {
                     void seekAt(double dx) => _seek((dx / box.maxWidth).clamp(0.0, 1.0));
                     return GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onHorizontalDragUpdate: (details) => seekAt(details.localPosition.dx),
-                      onTapDown: (details) => seekAt(details.localPosition.dx),
+                      onTapDown: (d) => seekAt(d.localPosition.dx),
+                      onHorizontalDragUpdate: (d) => seekAt(d.localPosition.dx),
                       child: SizedBox(
-                        height: 32.h,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: List.generate(_waveformBars.length, (index) {
-                            final barProgress = index / _waveformBars.length;
-                            final isPlayed = showPosition && barProgress <= progress;
-                            final heightFactor = _waveformBars[index];
-                            return Container(
-                              width: 3.w,
-                              height: (24.h * heightFactor).clamp(6.h, 24.h),
-                              decoration: BoxDecoration(
-                                color: isPlayed ? activeColor : inactiveColor,
-                                borderRadius: BorderRadius.circular(2.r),
-                              ),
-                            );
-                          }),
+                        height: 34.h,
+                        child: CustomPaint(
+                          size: Size(box.maxWidth, 34.h),
+                          painter: WaveformPainter(
+                            levels: widget.waveform,
+                            seed: widget.audioUrl.hashCode,
+                            progress: progress,
+                            played: started ? played : rest,
+                            rest: rest,
+                            dot: dot,
+                          ),
                         ),
                       ),
                     );
@@ -282,44 +270,148 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
               ),
             ],
           ),
-          SizedBox(height: 4.h),
-
-          // Duration & Speed controls
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                showPosition ? _formatDuration(_position) : _formatDuration(_duration),
-                style: TextStyle(
-                  color: widget.isSentByMe ? Colors.white70 : colors.textSecondary,
-                  fontSize: 11.sp,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              GestureDetector(
-                onTap: _toggleSpeed,
-                child: Container(
-                  padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
-                  decoration: BoxDecoration(
-                    color: widget.isSentByMe
-                        ? Colors.white.withValues(alpha: 0.15)
-                        : colors.border.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(10.r),
-                  ),
-                  child: Text(
-                    _speedLabel,
-                    style: TextStyle(
-                      color: widget.isSentByMe ? Colors.white : colors.textPrimary,
-                      fontSize: 10.sp,
-                      fontWeight: FontWeight.bold,
-                    ),
+          Padding(
+            padding: EdgeInsets.only(left: 88.r),
+            child: Row(
+              children: [
+                Text(
+                  started ? _formatDuration(_position) : _formatDuration(_duration),
+                  style: TextStyle(
+                    color: started && !mine ? ChatStyle.brand : metaColor,
+                    fontSize: 11.5.sp,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-              ),
-            ],
+                const Spacer(),
+                if (widget.meta != null) widget.meta!,
+              ],
+            ),
           ),
         ],
       ),
     );
   }
+
+  Widget _avatarWithMic(ChatStyle style, bool mine) {
+    final bubble = mine ? style.sentBubble : style.receivedBubble;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        AppAvatar(url: widget.avatarUrl, radius: 23.r, fallbackIcon: widget.avatarFallbackIcon),
+        Positioned(
+          right: -3.r,
+          bottom: -2.r,
+          child: Container(
+            width: 19.r,
+            height: 19.r,
+            decoration: BoxDecoration(color: bubble, shape: BoxShape.circle),
+            child: Icon(Icons.mic_rounded, size: 14.r, color: mine ? style.readTick : ChatStyle.brand),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _speedButton(ChatStyle style, bool mine) {
+    return Semantics(
+      button: true,
+      label: 'Playback speed $_speedLabel',
+      child: InkResponse(
+        onTap: _toggleSpeed,
+        radius: 26.r,
+        child: Container(
+          decoration: BoxDecoration(
+            color: mine ? Colors.white.withValues(alpha: 0.18) : style.receivedText.withValues(alpha: 0.12),
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            _speedLabel,
+            style: TextStyle(
+              color: mine ? Colors.white : style.receivedText,
+              fontSize: 13.sp,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Waveform bars drawn in one pass (cheaper than one widget per bar on low-end phones), with a dot at the
+/// play position. [levels] are the recorded bars (0..1); without them a fixed pattern from [seed] is used.
+class WaveformPainter extends CustomPainter {
+  WaveformPainter({
+    required this.levels,
+    required this.seed,
+    required this.progress,
+    required this.played,
+    required this.rest,
+    required this.dot,
+    this.showDot = true,
+  });
+
+  final List<double>? levels;
+  final int seed;
+  final double progress;
+  final Color played;
+  final Color rest;
+  final Color dot;
+  final bool showDot;
+
+  static const double _barWidth = 2.6;
+  static const double _gap = 1.9;
+
+  /// [count] bars from the recorded levels (peak per slice), or a stable pattern for older notes
+  static List<double> resample(List<double>? levels, int count, int seed) {
+    if (count <= 0) return const [];
+    if (levels == null || levels.isEmpty) {
+      final random = Random(seed);
+      return List.generate(count, (_) => 0.18 + random.nextDouble() * 0.82);
+    }
+    return List.generate(count, (i) {
+      final start = (i * levels.length / count).floor();
+      final end = max(start + 1, ((i + 1) * levels.length / count).ceil());
+      var peak = 0.0;
+      for (var j = start; j < end && j < levels.length; j++) {
+        peak = max(peak, levels[j]);
+      }
+      return peak.clamp(0.12, 1.0);
+    });
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final count = ((size.width + _gap) / (_barWidth + _gap)).floor();
+    if (count <= 0) return;
+    final bars = resample(levels, count, seed);
+    final step = count > 1 ? (size.width - _barWidth) / (count - 1) : 0.0;
+    final mid = size.height / 2;
+    final maxH = size.height * 0.82;
+    final playedPaint = Paint()..color = played;
+    final restPaint = Paint()..color = rest;
+    for (var i = 0; i < count; i++) {
+      final x = i * step;
+      final h = max(3.0, bars[i] * maxH);
+      final isPlayed = count > 1 ? (i / (count - 1)) <= progress : progress > 0;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(x, mid - h / 2, _barWidth, h), const Radius.circular(1.5)),
+        isPlayed ? playedPaint : restPaint,
+      );
+    }
+    if (showDot) {
+      final dx = (progress * (size.width - 10)) + 5;
+      canvas.drawCircle(Offset(dx, mid), 6, Paint()..color = dot);
+    }
+  }
+
+  @override
+  bool shouldRepaint(WaveformPainter old) =>
+      old.progress != progress ||
+      old.played != played ||
+      old.rest != rest ||
+      old.dot != dot ||
+      old.levels != levels ||
+      old.showDot != showDot;
 }

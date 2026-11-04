@@ -6,16 +6,26 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:studiopass/core/models/message_model.dart';
+import 'package:studiopass/core/services/shared_prefs.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/core/theme/chat_style.dart';
 import 'package:studiopass/core/widgets/full_screen_image_viewer.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 import 'package:studiopass/features/chat/controllers/chat_controller.dart';
 import 'voice_note_player.dart';
 
+/// One message in the chat timeline. Compact WhatsApp-style bubble: the time (and ticks) sit inside the
+/// bubble, on the last line of a short text; the corner "tail" is drawn only on the first bubble of a group.
 class ChatBubble extends StatelessWidget {
   final MessageModel message;
 
-  const ChatBubble({super.key, required this.message});
+  /// First message of a run from the same sender: gets the tail and a little more space above
+  final bool isFirstInGroup;
+
+  /// The station logo, for the station's voice notes
+  final String? stationLogo;
+
+  const ChatBubble({super.key, required this.message, this.isFirstInGroup = true, this.stationLogo});
 
   String _formatTime(DateTime time) {
     final t = time.toLocal();
@@ -26,33 +36,291 @@ class ChatBubble extends StatelessWidget {
     return '$h12:$m $period';
   }
 
+  /// The listener's own photo (for their voice notes)
+  static String? _ownAvatar() {
+    String? raw;
+    if (Get.isRegistered<ProfileController>()) {
+      raw = Get.find<ProfileController>().userProfile.value?.avatar;
+    }
+    raw ??= SharedPrefs.getUserData()?['avatar']?.toString();
+    final resolved = ProfileController.resolveAvatarUrl(raw);
+    return resolved.isEmpty ? null : resolved;
+  }
+
+  BorderRadius _radius(bool mine) {
+    final big = Radius.circular(16.r);
+    final tail = Radius.circular(isFirstInGroup ? 4.r : 16.r);
+    return mine
+        ? BorderRadius.only(topLeft: big, topRight: tail, bottomLeft: big, bottomRight: big)
+        : BorderRadius.only(topLeft: tail, topRight: big, bottomLeft: big, bottomRight: big);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors = AppColorScheme.of(context);
+    final style = ChatStyle.of(context);
+    final mine = message.isSentByMe;
+    final maxWidth = MediaQuery.sizeOf(context).width * 0.78;
 
+    Widget content;
+    var bubbled = true;
     if (message.deletedForEveryone) {
-      return Align(
-        alignment: message.isSentByMe ? Alignment.centerRight : Alignment.centerLeft,
-        child: Container(
-          margin: EdgeInsets.symmetric(horizontal: 40.w, vertical: 4.h),
-          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
-          decoration: BoxDecoration(
-            color: colors.inputBackground.withValues(alpha: 0.7),
-            borderRadius: BorderRadius.circular(12.r),
-            border: Border.all(color: colors.border.withValues(alpha: 0.5)),
-          ),
-          child: Row(
+      content = _deletedContent(context, style, mine);
+    } else if (message.mediaType == 'sticker' && (message.stickerUrl?.isNotEmpty ?? false)) {
+      bubbled = false;
+      content = _stickerContent(context, style, mine);
+    } else {
+      content = _messageContent(context, style, mine, maxWidth);
+    }
+
+    final body = bubbled
+        ? Container(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            decoration: BoxDecoration(
+              color: mine ? style.sentBubble : style.receivedBubble,
+              borderRadius: _radius(mine),
+            ),
+            child: ClipRRect(borderRadius: _radius(mine), child: content),
+          )
+        : content;
+
+    return GestureDetector(
+      onTap: message.isFailed ? () => _showFailedActions(context) : null,
+      onLongPress: message.deletedForEveryone ? null : () => _showMessageActions(context),
+      child: Align(
+        alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+        child: Padding(
+          padding: EdgeInsets.only(top: isFirstInGroup ? 6.h : 2.h),
+          child: body,
+        ),
+      ),
+    );
+  }
+
+  // ─── Pieces ────────────────────────────────────────────────────────────────
+
+  /// Time, "Edited" and (for own messages) the send state, in the bubble's corner
+  Widget _meta(BuildContext context, ChatStyle style, bool mine, {Color? color}) {
+    final c = color ?? (mine ? style.sentMeta : style.receivedMeta);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (message.isEdited) ...[
+          Text('Edited', style: TextStyle(color: c, fontSize: 10.5.sp, fontStyle: FontStyle.italic)),
+          SizedBox(width: 4.w),
+        ],
+        Text(_formatTime(message.timestamp), style: TextStyle(color: c, fontSize: 11.sp)),
+        if (mine) ...[
+          SizedBox(width: 3.w),
+          if (message.isFailed)
+            Icon(Icons.error_outline_rounded, size: 15.r, color: ChatStyle.failed)
+          else if (message.id.startsWith('temp_'))
+            Icon(Icons.schedule_rounded, size: 13.r, color: c)
+          else
+            Icon(Icons.done_all_rounded, size: 16.r, color: message.isRead ? style.readTick : c),
+        ],
+      ],
+    );
+  }
+
+  Widget _failedHint(ChatStyle style) {
+    return Padding(
+      padding: EdgeInsets.only(top: 2.h),
+      child: Text(
+        'Not sent · tap to retry',
+        style: TextStyle(color: ChatStyle.failed, fontSize: 11.sp, fontWeight: FontWeight.w500),
+      ),
+    );
+  }
+
+  Widget _deletedContent(BuildContext context, ChatStyle style, bool mine) {
+    final c = mine ? style.sentMeta : style.receivedMeta;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(10.w, 7.h, 8.w, 6.h),
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.end,
+        spacing: 8.w,
+        children: [
+          Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.block, size: 14.r, color: colors.textSecondary),
-              SizedBox(width: 6.w),
-              Text(
-                'This message was deleted',
-                style: TextStyle(
-                  color: colors.textSecondary,
-                  fontSize: 13.sp,
-                  fontStyle: FontStyle.italic,
+              Icon(Icons.block_rounded, size: 14.r, color: c),
+              SizedBox(width: 5.w),
+              Text('This message was deleted',
+                  style: TextStyle(color: c, fontSize: 14.sp, fontStyle: FontStyle.italic)),
+            ],
+          ),
+          _meta(context, style, mine),
+        ],
+      ),
+    );
+  }
+
+  Widget _stickerContent(BuildContext context, ChatStyle style, bool mine) {
+    final path = message.stickerUrl ?? '';
+    final size = 120.w;
+    Widget sticker;
+    if (path.startsWith('assets/')) {
+      sticker = SvgPicture.asset(path, width: size, height: size, fit: BoxFit.contain);
+    } else if (path.startsWith('/stickers/')) {
+      // API-relative /stickers/heart.svg → the same sticker bundled in the app
+      sticker = SvgPicture.asset('assets/stickers/${path.split('/').last}', width: size, height: size);
+    } else {
+      sticker = SvgPicture.network(path, width: size, height: size, fit: BoxFit.contain);
+    }
+    return Column(
+      crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        sticker,
+        SizedBox(height: 2.h),
+        Container(
+          padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
+          decoration: BoxDecoration(color: style.chip, borderRadius: BorderRadius.circular(10.r)),
+          child: _meta(context, style, mine, color: style.chipText),
+        ),
+        if (message.isFailed) _failedHint(style),
+      ],
+    );
+  }
+
+  Widget _messageContent(BuildContext context, ChatStyle style, bool mine, double maxWidth) {
+    final resolvedImageUrl = ProfileController.resolveAvatarUrl(message.imageUrl);
+    final resolvedAudioUrl = ProfileController.resolveAvatarUrl(message.audioUrl);
+    final hasImage = resolvedImageUrl.isNotEmpty;
+    final hasAudio = resolvedAudioUrl.isNotEmpty;
+    final hasText = message.text != null && message.text!.trim().isNotEmpty;
+    final textColor = mine ? style.sentText : style.receivedText;
+    final hasLocalVoice = message.localAudioPath != null && message.localAudioPath!.isNotEmpty;
+
+    // Voice note: the player draws the time in its own bottom row
+    if (hasAudio) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(6.w, 6.h, 9.w, 5.h),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            VoiceNotePlayer(
+              audioUrl: resolvedAudioUrl,
+              initialDurationSeconds: message.audioDuration,
+              isSentByMe: mine,
+              localPath: message.localAudioPath,
+              waveform: message.waveform,
+              avatarUrl: mine ? _ownAvatar() : stationLogo,
+              avatarFallbackIcon: mine ? Icons.person : Icons.radio,
+              meta: _meta(context, style, mine),
+            ),
+            if (message.isFailed) _failedHint(style),
+          ],
+        ),
+      );
+    }
+
+    // Own voice note that is still uploading, or never went out
+    if (mine && hasLocalVoice && (message.isUploading || message.isFailed)) {
+      final secs = message.audioDuration != null ? ' (${message.audioDuration}s)' : '';
+      return Padding(
+        padding: EdgeInsets.fromLTRB(12.w, 9.h, 9.w, 6.h),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (message.isFailed)
+                  Icon(Icons.mic_off_rounded, size: 18.r, color: style.sentMeta)
+                else
+                  SizedBox(
+                    width: 16.r,
+                    height: 16.r,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: style.sentMeta),
+                  ),
+                SizedBox(width: 8.w),
+                Flexible(
+                  child: Text(
+                    message.isFailed ? 'Voice note not sent$secs. Tap to retry.' : 'Sending voice note$secs…',
+                    style: TextStyle(color: style.sentText, fontSize: 14.sp),
+                  ),
                 ),
+              ],
+            ),
+            SizedBox(height: 3.h),
+            _meta(context, style, mine),
+          ],
+        ),
+      );
+    }
+
+    final children = <Widget>[];
+    if (hasImage) {
+      final imageWidth = maxWidth - 6.r; // inside the 3 px frame
+      children.add(
+        Stack(
+          children: [
+            GestureDetector(
+              onTap: () => FullScreenImageViewer.show(context, imageUrl: resolvedImageUrl),
+              child: Padding(
+                padding: EdgeInsets.all(3.r),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(13.r),
+                  child: CachedNetworkImage(
+                    imageUrl: resolvedImageUrl,
+                    width: imageWidth,
+                    height: 220.h,
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) => Shimmer.fromColors(
+                      baseColor: textColor.withValues(alpha: 0.12),
+                      highlightColor: textColor.withValues(alpha: 0.22),
+                      child: Container(width: imageWidth, height: 220.h, color: Colors.white24),
+                    ),
+                    errorWidget: (context, url, error) => Container(
+                      width: imageWidth,
+                      height: 140.h,
+                      color: textColor.withValues(alpha: 0.08),
+                      child: Center(child: Icon(Icons.broken_image_rounded, color: textColor, size: 36.r)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // A photo without text carries the time on a small dark chip over its corner
+            if (!hasText)
+              Positioned(
+                right: 10.w,
+                bottom: 9.h,
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 2.h),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(10.r),
+                  ),
+                  child: _meta(context, style, mine, color: Colors.white),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    if (hasText || !hasImage) {
+      children.add(
+        Padding(
+          padding: EdgeInsets.fromLTRB(11.w, hasImage ? 4.h : 6.h, 8.w, 6.h),
+          // Short text: the time sits on the same line; long text: it drops to the right of the last line
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 8.w,
+            runSpacing: 2.h,
+            children: [
+              Text(
+                message.text ?? '',
+                style: TextStyle(color: textColor, fontSize: 15.sp, height: 1.33),
+              ),
+              Padding(
+                padding: EdgeInsets.only(bottom: 1.h),
+                child: _meta(context, style, mine),
               ),
             ],
           ),
@@ -60,77 +328,21 @@ class ChatBubble extends StatelessWidget {
       );
     }
 
-    return message.isSentByMe
-        ? _buildSentBubble(context)
-        : _buildReceivedBubble(context, colors);
-  }
-
-  Widget _buildSticker(double size) {
-    final path = message.stickerUrl ?? '';
-    if (path.isEmpty) return const SizedBox.shrink();
-    // Local bundled asset
-    if (path.startsWith('assets/')) {
-      return SvgPicture.asset(path, width: size, height: size, fit: BoxFit.contain);
+    if (message.isFailed) {
+      children.add(Padding(
+        padding: EdgeInsets.only(right: 9.w, bottom: 6.h),
+        child: _failedHint(style),
+      ));
     }
-    // API-relative /stickers/heart.svg → map to local asset by filename
-    if (path.startsWith('/stickers/')) {
-      final name = path.split('/').last;
-      return SvgPicture.asset('assets/stickers/$name', width: size, height: size, fit: BoxFit.contain);
-    }
-    return SvgPicture.network(path, width: size, height: size, fit: BoxFit.contain);
-  }
 
-  Widget _buildMetaRow(BuildContext context, {required bool isSentByMe}) {
-    final colors = AppColorScheme.of(context);
-    final timeColor = isSentByMe
-        ? Colors.white.withValues(alpha: 0.75)
-        : colors.textSecondary;
-
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
-      children: [
-        if (message.isEdited) ...[
-          Text(
-            'Edited',
-            style: TextStyle(
-              color: timeColor,
-              fontSize: 10.sp,
-              fontStyle: FontStyle.italic,
-            ),
-          ),
-          SizedBox(width: 4.w),
-        ],
-        Text(
-          _formatTime(message.timestamp),
-          style: TextStyle(color: timeColor, fontSize: 10.5.sp),
-        ),
-        if (isSentByMe) ...[
-          SizedBox(width: 4.w),
-          if (message.isFailed) ...[
-            Icon(Icons.error_outline, size: 14.r, color: Colors.redAccent),
-            SizedBox(width: 4.w),
-            Text(
-              'Not sent. Tap to retry',
-              style: TextStyle(color: Colors.white70, fontSize: 10.sp, fontStyle: FontStyle.italic),
-            ),
-          ]
-          else if (message.id.startsWith('temp_'))
-            SizedBox(
-              width: 10.r,
-              height: 10.r,
-              child: const CircularProgressIndicator(
-                strokeWidth: 1.5,
-                color: Colors.white70,
-              ),
-            )
-          else if (message.isRead)
-            Icon(Icons.done_all, size: 14.r, color: Colors.lightBlueAccent)
-          else
-            Icon(Icons.done_all, size: 14.r, color: Colors.white70),
-        ],
-      ],
+      children: children,
     );
   }
+
+  // ─── Actions ───────────────────────────────────────────────────────────────
 
   /// A message that never reached the server can only be sent again or thrown away.
   void _showFailedActions(BuildContext context) {
@@ -268,346 +480,6 @@ class ChatBubble extends StatelessWidget {
             child: const Text('Save'),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildSentBubble(BuildContext context) {
-    final resolvedImageUrl = ProfileController.resolveAvatarUrl(message.imageUrl);
-    final resolvedAudioUrl = ProfileController.resolveAvatarUrl(message.audioUrl);
-    final hasImage = resolvedImageUrl.isNotEmpty;
-    final hasAudio = resolvedAudioUrl.isNotEmpty;
-    final hasText = message.text != null && message.text!.isNotEmpty;
-    final hasSticker = message.mediaType == 'sticker' && (message.stickerUrl?.isNotEmpty ?? false);
-
-    // Stickers render without bubble chrome (WhatsApp-style)
-    if (hasSticker) {
-      return GestureDetector(
-        onTap: message.isFailed ? () => _showFailedActions(context) : null,
-        onLongPress: () => _showMessageActions(context),
-        child: Align(
-          alignment: Alignment.centerRight,
-          child: Padding(
-            padding: EdgeInsets.only(left: 60.w, bottom: 8.h),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                _buildSticker(120.w),
-                SizedBox(height: 2.h),
-                _buildMetaRow(context, isSentByMe: true),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return GestureDetector(
-      onTap: message.isFailed ? () => _showFailedActions(context) : null,
-      onLongPress: () => _showMessageActions(context),
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: Container(
-        margin: EdgeInsets.only(left: 60.w, bottom: 8.h),
-        constraints: BoxConstraints(maxWidth: 280.w),
-        decoration: BoxDecoration(
-          color: const Color(0xFF0084FE),
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(18.r),
-            topRight: Radius.circular(18.r),
-            bottomLeft: Radius.circular(18.r),
-            bottomRight: Radius.circular(4.r),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(18.r),
-            topRight: Radius.circular(18.r),
-            bottomLeft: Radius.circular(18.r),
-            bottomRight: Radius.circular(4.r),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 1. Image section (flush to bubble borders)
-              if (hasImage) ...[
-                GestureDetector(
-                  onTap: () => FullScreenImageViewer.show(context, imageUrl: resolvedImageUrl),
-                  child: CachedNetworkImage(
-                    imageUrl: resolvedImageUrl,
-                    width: 280.w,
-                    height: 200.h,
-                    fit: BoxFit.cover,
-                    placeholder: (context, url) => Shimmer.fromColors(
-                      baseColor: Colors.white24,
-                      highlightColor: Colors.white38,
-                      child: Container(
-                        width: 280.w,
-                        height: 200.h,
-                        color: Colors.white24,
-                      ),
-                    ),
-                    errorWidget: (context, url, error) => Container(
-                      width: 280.w,
-                      height: 140.h,
-                      color: Colors.white12,
-                      child: Center(
-                        child: Icon(Icons.broken_image, color: Colors.white70, size: 36.r),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-
-              // 2. Audio Voice Note section
-              if (hasAudio) ...[
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-                  child: VoiceNotePlayer(
-                    audioUrl: resolvedAudioUrl,
-                    initialDurationSeconds: message.audioDuration,
-                    isSentByMe: true,
-                    localPath: message.localAudioPath,
-                    waveform: message.waveform,
-                  ),
-                ),
-              ] else if (message.isFailed &&
-                  message.localAudioPath != null &&
-                  message.localAudioPath!.isNotEmpty) ...[
-                // A voice note that did not go out: say so (the bubble used to be empty)
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.mic_off_rounded, size: 18.r, color: Colors.white70),
-                      SizedBox(width: 8.w),
-                      Flexible(
-                        child: Text(
-                          'Voice note not sent${message.audioDuration != null ? " (${message.audioDuration}s)" : ""}. Tap to retry.',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.9),
-                            fontSize: 13.sp,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ] else if (message.isUploading &&
-                  message.localAudioPath != null &&
-                  message.localAudioPath!.isNotEmpty) ...[
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 18.r,
-                        height: 18.r,
-                        child: const CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white70,
-                        ),
-                      ),
-                      SizedBox(width: 10.w),
-                      Text(
-                        'Sending voice note… ${message.audioDuration != null ? "${message.audioDuration}s" : ""}',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.9),
-                          fontSize: 13.sp,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-
-              // 3. Text & Meta section
-              Padding(
-                padding: EdgeInsets.only(
-                  left: 14.w,
-                  right: 14.w,
-                  top: (hasImage || hasAudio) ? 6.h : 10.h,
-                  bottom: 8.h,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    if (hasText)
-                      Padding(
-                        padding: EdgeInsets.only(bottom: 4.h),
-                        child: Text(
-                          message.text!,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 14.5.sp,
-                            height: 1.35,
-                          ),
-                        ),
-                      ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _buildMetaRow(context, isSentByMe: true),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildReceivedBubble(BuildContext context, dynamic colors) {
-    final resolvedImageUrl = ProfileController.resolveAvatarUrl(message.imageUrl);
-    final resolvedAudioUrl = ProfileController.resolveAvatarUrl(message.audioUrl);
-    final hasImage = resolvedImageUrl.isNotEmpty;
-    final hasAudio = resolvedAudioUrl.isNotEmpty;
-    final hasText = message.text != null && message.text!.isNotEmpty;
-    final hasSticker = message.mediaType == 'sticker' && (message.stickerUrl?.isNotEmpty ?? false);
-
-    if (hasSticker) {
-      return GestureDetector(
-        onLongPress: () => _showMessageActions(context),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: Padding(
-            padding: EdgeInsets.only(right: 60.w, bottom: 8.h),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildSticker(120.w),
-                SizedBox(height: 2.h),
-                _buildMetaRow(context, isSentByMe: false),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return GestureDetector(
-      onLongPress: () => _showMessageActions(context),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Container(
-        margin: EdgeInsets.only(right: 60.w, bottom: 8.h),
-        constraints: BoxConstraints(maxWidth: 280.w),
-        decoration: BoxDecoration(
-          color: colors.inputBackground,
-          border: Border.all(color: colors.border.withValues(alpha: 0.6), width: 0.5),
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(18.r),
-            topRight: Radius.circular(18.r),
-            bottomRight: Radius.circular(18.r),
-            bottomLeft: Radius.circular(4.r),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(18.r),
-            topRight: Radius.circular(18.r),
-            bottomRight: Radius.circular(18.r),
-            bottomLeft: Radius.circular(4.r),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 1. Image section
-              if (hasImage) ...[
-                GestureDetector(
-                  onTap: () => FullScreenImageViewer.show(context, imageUrl: resolvedImageUrl),
-                  child: CachedNetworkImage(
-                    imageUrl: resolvedImageUrl,
-                    width: 280.w,
-                    height: 200.h,
-                    fit: BoxFit.cover,
-                    placeholder: (context, url) => Shimmer.fromColors(
-                      baseColor: colors.border.withValues(alpha: 0.5),
-                      highlightColor: colors.border,
-                      child: Container(
-                        width: 280.w,
-                        height: 200.h,
-                        color: colors.border,
-                      ),
-                    ),
-                    errorWidget: (context, url, error) => Container(
-                      width: 280.w,
-                      height: 140.h,
-                      color: colors.border.withValues(alpha: 0.4),
-                      child: Center(
-                        child: Icon(Icons.broken_image, color: colors.textSecondary, size: 36.r),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-
-              // 2. Audio section
-              if (hasAudio) ...[
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-                  child: VoiceNotePlayer(
-                    audioUrl: resolvedAudioUrl,
-                    initialDurationSeconds: message.audioDuration,
-                    isSentByMe: false,
-                    waveform: message.waveform,
-                  ),
-                ),
-              ],
-
-              // 3. Text & Meta section
-              Padding(
-                padding: EdgeInsets.only(
-                  left: 14.w,
-                  right: 14.w,
-                  top: (hasImage || hasAudio) ? 6.h : 10.h,
-                  bottom: 8.h,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (hasText)
-                      Padding(
-                        padding: EdgeInsets.only(bottom: 4.h),
-                        child: Text(
-                          message.text!,
-                          style: TextStyle(
-                            color: colors.textPrimary,
-                            fontSize: 14.5.sp,
-                            height: 1.35,
-                          ),
-                        ),
-                      ),
-                    _buildMetaRow(context, isSentByMe: false),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        ),
       ),
     );
   }

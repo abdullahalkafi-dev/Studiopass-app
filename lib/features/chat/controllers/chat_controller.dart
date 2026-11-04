@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/models/conversation_model.dart';
 import 'package:studiopass/core/models/message_model.dart';
+import 'package:studiopass/core/models/station_call_model.dart';
 import 'package:studiopass/core/models/station_model.dart';
 import 'package:studiopass/core/services/api_service.dart';
 import 'package:studiopass/core/services/app_resync.dart';
@@ -33,6 +34,10 @@ enum SendOutcome {
 class ChatController extends GetxController {
   var conversations = <ConversationModel>[].obs;
   var messages = <MessageModel>[].obs;
+
+  /// The listener's calls with the open station: shown as cards between the messages
+  final stationCalls = <StationCallModel>[].obs;
+  int _callsRequestId = 0;
   var selectedTab = 0.obs;
   late final PageController pageController;
   var activeStationId = ''.obs;
@@ -144,6 +149,7 @@ class ChatController extends GetxController {
     refreshConversations();
     if (_screenOpen && activeStationId.value.isNotEmpty && activeMsisdn.value.isNotEmpty) {
       fetchMessages(activeStationId.value, activeMsisdn.value);
+      fetchStationCalls();
     }
   }
 
@@ -491,7 +497,30 @@ class ChatController extends GetxController {
     await Future.wait([
       fetchMessages(activeStationId.value, activeMsisdn.value),
       fetchCreditBalance(),
+      fetchStationCalls(),
     ]);
+  }
+
+  /// The listener's latest calls with the open station (newest 50), for the chat timeline.
+  /// A failure only leaves the cards out: messages never wait for this.
+  Future<void> fetchStationCalls() async {
+    final stationId = activeStationId.value;
+    if (stationId.isEmpty) return;
+    final requestId = ++_callsRequestId;
+    try {
+      final response = await ApiService.get('${ApiEndpoints.callHistory}?stationId=$stationId&limit=50')
+          .timeout(const Duration(seconds: 15));
+      final result = ApiService.handleResponse(response);
+      if (requestId != _callsRequestId || activeStationId.value != stationId) return;
+      final data = result['data'];
+      if (result['success'] == true && data is List) {
+        stationCalls.assignAll(
+          data.whereType<Map>().map((c) => StationCallModel.fromJson(Map<String, dynamic>.from(c))),
+        );
+      }
+    } catch (e) {
+      debugPrint('Could not load calls for the chat timeline: $e');
+    }
   }
 
   // ─── Open thread ──────────────────────────────────────────────────────────
@@ -501,6 +530,8 @@ class ChatController extends GetxController {
     _threadRequestId++;
     _threadPage = 1;
     messages.clear();
+    _callsRequestId++;
+    stationCalls.clear();
     hasOlderMessages.value = false;
     isLoadingOlder.value = false;
     threadError.value = null;
@@ -688,6 +719,8 @@ class ChatController extends GetxController {
       if (threadState.value == LoadState.initial && activeMsisdn.value.isNotEmpty) {
         fetchMessages(stationId, activeMsisdn.value);
       }
+      // A chat prepared elsewhere (station card, chat list) has not loaded its call cards yet
+      unawaited(fetchStationCalls());
       return;
     }
 
@@ -755,6 +788,7 @@ class ChatController extends GetxController {
     SocketService.joinStation(stationId);
     ShowService.to.startTracking(stationId);
 
+    unawaited(fetchStationCalls());
     if (msisdn.isNotEmpty) {
       unawaited(fetchMessages(stationId, msisdn));
     } else {

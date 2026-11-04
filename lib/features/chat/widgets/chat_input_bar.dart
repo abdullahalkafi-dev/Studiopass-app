@@ -11,6 +11,8 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/core/theme/chat_style.dart';
+import 'package:studiopass/features/chat/widgets/voice_note_player.dart';
 import 'package:studiopass/core/utils/app_contents.dart';
 import 'package:studiopass/features/chat/services/voice_playback_manager.dart';
 import '../controllers/chat_controller.dart';
@@ -63,7 +65,6 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
   static const int _minVoiceMs = 500;
   static const Duration _maxVoiceLength = Duration(minutes: 15);
   static const int _waveformBars = 48;
-  static bool _oldNotesCleaned = false;
 
   @override
   void initState() {
@@ -79,7 +80,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
 
     _hasText = controller.messageController.text.trim().isNotEmpty;
     controller.messageController.addListener(_onTextChanged);
-    _cleanOldVoiceNotes();
+    // Old voice-note files (kept for retry / instant replay) are removed by ChatController after 24 h
   }
 
   @override
@@ -97,23 +98,6 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     _disposePreviewPlayer();
     _cleanupTempAudio(unsent);
     super.dispose();
-  }
-
-  /// Sent notes stay on the phone for instant replay; files older than two days are removed once per app run.
-  Future<void> _cleanOldVoiceNotes() async {
-    if (_oldNotesCleaned) return;
-    _oldNotesCleaned = true;
-    try {
-      final dir = await _tempDirFuture;
-      final cutoff = DateTime.now().subtract(const Duration(days: 2));
-      await for (final entity in dir.list()) {
-        if (entity is File &&
-            entity.uri.pathSegments.last.startsWith('studiopass_vn_') &&
-            (await entity.lastModified()).isBefore(cutoff)) {
-          await entity.delete();
-        }
-      }
-    } catch (_) {}
   }
 
   void _onTextChanged() {
@@ -651,7 +635,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                           width: 44.w,
                           height: 44.w,
                           decoration: const BoxDecoration(
-                            color: Color(0xFF0084FE),
+                            color: ChatStyle.action,
                             shape: BoxShape.circle,
                           ),
                           child: Center(
@@ -694,23 +678,19 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final colors = AppColorScheme.of(context);
+    final style = ChatStyle.of(context);
+    final panelMode = _previewPath != null || (_isRecording && _isLocked);
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom > 0 ? 0.0 : MediaQuery.of(context).padding.bottom;
 
     return Container(
-      padding: EdgeInsets.only(
-        left: 12.w,
-        right: 12.w,
-        top: 8.h,
-        bottom: MediaQuery.of(context).viewInsets.bottom > 0
-            ? 8.h
-            : MediaQuery.of(context).padding.bottom + 8.h,
-      ),
+      padding: panelMode
+          ? EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 14.h + bottomInset)
+          : EdgeInsets.fromLTRB(6.w, 4.h, 8.w, 8.h + bottomInset),
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        border: Border(
-          top: BorderSide(color: colors.border, width: 0.5),
-        ),
+        color: panelMode ? style.panel : colors.background,
+        border: panelMode ? Border(top: BorderSide(color: style.pillBorder)) : null,
       ),
-      // Preview / locked hands-free bar replace the composer entirely.
+      // Preview / locked hands-free panels replace the composer entirely.
       // Unlocked recording keeps the SAME Stack so the long-press
       // GestureDetector on the mic never unmounts mid-gesture.
       child: _previewPath != null
@@ -917,18 +897,91 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     }
   }
 
-  /// Left side when idle: emoji, stickers, attach, text field (no mic).
+  /// Left side when idle: + (photo) · message field with the sticker / emoji button inside · camera.
   Widget _buildInputContent(dynamic colors) {
+    final style = ChatStyle.of(context);
     return Row(
       children: [
-        _buildEmojiButton(context, colors),
-        SizedBox(width: 4.w),
-        _buildStickerButton(context, colors),
-        SizedBox(width: 4.w),
-        _buildAttachButton(context, colors),
-        SizedBox(width: 6.w),
-        Expanded(child: _buildTextField(colors)),
+        _plainIconButton(
+          icon: Icons.add_rounded,
+          size: 28,
+          color: colors.textPrimary,
+          tooltip: 'Send a photo',
+          onTap: () => _pickImage(context),
+        ),
+        Expanded(
+          child: Container(
+            height: 44.h,
+            padding: EdgeInsets.only(left: 14.w, right: 2.w),
+            decoration: BoxDecoration(
+              color: style.field,
+              borderRadius: BorderRadius.circular(22.r),
+              border: Border.all(color: style.pillBorder),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: controller.messageController,
+                    style: TextStyle(color: colors.textPrimary, fontSize: 15.sp),
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(
+                      hintText: 'Message',
+                      hintStyle: TextStyle(color: colors.textSecondary, fontSize: 15.sp),
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(vertical: 10.h),
+                    ),
+                    onSubmitted: (_) {
+                      if (!controller.isSending.value && !controller.isCooldown.value) {
+                        controller.sendMessage();
+                      }
+                    },
+                  ),
+                ),
+                _plainIconButton(
+                  icon: Icons.sticky_note_2_outlined,
+                  size: 22,
+                  color: colors.textSecondary,
+                  tooltip: 'Emoji and stickers',
+                  onTap: () => _showStickerPicker(context, colors),
+                ),
+              ],
+            ),
+          ),
+        ),
+        // Camera: one tap to a photo (hidden while typing, as in WhatsApp)
+        if (!_hasText)
+          _plainIconButton(
+            icon: Icons.photo_camera_outlined,
+            size: 25,
+            color: colors.textPrimary,
+            tooltip: 'Take a photo',
+            onTap: () => _pickAndPreviewImage(ImageSource.camera),
+          ),
       ],
+    );
+  }
+
+  Widget _plainIconButton({
+    required IconData icon,
+    required double size,
+    required Color color,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 22.r,
+        child: SizedBox(
+          width: 42.r,
+          height: 44.r,
+          child: Icon(icon, size: size.r, color: color),
+        ),
+      ),
     );
   }
 
@@ -983,162 +1036,182 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     );
   }
 
-  /// Hands-free locked recording bar (trash · timer · live level · stop to listen · send).
+  /// Hands-free locked recording, as a full-width panel:
+  ///   ● 0:07                    [live waveform]
+  ///   [delete]        [stop: listen]        [send]
   Widget _buildLockedRecordingBar(dynamic colors) {
-    return SizedBox(
-      height: 48.h,
-      child: Row(
-        children: [
-          _roundIconButton(
-            icon: Icons.delete,
-            color: Colors.red,
-            background: Colors.red.withValues(alpha: 0.12),
-            onTap: _cancelRecording,
-            tooltip: 'Delete recording',
-          ),
-          SizedBox(width: 10.w),
-          FadeTransition(
-            opacity: _pulseController,
-            child: Container(
-              width: 10.r,
-              height: 10.r,
-              decoration: const BoxDecoration(
-                color: Colors.red,
-                shape: BoxShape.circle,
+    final style = ChatStyle.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            FadeTransition(
+              opacity: _pulseController,
+              child: Container(
+                width: 10.r,
+                height: 10.r,
+                decoration: const BoxDecoration(color: ChatStyle.live, shape: BoxShape.circle),
               ),
             ),
-          ),
-          SizedBox(width: 8.w),
-          Text(
-            _formatDuration(_recordSeconds),
-            style: TextStyle(
-              color: colors.textPrimary,
-              fontWeight: FontWeight.w700,
-              fontSize: 15.sp,
-              fontFeatures: const [FontFeature.tabularFigures()],
+            SizedBox(width: 8.w),
+            Text(
+              _formatDuration(_recordSeconds),
+              style: TextStyle(
+                color: colors.textPrimary,
+                fontSize: 22.sp,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
-          ),
-          SizedBox(width: 10.w),
-          // Live loudness of the last few seconds
-          Expanded(child: _buildLevelBars(_recentLevels(), colors.textSecondary, colors.textSecondary)),
-          SizedBox(width: 8.w),
-          _roundIconButton(
+            SizedBox(width: 16.w),
+            // Live loudness of the last few seconds
+            Expanded(
+              child: SizedBox(
+                height: 32.h,
+                child: CustomPaint(
+                  painter: WaveformPainter(
+                    levels: _recentLevels(),
+                    seed: 0,
+                    progress: 1,
+                    played: colors.textSecondary,
+                    rest: colors.textSecondary,
+                    dot: Colors.transparent,
+                    showDot: false,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: 16.h),
+        _panelButtons(
+          style: style,
+          onDelete: _cancelRecording,
+          middle: _roundIconButton(
             icon: Icons.stop_rounded,
-            color: Colors.red,
-            background: colors.inputBackground,
+            color: ChatStyle.live,
+            background: Colors.transparent,
+            border: ChatStyle.live,
             onTap: _stopToPreview,
             tooltip: 'Stop and listen',
+            size: 54,
           ),
-          SizedBox(width: 8.w),
-          _roundIconButton(
-            icon: Icons.send,
-            color: Colors.white,
-            background: const Color(0xFF0084FE),
-            onTap: _stopAndSendRecording,
-            tooltip: 'Send voice note',
-            size: 44,
-          ),
-        ],
-      ),
+          onSend: _stopAndSendRecording,
+        ),
+      ],
     );
   }
 
-  /// Recorded, not sent yet: listen, then send or delete.
+  /// Recorded, not sent yet (the panel from WhatsApp):
+  ///   0:04          [waveform with progress, tap to seek]
+  ///   [delete]        [play / pause]        [send]
   Widget _buildPreviewBar(dynamic colors) {
+    final style = ChatStyle.of(context);
     final total = _previewDurationMs;
     final progress = total > 0 ? (_previewPosition.inMilliseconds / total).clamp(0.0, 1.0) : 0.0;
-    final shown = _previewPlaying || _previewPosition > Duration.zero
-        ? _previewPosition.inSeconds
-        : _secondsFor(total);
-    final bars = _previewWaveform ?? List<double>.filled(_waveformBars, 0.3);
+    final started = _previewPlaying || _previewPosition > Duration.zero;
+    final shown = started ? _previewPosition.inSeconds : _secondsFor(total);
 
-    return SizedBox(
-      height: 48.h,
-      child: Row(
-        children: [
-          _roundIconButton(
-            icon: Icons.delete,
-            color: Colors.red,
-            background: Colors.red.withValues(alpha: 0.12),
-            onTap: _discardPreview,
-            tooltip: 'Delete recording',
-          ),
-          SizedBox(width: 8.w),
-          _roundIconButton(
-            icon: _previewPlaying ? Icons.pause : Icons.play_arrow,
-            color: AppColors.primary,
-            background: AppColors.primary.withValues(alpha: 0.12),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Text(
+              _formatDuration(shown),
+              style: TextStyle(
+                color: colors.textPrimary,
+                fontSize: 22.sp,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            SizedBox(width: 16.w),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  void seekAt(double dx) => _seekPreview((dx / box.maxWidth).clamp(0.0, 1.0));
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapDown: (d) => seekAt(d.localPosition.dx),
+                    onHorizontalDragUpdate: (d) => seekAt(d.localPosition.dx),
+                    child: SizedBox(
+                      height: 34.h,
+                      child: CustomPaint(
+                        size: Size(box.maxWidth, 34.h),
+                        painter: WaveformPainter(
+                          levels: _previewWaveform,
+                          seed: total,
+                          progress: progress,
+                          played: ChatStyle.brand,
+                          rest: style.waveRest,
+                          dot: ChatStyle.brand,
+                          showDot: started,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: 16.h),
+        _panelButtons(
+          style: style,
+          onDelete: _discardPreview,
+          middle: _roundIconButton(
+            icon: _previewPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            color: ChatStyle.live,
+            background: Colors.transparent,
+            border: ChatStyle.live,
             onTap: _togglePreviewPlay,
             tooltip: _previewPlaying ? 'Pause' : 'Listen',
+            size: 54,
           ),
-          SizedBox(width: 8.w),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) {
-                void seekAt(double dx) => _seekPreview((dx / box.maxWidth).clamp(0.0, 1.0));
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapDown: (d) => seekAt(d.localPosition.dx),
-                  onHorizontalDragUpdate: (d) => seekAt(d.localPosition.dx),
-                  child: SizedBox(
-                    height: 32.h,
-                    child: _buildLevelBars(
-                      bars,
-                      AppColors.primary,
-                      colors.textSecondary.withValues(alpha: 0.35),
-                      progress: progress,
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          SizedBox(width: 8.w),
-          Text(
-            _formatDuration(shown),
-            style: TextStyle(
-              color: colors.textPrimary,
-              fontWeight: FontWeight.w600,
-              fontSize: 13.sp,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          SizedBox(width: 8.w),
-          _roundIconButton(
-            icon: Icons.send,
-            color: Colors.white,
-            background: const Color(0xFF0084FE),
-            onTap: _sendPreview,
-            tooltip: 'Send voice note',
-            size: 44,
-          ),
-        ],
-      ),
+          onSend: _sendPreview,
+        ),
+      ],
+    );
+  }
+
+  /// delete (left) · [middle] · send (right), big and easy to hit
+  Widget _panelButtons({
+    required ChatStyle style,
+    required VoidCallback onDelete,
+    required Widget middle,
+    required VoidCallback onSend,
+  }) {
+    final colors = AppColorScheme.of(context);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        _roundIconButton(
+          icon: Icons.delete_outline_rounded,
+          color: colors.textPrimary,
+          background: Colors.transparent,
+          onTap: onDelete,
+          tooltip: 'Delete recording',
+          size: 54,
+          iconSize: 28,
+        ),
+        middle,
+        _roundIconButton(
+          icon: Icons.send_rounded,
+          color: Colors.white,
+          background: ChatStyle.action,
+          onTap: onSend,
+          tooltip: 'Send voice note',
+          size: 56,
+          iconSize: 24,
+        ),
+      ],
     );
   }
 
   List<double> _recentLevels() {
-    const count = 24;
+    const count = 40;
     if (_levels.length >= count) return _levels.sublist(_levels.length - count);
     return [...List<double>.filled(count - _levels.length, 0.05), ..._levels];
-  }
-
-  /// Bars up to [progress] use [playedColor]; the rest [restColor].
-  Widget _buildLevelBars(List<double> bars, Color playedColor, Color restColor, {double progress = 1.0}) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: List.generate(bars.length, (i) {
-        final played = progress >= 1.0 || (i + 1) / bars.length <= progress;
-        return Container(
-          width: 2.5.w,
-          height: (24.h * bars[i]).clamp(4.h, 24.h),
-          decoration: BoxDecoration(
-            color: played ? playedColor : restColor,
-            borderRadius: BorderRadius.circular(2.r),
-          ),
-        );
-      }),
-    );
   }
 
   Widget _roundIconButton({
@@ -1148,17 +1221,24 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     required VoidCallback onTap,
     required String tooltip,
     double size = 40,
+    double iconSize = 22,
+    Color? border,
   }) {
     return Semantics(
       button: true,
       label: tooltip,
-      child: GestureDetector(
+      child: InkResponse(
         onTap: onTap,
+        radius: (size / 2 + 4).r,
         child: Container(
-          width: size.w,
-          height: size.w,
-          decoration: BoxDecoration(color: background, shape: BoxShape.circle),
-          child: Icon(icon, color: color, size: 20.r),
+          width: size.r,
+          height: size.r,
+          decoration: BoxDecoration(
+            color: background,
+            shape: BoxShape.circle,
+            border: border != null ? Border.all(color: border, width: 2) : null,
+          ),
+          child: Icon(icon, color: color, size: iconSize.r),
         ),
       ),
     );
@@ -1167,7 +1247,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
   /// Mic (or Send when text is present). Same key always.
   Widget _buildMicOrSendButton(dynamic colors) {
     if (_isRecording) {
-      final cancelColor = _isCancelling ? Colors.red : const Color(0xFF0084FE);
+      final cancelColor = _isCancelling ? Colors.red : ChatStyle.action;
       return AnimatedContainer(
         duration: const Duration(milliseconds: 120),
         width: 48.w,
@@ -1205,7 +1285,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
               width: 44.w,
               height: 44.w,
               decoration: const BoxDecoration(
-                color: Color(0xFF0084FE),
+                color: ChatStyle.action,
                 shape: BoxShape.circle,
               ),
               child: Center(
@@ -1229,103 +1309,12 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
         width: 48.w,
         height: 48.w,
         decoration: const BoxDecoration(
-          color: Color(0xFF0084FE),
+          color: ChatStyle.action,
           shape: BoxShape.circle,
         ),
         child: Icon(Icons.mic, color: Colors.white, size: 24.r),
       );
     });
-  }
-
-  Widget _buildEmojiButton(BuildContext context, dynamic colors) {
-    return GestureDetector(
-      onTap: () => _showEmojiPicker(context, colors),
-      child: Container(
-        width: 36.w,
-        height: 36.w,
-        decoration: BoxDecoration(
-          color: colors.inputBackground,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          Icons.emoji_emotions_outlined,
-          color: colors.textSecondary,
-          size: 18.r,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStickerButton(BuildContext context, dynamic colors) {
-    return GestureDetector(
-      onTap: () => _showStickerPicker(context, colors),
-      child: Container(
-        width: 36.w,
-        height: 36.w,
-        decoration: BoxDecoration(
-          color: colors.inputBackground,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          Icons.sticky_note_2_outlined,
-          color: colors.textSecondary,
-          size: 18.r,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAttachButton(BuildContext context, dynamic colors) {
-    return GestureDetector(
-      onTap: () => _pickImage(context),
-      child: Container(
-        width: 36.w,
-        height: 36.w,
-        decoration: BoxDecoration(
-          color: colors.inputBackground,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          Icons.attach_file,
-          color: colors.textSecondary,
-          size: 18.r,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTextField(dynamic colors) {
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.inputBackground,
-        borderRadius: BorderRadius.circular(24.r),
-      ),
-      child: TextField(
-        controller: controller.messageController,
-        style: TextStyle(
-          color: colors.textPrimary,
-          fontSize: 14.sp,
-        ),
-        decoration: InputDecoration(
-          hintText: 'Type a message...',
-          hintStyle: TextStyle(
-            color: colors.textSecondary,
-            fontSize: 14.sp,
-          ),
-          border: InputBorder.none,
-          isDense: true,
-          contentPadding: EdgeInsets.symmetric(
-            horizontal: 14.w,
-            vertical: 10.h,
-          ),
-        ),
-        onSubmitted: (_) {
-          if (!controller.isSending.value && !controller.isCooldown.value) {
-            controller.sendMessage();
-          }
-        },
-      ),
-    );
   }
 
   static const List<String> _commonEmojis = [
@@ -1335,90 +1324,62 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     '😭', '🤗', '😴', '🤯', '🥳', '😇', '🤝', '🙌',
   ];
 
-  void _showEmojiPicker(BuildContext context, dynamic colors) {
+  /// The button inside the message field: emoji (added to the text) and stickers (sent at once) in one sheet.
+  void _showStickerPicker(BuildContext context, dynamic colors) {
+    final style = ChatStyle.of(context);
     showModalBottomSheet(
       context: context,
-      backgroundColor: colors.cardBackground,
+      backgroundColor: style.panel,
+      isScrollControlled: true,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
       ),
       builder: (ctx) {
+        Widget title(String t) => Padding(
+              padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 8.h),
+              child: Text(
+                t,
+                style: TextStyle(color: colors.textSecondary, fontWeight: FontWeight.w600, fontSize: 13.sp),
+              ),
+            );
         return SafeArea(
           child: SizedBox(
-            height: 280.h,
-            child: Column(
-              children: [
-                Padding(
-                  padding: EdgeInsets.all(12.w),
-                  child: Text(
-                    'Emoji',
-                    style: TextStyle(
-                      color: colors.textPrimary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14.sp,
+            height: MediaQuery.sizeOf(ctx).height * 0.5,
+            child: CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Center(
+                    child: Container(
+                      margin: EdgeInsets.only(top: 8.h),
+                      width: 36.w,
+                      height: 4.h,
+                      decoration: BoxDecoration(color: style.line, borderRadius: BorderRadius.circular(2.r)),
                     ),
                   ),
                 ),
-                Expanded(
-                  child: GridView.builder(
-                    padding: EdgeInsets.symmetric(horizontal: 12.w),
+                SliverToBoxAdapter(child: title('Emoji')),
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: 12.w),
+                  sliver: SliverGrid.builder(
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 8,
-                      mainAxisSpacing: 8.h,
-                      crossAxisSpacing: 8.w,
+                      mainAxisSpacing: 4.h,
+                      crossAxisSpacing: 4.w,
                     ),
                     itemCount: _commonEmojis.length,
-                    itemBuilder: (_, i) {
-                      return GestureDetector(
-                        onTap: () {
-                          controller.messageController.text += _commonEmojis[i];
-                          Navigator.pop(ctx);
-                        },
-                        child: Center(
-                          child: Text(
-                            _commonEmojis[i],
-                            style: TextStyle(fontSize: 24.sp),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  void _showStickerPicker(BuildContext context, dynamic colors) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: colors.cardBackground,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: SizedBox(
-            height: 320.h,
-            child: Column(
-              children: [
-                Padding(
-                  padding: EdgeInsets.all(12.w),
-                  child: Text(
-                    'Stickers',
-                    style: TextStyle(
-                      color: colors.textPrimary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14.sp,
+                    itemBuilder: (_, i) => InkResponse(
+                      onTap: () {
+                        controller.messageController.text += _commonEmojis[i];
+                        Navigator.pop(ctx);
+                      },
+                      child: Center(child: Text(_commonEmojis[i], style: TextStyle(fontSize: 24.sp))),
                     ),
                   ),
                 ),
-                Expanded(
-                  child: GridView.builder(
-                    padding: EdgeInsets.symmetric(horizontal: 12.w),
+                SliverToBoxAdapter(child: title('Stickers')),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(12.w, 0, 12.w, 16.h),
+                  sliver: SliverGrid.builder(
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 4,
                       mainAxisSpacing: 10.h,
@@ -1427,22 +1388,19 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                     itemCount: AppAssets.stickers.length,
                     itemBuilder: (_, i) {
                       final sticker = AppAssets.stickers[i];
-                      return GestureDetector(
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          controller.sendMessage(
-                            stickerUrl: '/stickers/${sticker['id']}.svg',
-                          );
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: colors.inputBackground,
-                            borderRadius: BorderRadius.circular(14.r),
-                          ),
-                          padding: EdgeInsets.all(10.w),
-                          child: SvgPicture.asset(
-                            sticker['path']!,
-                            fit: BoxFit.contain,
+                      return Semantics(
+                        button: true,
+                        label: 'Send sticker',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14.r),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            controller.sendMessage(stickerUrl: '/stickers/${sticker['id']}.svg');
+                          },
+                          child: Container(
+                            decoration: BoxDecoration(color: style.field, borderRadius: BorderRadius.circular(14.r)),
+                            padding: EdgeInsets.all(10.w),
+                            child: SvgPicture.asset(sticker['path']!, fit: BoxFit.contain),
                           ),
                         ),
                       );
