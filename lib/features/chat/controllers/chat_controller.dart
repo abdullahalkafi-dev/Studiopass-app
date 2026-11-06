@@ -79,7 +79,13 @@ class ChatController extends GetxController {
   int _filterPage = 1;
   bool _filterHasMore = false;
   final isFilterLoading = false.obs;
+
+  /// The last search / filter request failed (null = fine). The list shows it with a Retry instead of "No matching…".
+  final filterError = RxnString();
   final _filterWorkers = <Worker>[];
+
+  /// Station replies already counted as unread (a socket event can arrive twice)
+  final _countedReplyIds = <String>{};
 
   /// The thread list is built with `reverse: true`: offset 0 is the newest message at the bottom.
   final scrollController = ScrollController();
@@ -356,20 +362,53 @@ class ChatController extends GetxController {
     }
     _updateConversationLastMessage(newMessage);
 
-    // If station replied, decrement unread count on the conversation
+    // A reply from the station: read at once when that chat is on screen, otherwise it is one more unread
     if (newMessage.senderId == 'station') {
-      _decrementUnreadCount(newMessage.conversationId);
+      _onStationReply(newMessage);
     }
   }
 
-  void _decrementUnreadCount(String stationId) {
-    final convIndex = conversations.indexWhere((c) => c.stationId == stationId);
-    if (convIndex != -1 && conversations[convIndex].unreadCount > 0) {
-      conversations[convIndex] = conversations[convIndex].copyWith(
-        unreadCount: conversations[convIndex].unreadCount - 1,
-      );
-      conversations.refresh();
+  void _onStationReply(MessageModel reply) {
+    final stationId = reply.conversationId;
+    if (_screenOpen && activeStationId.value == stationId) {
+      unawaited(markThreadRead(stationId));
+      return;
     }
+    if (!_countedReplyIds.add(reply.id)) return;
+    if (_countedReplyIds.length > 300) _countedReplyIds.remove(_countedReplyIds.first);
+    final i = conversations.indexWhere((c) => c.stationId == stationId);
+    if (i != -1) {
+      conversations[i] = conversations[i].copyWith(unreadCount: conversations[i].unreadCount + 1);
+    }
+  }
+
+  /// The listener opened this chat: tell the server (its replies up to now are read) and clear the badge here.
+  /// If the call fails the badge comes back at the next refresh, and opening the chat again retries.
+  Future<void> markThreadRead(String stationId) async {
+    if (stationId.isEmpty) return;
+    final i = conversations.indexWhere((c) => c.stationId == stationId);
+    if (i != -1 && conversations[i].unreadCount != 0) {
+      conversations[i] = conversations[i].copyWith(unreadCount: 0);
+    }
+    try {
+      await ApiService.post(ApiEndpoints.messageThreadRead(stationId), {});
+      // A list refresh that was answered just before this call finished may have brought the old count back
+      if (_screenOpen && activeStationId.value == stationId) {
+        final j = conversations.indexWhere((c) => c.stationId == stationId);
+        if (j != -1 && conversations[j].unreadCount != 0) {
+          conversations[j] = conversations[j].copyWith(unreadCount: 0);
+        }
+      }
+    } catch (e) {
+      debugPrint('Could not mark the chat as read: $e');
+    }
+  }
+
+  /// The listener followed / unfollowed a station: the chat list's Favourites follows at once
+  void setFollowed(String stationId, bool following) {
+    final i = conversations.indexWhere((c) => c.stationId == stationId);
+    if (i == -1 || conversations[i].isFavourite == following) return;
+    conversations[i] = conversations[i].copyWith(isFavourite: following);
   }
 
   List<ConversationModel> getConversationsForTab(int tabIndex) {
@@ -506,6 +545,7 @@ class ChatController extends GetxController {
     _filterDebounce?.cancel();
     if (!isServerFilterActive) {
       _filterRequestId++; // forget any answer still on its way
+      filterError.value = null;
       isFilterLoading.value = false;
       isLoadingMoreConversations.value = false;
       return;
@@ -520,8 +560,18 @@ class ChatController extends GetxController {
   void _mergeConversations(List<ConversationModel> found) {
     var changed = false;
     for (final c in found) {
-      if (conversations.indexWhere((x) => x.stationId == c.stationId) == -1) {
+      final i = conversations.indexWhere((x) => x.stationId == c.stationId);
+      if (i == -1) {
         conversations.add(c);
+        changed = true;
+      } else {
+        // The server's answer is newer than what we hold (followed since, new replies, new name): show it.
+        // Only a last message we sent ourselves a moment ago may be newer than the server's copy.
+        final local = conversations[i];
+        final merged = local.lastMessageTime.isAfter(c.lastMessageTime)
+            ? c.copyWith(lastMessage: local.lastMessage, lastMessageTime: local.lastMessageTime)
+            : c;
+        conversations[i] = merged;
         changed = true;
       }
     }
@@ -542,6 +592,7 @@ class ChatController extends GetxController {
       _filterPage++;
     }
     final requestId = ++_filterRequestId;
+    filterError.value = null;
     isFilterLoading.value = true;
     if (!reset) isLoadingMoreConversations.value = true;
     try {
@@ -559,6 +610,7 @@ class ChatController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error searching conversations: $e');
+      if (requestId == _filterRequestId) filterError.value = ApiService.friendlyError(e);
       // A failed "next page" is tried again on the next scroll
       if (!reset && requestId == _filterRequestId) _filterPage--;
     } finally {
@@ -568,6 +620,9 @@ class ChatController extends GetxController {
       }
     }
   }
+
+  /// "Try again" after a failed search / filter
+  Future<void> retryFilter() => _fetchFilterPage(reset: true);
 
   Future<void> loadMoreConversations() async {
     if (isServerFilterActive) {
@@ -834,6 +889,7 @@ class ChatController extends GetxController {
   Future<void> onChatScreenOpened(String stationId) async {
     if (stationId.isEmpty) return;
     _screenOpen = true;
+    unawaited(markThreadRead(stationId));
 
     if (activeStationId.value == stationId) {
       // Prepared already. Coming back to a chat that was left: the room and the show tracking were released.
@@ -953,6 +1009,10 @@ class ChatController extends GetxController {
 
     /// Text that belongs to this send (a photo caption). The typed draft is not used then.
     String? textOverride,
+
+    /// The chat this send belongs to. Defaults to the open chat. A voice note or photo passes the chat it was made
+    /// in: the listener may have opened another chat while it was uploading, and it must still reach the first one.
+    String? stationId,
   }) async {
     // Only a plain text send takes (and empties) the typed draft. A sticker, photo or voice note never carries it
     // away: the draft stays in the box for the listener to send, or not.
@@ -965,6 +1025,8 @@ class ChatController extends GetxController {
     final text = (retryText ?? textOverride ?? (usesDraft ? messageController.text : '')).trim();
     final hasPendingVoice = pendingId != null;
     final isRetry = retryOfId != null;
+    final targetStationId = stationId ?? activeStationId.value;
+    final inOpenChat = targetStationId == activeStationId.value;
 
     if (!hasPendingVoice &&
         !isRetry &&
@@ -975,14 +1037,15 @@ class ChatController extends GetxController {
       return SendOutcome.blocked;
     }
     // A chat that was never prepared would post to station "": never send into the void
-    if (activeStationId.value.isEmpty) {
+    if (targetStationId.isEmpty) {
       Get.snackbar('Chat not ready', 'Please close this chat and open it again.');
       return SendOutcome.blocked;
     }
     // The cooldown only stops double taps on the send button; a voice note that already uploaded must not wait for it
     if (!hasPendingVoice && (isSending.value || isCooldown.value)) return SendOutcome.blocked;
 
-    if (!_showAllowsMessaging) {
+    // The live-show state we hold belongs to the open chat; for another chat the server decides
+    if (inOpenChat && !_showAllowsMessaging) {
       Get.snackbar(
         'Show Offline',
         'Messaging is only available during live shows.',
@@ -1016,7 +1079,7 @@ class ChatController extends GetxController {
     } else if (!hasPendingVoice) {
       final optimisticMessage = MessageModel(
         id: tempId,
-        conversationId: activeStationId.value,
+        conversationId: targetStationId,
         senderId: 'user',
         text: text.isNotEmpty ? text : null,
         imageUrl: imageUrl,
@@ -1029,10 +1092,10 @@ class ChatController extends GetxController {
         isUploading: false,
       );
 
-      messages.add(optimisticMessage);
+      if (inOpenChat) messages.add(optimisticMessage);
       _pendingSendIds.add(tempId);
       _updateConversationLastMessage(optimisticMessage);
-      scrollToBottom(animated: true);
+      if (inOpenChat) scrollToBottom(animated: true);
     } else {
       _pendingSendIds.add(tempId);
     }
@@ -1043,13 +1106,13 @@ class ChatController extends GetxController {
     }
     if (usesDraft) {
       messageController.clear();
-      _drafts.remove(activeStationId.value);
+      _drafts.remove(targetStationId);
     }
 
     var outcome = SendOutcome.failed;
     try {
       final body = <String, dynamic>{
-        'stationId': activeStationId.value,
+        'stationId': targetStationId,
       };
       if (text.isNotEmpty) body['content'] = text;
       if (imageUrl != null) body['imageUrl'] = imageUrl;
@@ -1080,10 +1143,12 @@ class ChatController extends GetxController {
           }
           // Register real id so socket echo (if it arrives later) is ignored
           _pendingSendIds.add(newMessage.id);
-          final tempIdx = messages.indexWhere((m) => m.id == tempId);
+          // Another chat may be open by now: its list must not get this message
+          final stillOpen = activeStationId.value == targetStationId;
+          final tempIdx = stillOpen ? messages.indexWhere((m) => m.id == tempId) : -1;
           if (tempIdx != -1) {
             messages[tempIdx] = newMessage;
-          } else {
+          } else if (stillOpen) {
             final alreadyExists = messages.any((m) => m.id == newMessage.id);
             if (!alreadyExists) {
               messages.add(newMessage);
@@ -1126,7 +1191,13 @@ class ChatController extends GetxController {
       } else {
         userMessage = 'Failed to send message. Tap the message to try again.';
       }
-      Get.snackbar('Error', userMessage);
+      if (activeStationId.value != targetStationId) {
+        // The bubble is in a chat that is not on screen: say which one
+        final name = conversations.firstWhereOrNull((c) => c.stationId == targetStationId)?.stationName ?? 'that station';
+        Get.snackbar('Not sent', 'Your message to $name was not sent. Open that chat and send it again.');
+      } else {
+        Get.snackbar('Error', userMessage);
+      }
     } finally {
       if (!hasPendingVoice) {
         isSending.value = false;
@@ -1210,9 +1281,10 @@ class ChatController extends GetxController {
     }
 
     final tempId = 'temp_vn_${DateTime.now().millisecondsSinceEpoch}';
+    final stationId = activeStationId.value; // the chat this note was recorded in: it stays attached to the upload
     final pending = MessageModel(
       id: tempId,
-      conversationId: activeStationId.value,
+      conversationId: stationId,
       senderId: 'user',
       mediaType: 'audio',
       audioDuration: durationSeconds,
@@ -1227,7 +1299,7 @@ class ChatController extends GetxController {
     _updateConversationLastMessage(pending);
     scrollToBottom(animated: true);
 
-    await _uploadAndSendVoice(tempId, file, durationSeconds, waveform);
+    await _uploadAndSendVoice(tempId, file, durationSeconds, waveform, stationId);
   }
 
   void _deleteLocalFile(String? path) {
@@ -1238,13 +1310,20 @@ class ChatController extends GetxController {
     } catch (_) {}
   }
 
-  Future<void> _uploadAndSendVoice(String tempId, File file, int durationSeconds, List<double>? waveform) async {
+  Future<void> _uploadAndSendVoice(
+    String tempId,
+    File file,
+    int durationSeconds,
+    List<double>? waveform,
+    String stationId,
+  ) async {
     try {
       final audioUrl = await uploadAudio(file);
       if (audioUrl == null) {
         // uploadAudio already told the user why
         _pendingSendIds.remove(tempId);
         _failBubble(tempId);
+        _tellIfNotOpen(stationId, 'voice note');
         return;
       }
       final outcome = await sendMessage(
@@ -1252,6 +1331,7 @@ class ChatController extends GetxController {
         audioDuration: durationSeconds,
         waveform: waveform,
         pendingId: tempId,
+        stationId: stationId,
       );
       // Blocked (show ended / no credits / chat not ready) or failed: never leave the bubble spinning
       if (outcome != SendOutcome.sent) {
@@ -1264,6 +1344,13 @@ class ChatController extends GetxController {
       _failBubble(tempId);
       Get.snackbar('Error', 'Could not send voice note. Tap it to try again.');
     }
+  }
+
+  /// A background upload failed and its bubble is in a chat that is not on screen: say so (it cannot be retried from here)
+  void _tellIfNotOpen(String stationId, String what) {
+    if (activeStationId.value == stationId) return;
+    final name = conversations.firstWhereOrNull((c) => c.stationId == stationId)?.stationName ?? 'that station';
+    Get.snackbar('Not sent', 'Your $what to $name was not sent. Open that chat and send it again.');
   }
 
   /// Tap on a failed bubble: send it again (same id, so a send that actually arrived is not duplicated).
@@ -1282,7 +1369,7 @@ class ChatController extends GetxController {
       }
       messages[idx] = failed.copyWith(isFailed: false, isUploading: true);
       _pendingSendIds.add(failed.id);
-      await _uploadAndSendVoice(failed.id, file, failed.audioDuration ?? 0, failed.waveform);
+      await _uploadAndSendVoice(failed.id, file, failed.audioDuration ?? 0, failed.waveform, failed.conversationId);
       return;
     }
 

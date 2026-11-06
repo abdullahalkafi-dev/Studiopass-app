@@ -289,7 +289,8 @@ class RefreshingBar extends StatelessWidget {
 /// "Couldn't refresh" strip: shown instead of an error screen when data is already on screen.
 class StaleStrip extends StatelessWidget {
   final VoidCallback? onRetry;
-  const StaleStrip({super.key, this.onRetry});
+  final String message;
+  const StaleStrip({super.key, this.onRetry, this.message = "Couldn't refresh. Showing saved data."});
 
   @override
   Widget build(BuildContext context) {
@@ -304,7 +305,7 @@ class StaleStrip extends StatelessWidget {
           SizedBox(width: 8.w),
           Expanded(
             child: Text(
-              "Couldn't refresh. Showing saved data.",
+              message,
               style: TextStyle(color: colors.textSecondary, fontSize: 12.sp),
             ),
           ),

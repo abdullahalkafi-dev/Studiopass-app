@@ -527,6 +527,8 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
 
   void _showImagePreviewModal(File file) {
     final captionController = TextEditingController();
+    // The photo belongs to this chat even if another one is opened while it uploads
+    final photoStationId = controller.activeStationId.value;
     final isUploading = false.obs;
 
     Get.bottomSheet(
@@ -632,7 +634,11 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                                   final imageUrl = await controller.uploadImage(file);
                                   if (imageUrl != null) {
                                     final caption = captionController.text.trim();
-                                    await controller.sendMessage(imageUrl: imageUrl, textOverride: caption);
+                                    await controller.sendMessage(
+                                      imageUrl: imageUrl,
+                                      textOverride: caption,
+                                      stationId: photoStationId,
+                                    );
                                     Get.back();
                                   }
                                 } finally {
@@ -1146,7 +1152,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                     slider: true,
                     label: 'Recording position',
                     value: '$shown of ${_secondsFor(total)} seconds',
-                    increasedValue: '${shown + 5} seconds',
+                    increasedValue: '${shown + 5 > _secondsFor(total) ? _secondsFor(total) : shown + 5} seconds',
                     decreasedValue: '${shown >= 5 ? shown - 5 : 0} seconds',
                     onIncrease: () => _seekPreviewBy(5000),
                     onDecrease: () => _seekPreviewBy(-5000),

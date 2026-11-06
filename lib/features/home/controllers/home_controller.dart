@@ -7,6 +7,7 @@ import 'package:studiopass/core/services/app_resync.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
 import 'package:studiopass/core/models/station_model.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
+import 'package:studiopass/features/chat/controllers/chat_controller.dart';
 
 class HomeController extends GetxController {
   var selectedCategoryIndex = 0.obs;
@@ -162,6 +163,10 @@ class HomeController extends GetxController {
           followersCount: data['followersCount'],
         );
         _updateStationInLists(stationId, confirmedStation);
+        // The chat list's Favourites tab shows followed stations: keep it in step
+        if (data['following'] is bool && Get.isRegistered<ChatController>()) {
+          Get.find<ChatController>().setFollowed(stationId, data['following'] as bool);
+        }
       }
     } catch (e) {
       debugPrint("Error toggling follow: $e");

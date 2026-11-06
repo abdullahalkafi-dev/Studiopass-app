@@ -176,7 +176,16 @@ class ChatListScreen extends GetView<ChatController> {
           title: emptyMessage,
           subtitle: 'Open a station and send your first message to start a conversation.',
         ),
-        content: RefreshIndicator(
+        content: Column(
+          children: [
+            // The search failed but some rows are shown (the ones already loaded): say the list may be incomplete
+            if (filtered.isNotEmpty && controller.filterError.value != null && controller.isServerFilterActive)
+              StaleStrip(
+                message: "Couldn't search all conversations. Showing what is loaded.",
+                onRetry: controller.retryFilter,
+              ),
+            Expanded(
+              child: RefreshIndicator(
           onRefresh: () => controller.refreshConversations(),
           color: AppColors.primary,
           child: filtered.isEmpty
@@ -184,22 +193,29 @@ class ChatListScreen extends GetView<ChatController> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
                     SizedBox(height: 160.h),
-                    Center(
-                      // The server is still looking through all conversations: do not claim there is nothing yet
-                      child: controller.isFilterLoading.value
-                          ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(
-                              emptyMessage,
-                              style: TextStyle(
-                                color: colors.textSecondary,
-                                fontSize: 16.sp,
+                    // A failed search must not look like "nothing found": say it failed, with a retry
+                    if (controller.filterError.value != null && controller.isServerFilterActive)
+                      ErrorState(
+                        message: "Couldn't search your conversations. Check your connection and try again.",
+                        onRetry: controller.retryFilter,
+                      )
+                    else
+                      Center(
+                        // The server is still looking through all conversations: do not claim there is nothing yet
+                        child: controller.isFilterLoading.value
+                            ? const SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Text(
+                                emptyMessage,
+                                style: TextStyle(
+                                  color: colors.textSecondary,
+                                  fontSize: 16.sp,
+                                ),
                               ),
-                            ),
-                    ),
+                      ),
                   ],
                 )
               : NotificationListener<ScrollNotification>(
@@ -244,6 +260,9 @@ class ChatListScreen extends GetView<ChatController> {
                     },
                   ),
                 ),
+              ),
+            ),
+          ],
         ),
       );
     });

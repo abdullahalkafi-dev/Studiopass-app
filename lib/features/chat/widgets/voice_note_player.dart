@@ -258,7 +258,9 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
                       slider: true,
                       label: 'Voice note position',
                       value: '${_formatDuration(_position)} of ${_formatDuration(_duration)}',
-                      increasedValue: _formatDuration(_position + const Duration(seconds: 5)),
+                      increasedValue: _formatDuration(
+                        _position + const Duration(seconds: 5) > _duration ? _duration : _position + const Duration(seconds: 5),
+                      ),
                       decreasedValue: _formatDuration(
                         _position > const Duration(seconds: 5) ? _position - const Duration(seconds: 5) : Duration.zero,
                       ),

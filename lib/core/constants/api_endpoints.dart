@@ -33,6 +33,9 @@ class ApiEndpoints {
   static const String messageReply = '/message/reply';
   static const String messageThread = '/message/thread';
   static const String messageThreads = '/message/threads';
+
+  /// POST: the listener opened this chat (its unread badge goes away)
+  static String messageThreadRead(String stationId) => '/message/threads/$stationId/read';
   static const String messageUploadImage = '/message/upload-image';
   static const String messageUploadAudio = '/message/upload-audio';
   static String messageEdit(String id) => '/message/$id/edit';

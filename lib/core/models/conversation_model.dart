@@ -66,7 +66,8 @@ class ConversationModel {
           : (json['createdAt'] != null
               ? DateTime.parse(json['createdAt'])
               : DateTime.now()),
-      unreadCount: json['unreadCount'] ?? json['unrepliedCount'] ?? 0,
+      // Replies from the station that the listener has not seen yet (not "my messages still waiting for an answer")
+      unreadCount: json['unreadCount'] ?? 0,
       isFavourite: json['isFavourite'] ?? json['isFollowed'] ?? false,
       showName: json['showName'],
       msisdn: json['msisdn'],
