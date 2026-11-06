@@ -531,9 +531,15 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     final photoStationId = controller.activeStationId.value;
     final isUploading = false.obs;
 
+    // Cannot be swiped or tapped away, and Back / X are off while uploading: the Get.back() after the upload
+    // therefore always closes THIS sheet and never another screen
     Get.bottomSheet(
       isScrollControlled: true,
-      Container(
+      isDismissible: false,
+      enableDrag: false,
+      Obx(() => PopScope(
+        canPop: !isUploading.value,
+        child: Container(
         height: 0.85.sh,
         decoration: BoxDecoration(
           color: Theme.of(context).scaffoldBackgroundColor,
@@ -550,7 +556,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                   children: [
                     IconButton(
                       icon: const Icon(Icons.close),
-                      onPressed: () => Get.back(),
+                      onPressed: isUploading.value ? null : () => Get.back(),
                     ),
                     Text(
                       'Preview Photo',
@@ -679,6 +685,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
           ),
         ),
       ),
+      )),
     );
   }
 

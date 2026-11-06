@@ -31,7 +31,7 @@ enum SendOutcome {
   failed,
 }
 
-class ChatController extends GetxController {
+class ChatController extends GetxController with WidgetsBindingObserver {
   var conversations = <ConversationModel>[].obs;
   var messages = <MessageModel>[].obs;
 
@@ -107,6 +107,36 @@ class ChatController extends GetxController {
   /// The chat screen is on screen (room joined, show tracked). False after the user left it.
   bool _screenOpen = false;
 
+  /// The app is in front (not locked, not in the background)
+  bool _appResumed = true;
+
+  /// Another page (station profile, call screen) is on top of the chat
+  bool _chatCovered = false;
+
+  /// Chats whose "mark as read" did not reach the server; retried when the chat is seen again or the network returns
+  final _readPending = <String>{};
+
+  /// The listener can actually see the open chat right now
+  bool get _chatVisible => _screenOpen && _appResumed && !_chatCovered;
+
+  /// Called by the chat screen around pages opened on top of it
+  void setChatCovered(bool covered) {
+    _chatCovered = covered;
+    if (!covered) _markOpenChatReadIfVisible();
+  }
+
+  void _markOpenChatReadIfVisible() {
+    if (_chatVisible && activeStationId.value.isNotEmpty) {
+      unawaited(markThreadRead(activeStationId.value));
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appResumed = state == AppLifecycleState.resumed;
+    if (_appResumed) _markOpenChatReadIfVisible();
+  }
+
   /// Newest-first paging of the open thread: page 1 is the newest 50 messages.
   int _threadPage = 1;
 
@@ -138,6 +168,7 @@ class ChatController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    WidgetsBinding.instance.addObserver(this);
     pageController = PageController(initialPage: selectedTab.value);
     scrollController.addListener(_onScroll);
     _connectSocket();
@@ -168,6 +199,10 @@ class ChatController extends GetxController {
 
   /// Fetch what may have been missed. The list keeps its content while this runs.
   void _resync() {
+    for (final id in _readPending.toList()) {
+      if (id == activeStationId.value && !_chatVisible) continue;
+      unawaited(markThreadRead(id));
+    }
     fetchCreditBalance();
     refreshConversations();
     if (_screenOpen && activeStationId.value.isNotEmpty && activeMsisdn.value.isNotEmpty) {
@@ -200,6 +235,7 @@ class ChatController extends GetxController {
 
   @override
   void onClose() {
+    WidgetsBinding.instance.removeObserver(this);
     _socketSubscription?.cancel();
     _resyncSub?.cancel();
     _showWorker?.dispose();
@@ -370,7 +406,7 @@ class ChatController extends GetxController {
 
   void _onStationReply(MessageModel reply) {
     final stationId = reply.conversationId;
-    if (_screenOpen && activeStationId.value == stationId) {
+    if (_chatVisible && activeStationId.value == stationId) {
       unawaited(markThreadRead(stationId));
       return;
     }
@@ -391,15 +427,23 @@ class ChatController extends GetxController {
       conversations[i] = conversations[i].copyWith(unreadCount: 0);
     }
     try {
-      await ApiService.post(ApiEndpoints.messageThreadRead(stationId), {});
+      final response = await ApiService.post(ApiEndpoints.messageThreadRead(stationId), {});
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        // The server did not take it: remember, and try again when the chat is seen again or the network returns
+        _readPending.add(stationId);
+        debugPrint('Mark as read refused: HTTP ${response.statusCode}');
+        return;
+      }
+      _readPending.remove(stationId);
       // A list refresh that was answered just before this call finished may have brought the old count back
-      if (_screenOpen && activeStationId.value == stationId) {
+      if (_chatVisible && activeStationId.value == stationId) {
         final j = conversations.indexWhere((c) => c.stationId == stationId);
         if (j != -1 && conversations[j].unreadCount != 0) {
           conversations[j] = conversations[j].copyWith(unreadCount: 0);
         }
       }
     } catch (e) {
+      _readPending.add(stationId);
       debugPrint('Could not mark the chat as read: $e');
     }
   }
@@ -889,7 +933,8 @@ class ChatController extends GetxController {
   Future<void> onChatScreenOpened(String stationId) async {
     if (stationId.isEmpty) return;
     _screenOpen = true;
-    unawaited(markThreadRead(stationId));
+    _chatCovered = false;
+    _markReadOnOpen(stationId);
 
     if (activeStationId.value == stationId) {
       // Prepared already. Coming back to a chat that was left: the room and the show tracking were released.
@@ -908,6 +953,10 @@ class ChatController extends GetxController {
     }
 
     await _openStationById(stationId);
+  }
+
+  void _markReadOnOpen(String stationId) {
+    if (_appResumed) unawaited(markThreadRead(stationId));
   }
 
   /// The chat screen was left: stop listening to that station (battery, data), keep the data for the call bar.

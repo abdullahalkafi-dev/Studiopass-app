@@ -278,7 +278,10 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       CustomProgressDialog.hide();
       if (!mounted) return;
       if (station != null) {
-        Get.toNamed('/station/$stationId', arguments: station);
+        // Replies that arrive while the profile covers the chat are not read yet
+        controller.setChatCovered(true);
+        await Get.toNamed('/station/$stationId', arguments: station);
+        controller.setChatCovered(false);
       } else {
         Get.snackbar('Station', 'Could not open the station profile. Check your connection and try again.');
       }
@@ -325,7 +328,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     CustomProgressDialog.hide();
 
     if (isQueued) {
-      Get.toNamed(AppRoutes.call);
+      controller.setChatCovered(true);
+      await Get.toNamed(AppRoutes.call);
+      controller.setChatCovered(false);
     }
   }
 
