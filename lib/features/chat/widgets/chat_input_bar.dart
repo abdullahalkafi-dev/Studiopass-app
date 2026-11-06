@@ -380,6 +380,13 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     } catch (_) {}
   }
 
+  /// Screen-reader seeking: jump [deltaMs] forward / back inside the recording
+  void _seekPreviewBy(int deltaMs) {
+    if (_previewDurationMs <= 0) return;
+    final target = (_previewPosition.inMilliseconds + deltaMs).clamp(0, _previewDurationMs);
+    _seekPreview(target / _previewDurationMs);
+  }
+
   void _disposePreviewPlayer() {
     for (final s in _previewSubs) {
       s.cancel();
@@ -612,7 +619,11 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                     ),
                     SizedBox(width: 10.w),
                     Obx(() {
-                      return GestureDetector(
+                      return Semantics(
+                        button: true,
+                        enabled: !isUploading.value,
+                        label: 'Send photo',
+                        child: GestureDetector(
                         onTap: isUploading.value
                             ? null
                             : () async {
@@ -621,10 +632,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                                   final imageUrl = await controller.uploadImage(file);
                                   if (imageUrl != null) {
                                     final caption = captionController.text.trim();
-                                    if (caption.isNotEmpty) {
-                                      controller.messageController.text = caption;
-                                    }
-                                    await controller.sendMessage(imageUrl: imageUrl);
+                                    await controller.sendMessage(imageUrl: imageUrl, textOverride: caption);
                                     Get.back();
                                   }
                                 } finally {
@@ -654,6 +662,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                                     size: 20.r,
                                   ),
                           ),
+                        ),
                         ),
                       );
                     }),
@@ -706,16 +715,17 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     final lockProgress = (_dragY.abs() / _lockThreshold).clamp(0.0, 1.0);
     final cancelProgress = (_dragX.abs() / _cancelThreshold).clamp(0.0, 1.0);
 
-    return SizedBox(
-      height: 52.h,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: 52.h),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          // Left: normal input OR recording HUD (never owns the mic gesture)
-          Positioned.fill(
-            right: 56.w,
+          // Left: normal input OR recording HUD (never owns the mic gesture). It is the only child that is not
+          // positioned, so it sizes the stack: a long, multi-line message makes the composer taller.
+          Padding(
+            padding: EdgeInsets.only(right: 56.w),
             child: _isRecording
-                ? _buildRecordingHud(colors, cancelProgress)
+                ? SizedBox(height: 52.h, child: _buildRecordingHud(colors, cancelProgress))
                 : _buildInputContent(colors),
           ),
 
@@ -901,6 +911,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
   Widget _buildInputContent(dynamic colors) {
     final style = ChatStyle.of(context);
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         _plainIconButton(
           icon: Icons.add_rounded,
@@ -911,7 +922,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
         ),
         Expanded(
           child: Container(
-            height: 44.h,
+            constraints: BoxConstraints(minHeight: 44.h),
             padding: EdgeInsets.only(left: 14.w, right: 2.w),
             decoration: BoxDecoration(
               color: style.field,
@@ -919,12 +930,18 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
               border: Border.all(color: style.pillBorder),
             ),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
                   child: TextField(
                     controller: controller.messageController,
                     style: TextStyle(color: colors.textPrimary, fontSize: 15.sp),
                     textCapitalization: TextCapitalization.sentences,
+                    // Grows up to 5 lines, then scrolls. The keyboard's Enter key adds a line; sending is the Send button.
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    minLines: 1,
+                    maxLines: 5,
                     decoration: InputDecoration(
                       hintText: 'Message',
                       hintStyle: TextStyle(color: colors.textSecondary, fontSize: 15.sp),
@@ -932,11 +949,6 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                       isDense: true,
                       contentPadding: EdgeInsets.symmetric(vertical: 10.h),
                     ),
-                    onSubmitted: (_) {
-                      if (!controller.isSending.value && !controller.isCooldown.value) {
-                        controller.sendMessage();
-                      }
-                    },
                   ),
                 ),
                 _plainIconButton(
@@ -1130,7 +1142,15 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
               child: LayoutBuilder(
                 builder: (context, box) {
                   void seekAt(double dx) => _seekPreview((dx / box.maxWidth).clamp(0.0, 1.0));
-                  return GestureDetector(
+                  return Semantics(
+                    slider: true,
+                    label: 'Recording position',
+                    value: '$shown of ${_secondsFor(total)} seconds',
+                    increasedValue: '${shown + 5} seconds',
+                    decreasedValue: '${shown >= 5 ? shown - 5 : 0} seconds',
+                    onIncrease: () => _seekPreviewBy(5000),
+                    onDecrease: () => _seekPreviewBy(-5000),
+                    child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTapDown: (d) => seekAt(d.localPosition.dx),
                     onHorizontalDragUpdate: (d) => seekAt(d.localPosition.dx),
@@ -1148,6 +1168,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                           showDot: started,
                         ),
                       ),
+                    ),
                     ),
                   );
                 },
@@ -1278,7 +1299,11 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
         return AnimatedOpacity(
           duration: const Duration(milliseconds: 200),
           opacity: isBusy ? 0.55 : 1.0,
-          child: GestureDetector(
+          child: Semantics(
+            button: true,
+            enabled: !isBusy,
+            label: 'Send message',
+            child: GestureDetector(
             key: const ValueKey('chat_action_send'),
             onTap: isBusy ? null : () => controller.sendMessage(),
             child: Container(
@@ -1302,17 +1327,23 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
               ),
             ),
           ),
+          ),
         );
       }
 
-      return Container(
-        width: 48.w,
-        height: 48.w,
-        decoration: const BoxDecoration(
-          color: ChatStyle.action,
-          shape: BoxShape.circle,
+      return Semantics(
+        button: true,
+        label: 'Record a voice note',
+        hint: 'Press and hold to record. Slide left to cancel, up to lock.',
+        child: Container(
+          width: 48.w,
+          height: 48.w,
+          decoration: const BoxDecoration(
+            color: ChatStyle.action,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(Icons.mic, color: Colors.white, size: 24.r),
         ),
-        child: Icon(Icons.mic, color: Colors.white, size: 24.r),
       );
     });
   }
@@ -1324,7 +1355,55 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     '😭', '🤗', '😴', '🤯', '🥳', '😇', '🤝', '🙌',
   ];
 
-  /// The button inside the message field: emoji (added to the text) and stickers (sent at once) in one sheet.
+  /// Shows the chosen sticker large and sends it only after "Send". It costs 1 credit and never takes the typed
+  /// message with it (that stays in the box).
+  Future<void> _confirmSticker(String assetPath, String id) async {
+    final colors = AppColorScheme.of(context);
+    final style = ChatStyle.of(context);
+    final hasDraft = controller.messageController.text.trim().isNotEmpty;
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: style.panel,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20.r)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 150.r,
+              height: 150.r,
+              child: SvgPicture.asset(assetPath, fit: BoxFit.contain, semanticsLabel: 'Sticker preview'),
+            ),
+            SizedBox(height: 12.h),
+            Text(
+              'Send this sticker?',
+              style: TextStyle(color: colors.textPrimary, fontSize: 16.sp, fontWeight: FontWeight.w600),
+            ),
+            SizedBox(height: 4.h),
+            Text(
+              hasDraft ? 'It uses 1 credit. Your typed message stays in the box.' : 'It uses 1 credit.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: colors.textSecondary, fontSize: 13.sp),
+            ),
+          ],
+        ),
+        actionsAlignment: MainAxisAlignment.spaceEvenly,
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: ChatStyle.action),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Send'),
+          ),
+        ],
+      ),
+    );
+    if (send == true && mounted) {
+      controller.sendMessage(stickerUrl: '/stickers/$id.svg');
+    }
+  }
+
+  /// The button inside the message field: emoji (added to the text) and stickers (previewed, then sent) in one sheet.
   void _showStickerPicker(BuildContext context, dynamic colors) {
     final style = ChatStyle.of(context);
     showModalBottomSheet(
@@ -1395,7 +1474,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                           borderRadius: BorderRadius.circular(14.r),
                           onTap: () {
                             Navigator.pop(ctx);
-                            controller.sendMessage(stickerUrl: '/stickers/${sticker['id']}.svg');
+                            _confirmSticker(sticker['path']!, sticker['id']!);
                           },
                           child: Container(
                             decoration: BoxDecoration(color: style.field, borderRadius: BorderRadius.circular(14.r)),

@@ -4,6 +4,7 @@ import 'package:studiopass/core/models/conversation_model.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
+import '../utils/chat_timeline.dart';
 
 class ChatListItem extends StatelessWidget {
   final ConversationModel conversation;
@@ -123,12 +124,10 @@ class ChatListItem extends StatelessWidget {
     final localTime = time.toLocal();
     final now = DateTime.now();
     final diff = now.difference(localTime);
+    if (diff.inMinutes < 1) return 'Just now';
     if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
     if (diff.inHours < 24) return '${diff.inHours}h ago';
-    final h = localTime.hour;
-    final m = localTime.minute.toString().padLeft(2, '0');
-    final period = h >= 12 ? 'PM' : 'AM';
-    final h12 = h == 0 ? 12 : (h > 12 ? h - 12 : h);
-    return '$h12:$m $period';
+    // Older: Yesterday, the weekday (this week), or the date: never a bare clock time
+    return chatDayLabel(localTime, now);
   }
 }

@@ -69,6 +69,18 @@ class ChatController extends GetxController {
   final messageController = TextEditingController();
   final searchController = TextEditingController();
 
+  /// What the listener typed but did not send, per station. The single text box belongs to whichever chat is
+  /// open; switching chats parks its text here and brings back the other chat's draft (or an empty box).
+  final _drafts = <String, String>{};
+
+  /// Search / Unread / Favourites run on the server over ALL conversations (the app only holds 20 at a time)
+  Timer? _filterDebounce;
+  int _filterRequestId = 0;
+  int _filterPage = 1;
+  bool _filterHasMore = false;
+  final isFilterLoading = false.obs;
+  final _filterWorkers = <Worker>[];
+
   /// The thread list is built with `reverse: true`: offset 0 is the newest message at the bottom.
   final scrollController = ScrollController();
   StreamSubscription? _socketSubscription;
@@ -141,6 +153,11 @@ class ChatController extends GetxController {
 
     // Network or socket came back, or the app returned from the background: catch up
     _resyncSub = AppResync.stream.listen((_) => _resync());
+
+    // A new search text or another tab (All / Unread / Favourites): look in the full list on the server
+    _filterWorkers
+      ..add(ever(searchQuery, (_) => _onFilterChanged()))
+      ..add(ever(selectedTab, (_) => _onFilterChanged()));
   }
 
   /// Fetch what may have been missed. The list keeps its content while this runs.
@@ -181,6 +198,10 @@ class ChatController extends GetxController {
     _resyncSub?.cancel();
     _showWorker?.dispose();
     _tabWorker?.dispose();
+    for (final w in _filterWorkers) {
+      w.dispose();
+    }
+    _filterDebounce?.cancel();
     _listRefreshDebounce?.cancel();
     ShowService.to.stopTracking();
     // Leave station room but keep socket alive for real-time messages
@@ -448,8 +469,10 @@ class ChatController extends GetxController {
               .toList();
           if (isFirstPage) {
             conversations.value = newConversations;
+            // The refresh dropped older matches found by a search / filter: ask the server for them again
+            if (isServerFilterActive) unawaited(_fetchFilterPage(reset: true));
           } else {
-            conversations.addAll(newConversations);
+            _mergeConversations(newConversations);
           }
           hasMore.value = newConversations.length >= 20;
         }
@@ -468,7 +491,89 @@ class ChatController extends GetxController {
     }
   }
 
+  // ─── Search / Unread / Favourites over the full list ───────────────────────
+
+  /// A search text is typed, or the Unread / Favourites tab is open
+  bool get isServerFilterActive => searchQuery.value.trim().isNotEmpty || selectedTab.value != 0;
+
+  String? get _serverFilterName => selectedTab.value == 1
+      ? 'unread'
+      : selectedTab.value == 2
+          ? 'favourite'
+          : null;
+
+  void _onFilterChanged() {
+    _filterDebounce?.cancel();
+    if (!isServerFilterActive) {
+      _filterRequestId++; // forget any answer still on its way
+      isFilterLoading.value = false;
+      isLoadingMoreConversations.value = false;
+      return;
+    }
+    // Typing: wait for a pause. A tab change asks at once.
+    final wait = searchQuery.value.trim().isEmpty ? Duration.zero : const Duration(milliseconds: 350);
+    _filterDebounce = Timer(wait, () => _fetchFilterPage(reset: true));
+  }
+
+  /// Adds conversations we did not have yet (older ones found by a search), newest first.
+  /// Ones already in the list keep their local state (unread count, favourite).
+  void _mergeConversations(List<ConversationModel> found) {
+    var changed = false;
+    for (final c in found) {
+      if (conversations.indexWhere((x) => x.stationId == c.stationId) == -1) {
+        conversations.add(c);
+        changed = true;
+      }
+    }
+    if (changed) {
+      conversations.sort((a, b) => b.lastMessageTime.compareTo(a.lastMessageTime));
+    }
+  }
+
+  Future<void> _fetchFilterPage({required bool reset}) async {
+    final query = searchQuery.value.trim();
+    final filter = _serverFilterName;
+    if (query.isEmpty && filter == null) return;
+    if (reset) {
+      _filterPage = 1;
+      _filterHasMore = true;
+    } else {
+      if (!_filterHasMore || isFilterLoading.value) return;
+      _filterPage++;
+    }
+    final requestId = ++_filterRequestId;
+    isFilterLoading.value = true;
+    if (!reset) isLoadingMoreConversations.value = true;
+    try {
+      var url = '${ApiEndpoints.messageThreads}?page=$_filterPage&limit=20';
+      if (filter != null) url += '&filter=$filter';
+      if (query.isNotEmpty) url += '&search=${Uri.encodeQueryComponent(query)}';
+      final response = await ApiService.get(url);
+      final result = ApiService.handleResponse(response);
+      if (requestId != _filterRequestId) return; // another search started meanwhile
+      final data = result['data'];
+      if (result['success'] == true && data is List) {
+        final found = data.map((e) => ConversationModel.fromJson(e as Map<String, dynamic>)).toList();
+        _mergeConversations(found);
+        _filterHasMore = found.length >= 20;
+      }
+    } catch (e) {
+      debugPrint('Error searching conversations: $e');
+      // A failed "next page" is tried again on the next scroll
+      if (!reset && requestId == _filterRequestId) _filterPage--;
+    } finally {
+      if (requestId == _filterRequestId) {
+        isFilterLoading.value = false;
+        isLoadingMoreConversations.value = false;
+      }
+    }
+  }
+
   Future<void> loadMoreConversations() async {
+    if (isServerFilterActive) {
+      await _fetchFilterPage(reset: false);
+      return;
+    }
     if (isLoadingMoreConversations.value ||
         conversationsState.value == LoadState.loading ||
         conversationsState.value == LoadState.refreshing ||
@@ -524,6 +629,26 @@ class ChatController extends GetxController {
   }
 
   // ─── Open thread ──────────────────────────────────────────────────────────
+
+  /// Park the open chat's unsent text and bring back the draft of [newStationId] (an empty box if none).
+  /// No-op when the same station is opened again.
+  void _swapDraft(String newStationId) {
+    final old = activeStationId.value;
+    if (old == newStationId) return;
+    if (old.isNotEmpty) {
+      final text = messageController.text;
+      if (text.trim().isEmpty) {
+        _drafts.remove(old);
+      } else {
+        _drafts[old] = text;
+      }
+    }
+    final restored = _drafts[newStationId] ?? '';
+    messageController.value = TextEditingValue(
+      text: restored,
+      selection: TextSelection.collapsed(offset: restored.length),
+    );
+  }
 
   /// Forget the previous thread and invalidate anything still loading for it.
   void _resetThread() {
@@ -651,6 +776,7 @@ class ChatController extends GetxController {
       SocketService.leaveStation(activeStationId.value);
     }
     ShowService.to.stopTracking();
+    _swapDraft(stationId);
     activeStationId.value = stationId;
     activeMsisdn.value = msisdn;
     activeStationName.value = stationName;
@@ -675,6 +801,7 @@ class ChatController extends GetxController {
       SocketService.leaveStation(activeStationId.value);
     }
     ShowService.to.stopTracking();
+    _swapDraft(stationId);
     activeStationId.value = stationId;
     activeStationName.value = stationName;
     activeStationLogo.value = stationLogo ?? '';
@@ -773,6 +900,7 @@ class ChatController extends GetxController {
     final existing = conversations.firstWhereOrNull((c) => c.stationId == stationId);
     final known = _findKnownStation(stationId);
 
+    _swapDraft(stationId);
     activeStationId.value = stationId;
     activeStationName.value = existing?.stationName ?? known?.name ?? '';
     activeStationLogo.value = existing?.stationLogo ?? known?.logo ?? '';
@@ -822,8 +950,19 @@ class ChatController extends GetxController {
     String? pendingId,
     String? retryOfId,
     String? retryText,
+
+    /// Text that belongs to this send (a photo caption). The typed draft is not used then.
+    String? textOverride,
   }) async {
-    final text = (retryText ?? messageController.text).trim();
+    // Only a plain text send takes (and empties) the typed draft. A sticker, photo or voice note never carries it
+    // away: the draft stays in the box for the listener to send, or not.
+    final usesDraft = retryText == null &&
+        textOverride == null &&
+        imageUrl == null &&
+        audioUrl == null &&
+        stickerUrl == null &&
+        pendingId == null;
+    final text = (retryText ?? textOverride ?? (usesDraft ? messageController.text : '')).trim();
     final hasPendingVoice = pendingId != null;
     final isRetry = retryOfId != null;
 
@@ -902,8 +1041,9 @@ class ChatController extends GetxController {
     if (remainingMessages.value > 0) {
       remainingMessages.value = remainingMessages.value - 1;
     }
-    if (!hasPendingVoice && !isRetry) {
+    if (usesDraft) {
       messageController.clear();
+      _drafts.remove(activeStationId.value);
     }
 
     var outcome = SendOutcome.failed;

@@ -179,6 +179,14 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
     }
   }
 
+  /// Screen-reader seeking: jump [deltaMs] forward / back
+  void _seekBy(int deltaMs) {
+    final total = _duration.inMilliseconds;
+    if (total <= 0) return;
+    final target = (_position.inMilliseconds + deltaMs).clamp(0, total);
+    _seek(target / total);
+  }
+
   String _formatDuration(Duration d) {
     final minutes = d.inMinutes;
     final seconds = d.inSeconds % 60;
@@ -219,7 +227,7 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
               SizedBox(width: 4.w),
               Semantics(
                 button: true,
-                label: _isPlaying ? 'Pause voice note' : 'Play voice note',
+                label: _isPlaying ? 'Pause voice note' : 'Play voice note, ${_formatDuration(_duration)}',
                 child: InkResponse(
                   onTap: _togglePlay,
                   radius: 24.r,
@@ -246,21 +254,32 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
                 child: LayoutBuilder(
                   builder: (context, box) {
                     void seekAt(double dx) => _seek((dx / box.maxWidth).clamp(0.0, 1.0));
-                    return GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTapDown: (d) => seekAt(d.localPosition.dx),
-                      onHorizontalDragUpdate: (d) => seekAt(d.localPosition.dx),
-                      child: SizedBox(
-                        height: 34.h,
-                        child: CustomPaint(
-                          size: Size(box.maxWidth, 34.h),
-                          painter: WaveformPainter(
-                            levels: widget.waveform,
-                            seed: widget.audioUrl.hashCode,
-                            progress: progress,
-                            played: started ? played : rest,
-                            rest: rest,
-                            dot: dot,
+                    return Semantics(
+                      slider: true,
+                      label: 'Voice note position',
+                      value: '${_formatDuration(_position)} of ${_formatDuration(_duration)}',
+                      increasedValue: _formatDuration(_position + const Duration(seconds: 5)),
+                      decreasedValue: _formatDuration(
+                        _position > const Duration(seconds: 5) ? _position - const Duration(seconds: 5) : Duration.zero,
+                      ),
+                      onIncrease: () => _seekBy(5000),
+                      onDecrease: () => _seekBy(-5000),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapDown: (d) => seekAt(d.localPosition.dx),
+                        onHorizontalDragUpdate: (d) => seekAt(d.localPosition.dx),
+                        child: SizedBox(
+                          height: 34.h,
+                          child: CustomPaint(
+                            size: Size(box.maxWidth, 34.h),
+                            painter: WaveformPainter(
+                              levels: widget.waveform,
+                              seed: widget.audioUrl.hashCode,
+                              progress: progress,
+                              played: started ? played : rest,
+                              rest: rest,
+                              dot: dot,
+                            ),
                           ),
                         ),
                       ),

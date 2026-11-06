@@ -185,13 +185,20 @@ class ChatListScreen extends GetView<ChatController> {
                   children: [
                     SizedBox(height: 160.h),
                     Center(
-                      child: Text(
-                        emptyMessage,
-                        style: TextStyle(
-                          color: colors.textSecondary,
-                          fontSize: 16.sp,
-                        ),
-                      ),
+                      // The server is still looking through all conversations: do not claim there is nothing yet
+                      child: controller.isFilterLoading.value
+                          ? const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(
+                              emptyMessage,
+                              style: TextStyle(
+                                color: colors.textSecondary,
+                                fontSize: 16.sp,
+                              ),
+                            ),
                     ),
                   ],
                 )

@@ -146,8 +146,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   onTap: () => _openStationProfile(stationId),
                   borderRadius: BorderRadius.circular(26.r),
                   child: Container(
-                    height: 52.r,
-                    padding: EdgeInsets.only(left: 6.w, right: 10.w),
+                    // At least 52, taller when the name or the show line needs two lines
+                    constraints: BoxConstraints(minHeight: 52.r),
+                    padding: EdgeInsets.only(left: 6.w, right: 10.w, top: 6.h, bottom: 6.h),
                     decoration: pillDecoration,
                     child: Row(
                       children: [
@@ -165,7 +166,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                         ? SkeletonShimmer(child: SkeletonBox(width: 120.w, height: 14.h))
                                         : Text(
                                             stationName,
-                                            maxLines: 1,
+                                            // Large system text: the name may take a second line instead of being cut
+                                            maxLines: MediaQuery.textScalerOf(context).scale(10) > 11.5 ? 2 : 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
                                               color: colors.textPrimary,
@@ -230,7 +232,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   /// "● LIVE · Afternoon Groove · 1h 12m left", "Off air · …", or the check's own state
   Widget _statusLine(ShowService show, dynamic colors) {
     final base = TextStyle(color: colors.textSecondary, fontSize: 12.5.sp);
-    Widget text(String s) => Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: base);
+    Widget text(String s) => Text(s, maxLines: 2, overflow: TextOverflow.ellipsis, style: base);
 
     if (show.isChannel.value) return text('Channel · message anytime');
     if (!show.hasLoaded.value) return text('Checking the show…');
@@ -239,24 +241,28 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
     final mins = show.timeRemaining;
     final left = mins <= 0 ? '' : ' · ${mins >= 60 ? '${mins ~/ 60}h ' : ''}${mins % 60}m left';
-    return Row(
-      children: [
-        Container(
-          width: 7.r,
-          height: 7.r,
-          decoration: const BoxDecoration(color: ChatStyle.live, shape: BoxShape.circle),
-        ),
-        SizedBox(width: 5.w),
-        Text('LIVE', style: base.copyWith(color: ChatStyle.liveText, fontWeight: FontWeight.w600)),
-        Flexible(
-          child: Text(
-            ' · ${show.showName ?? 'Live show'}$left',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: base,
+    // One text that may use two lines, so "· 22h 57m left" is never cut off
+    return Text.rich(
+      TextSpan(
+        style: base,
+        children: [
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: EdgeInsets.only(right: 5.w),
+              child: Container(
+                width: 7.r,
+                height: 7.r,
+                decoration: const BoxDecoration(color: ChatStyle.live, shape: BoxShape.circle),
+              ),
+            ),
           ),
-        ),
-      ],
+          TextSpan(text: 'LIVE', style: base.copyWith(color: ChatStyle.liveText, fontWeight: FontWeight.w600)),
+          TextSpan(text: ' · ${show.showName ?? 'Live show'}$left'),
+        ],
+      ),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
     );
   }
 

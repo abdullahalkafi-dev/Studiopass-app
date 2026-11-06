@@ -47,6 +47,21 @@ class ChatBubble extends StatelessWidget {
     return resolved.isEmpty ? null : resolved;
   }
 
+  /// The server only lets a listener edit TEXT messages within this time of sending (MESSAGE_EDIT_WINDOW_MINUTES, 15).
+  static const Duration _editWindow = Duration(minutes: 15);
+
+  bool get _canEdit {
+    if (!message.isSentByMe || message.isUploading || message.isFailed || message.deletedForEveryone) return false;
+    if (message.id.startsWith('temp_')) return false;
+    final hasMedia = (message.imageUrl?.isNotEmpty ?? false) ||
+        (message.audioUrl?.isNotEmpty ?? false) ||
+        (message.stickerUrl?.isNotEmpty ?? false) ||
+        (message.mediaType != null && message.mediaType != 'text');
+    if (hasMedia) return false;
+    if (message.text == null || message.text!.trim().isEmpty) return false;
+    return DateTime.now().difference(message.timestamp) <= _editWindow;
+  }
+
   BorderRadius _radius(bool mine) {
     final big = Radius.circular(16.r);
     final tail = Radius.circular(isFirstInGroup ? 4.r : 16.r);
@@ -393,6 +408,7 @@ class ChatBubble extends StatelessWidget {
       ),
       builder: (ctx) {
         final canCopy = message.text != null && message.text!.trim().isNotEmpty;
+        final canEdit = _canEdit;
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -413,14 +429,15 @@ class ChatBubble extends StatelessWidget {
                   },
                 ),
               if (message.isSentByMe && !message.isUploading) ...[
-                ListTile(
-                  leading: const Icon(Icons.edit_outlined),
-                  title: const Text('Edit'),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _showEditDialog(context);
-                  },
-                ),
+                if (canEdit)
+                  ListTile(
+                    leading: const Icon(Icons.edit_outlined),
+                    title: const Text('Edit'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _showEditDialog(context);
+                    },
+                  ),
                 ListTile(
                   leading: const Icon(Icons.delete_outline),
                   title: const Text('Delete for Me'),

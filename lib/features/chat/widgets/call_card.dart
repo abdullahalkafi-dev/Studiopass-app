@@ -23,6 +23,9 @@ class CallCard extends StatelessWidget {
     final style = ChatStyle.of(context);
     final connected = call.wasConnected;
     final iconColor = connected || call.status == 'queued' ? Colors.white : const Color(0xFFFFB4B8);
+    // Large system text: the time goes on its own row so the status (e.g. "Missed · refunded") has the full width
+    final bigText = MediaQuery.textScalerOf(context).scale(10) > 11;
+    final timeText = Text(_time(call.startedAt), style: TextStyle(color: style.sentMeta, fontSize: 11.sp));
 
     return Align(
       alignment: Alignment.centerRight,
@@ -40,7 +43,11 @@ class CallCard extends StatelessWidget {
               child: Container(
                 width: 262.w,
                 padding: EdgeInsets.fromLTRB(10.w, 10.h, 10.w, 8.h),
-                child: Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                Row(
                   children: [
                     Container(
                       width: 40.r,
@@ -68,20 +75,19 @@ class CallCard extends StatelessWidget {
                           SizedBox(height: 1.h),
                           Text(
                             call.summary,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(color: style.sentMeta, fontSize: 13.sp),
                           ),
                         ],
                       ),
                     ),
-                    SizedBox(
-                      height: 40.r,
-                      child: Align(
-                        alignment: Alignment.bottomRight,
-                        child: Text(_time(call.startedAt), style: TextStyle(color: style.sentMeta, fontSize: 11.sp)),
+                    if (!bigText)
+                      SizedBox(
+                        height: 40.r,
+                        child: Align(alignment: Alignment.bottomRight, child: timeText),
                       ),
-                    ),
+                  ],
+                ),
+                    if (bigText) Padding(padding: EdgeInsets.only(top: 2.h), child: timeText),
                   ],
                 ),
               ),
