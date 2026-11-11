@@ -11,7 +11,8 @@ import 'qr_scanner_modal.dart';
 class HomeHeader extends StatelessWidget {
   const HomeHeader({super.key});
 
-  void _showWalletBottomSheet(BuildContext context) {
+  /// The wallet sheet; also opened from the chat's balance chip
+  static void showWalletSheet(BuildContext context) {
     final colors = AppColorScheme.of(context);
     final chatController = Get.isRegistered<ChatController>()
         ? Get.find<ChatController>()
@@ -201,7 +202,7 @@ class HomeHeader extends StatelessWidget {
           ),
           const Spacer(),
           GestureDetector(
-            onTap: () => _showWalletBottomSheet(context),
+            onTap: () => HomeHeader.showWalletSheet(context),
             child: Container(
               height: 32.h,
               padding: EdgeInsets.symmetric(horizontal: 10.w),

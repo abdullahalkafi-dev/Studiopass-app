@@ -361,7 +361,7 @@ class _CallScreenState extends State<CallScreen>
                   ],
                 ),
                 child: Text(
-                  'The station is currently speaking with another caller. Please stay on the line while your call is being connected.',
+                  'Please stay on the line. The studio will pick up your call shortly, and may be speaking with another caller first.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.85),

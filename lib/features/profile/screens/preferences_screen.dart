@@ -48,7 +48,7 @@ class PreferencesScreen extends GetView<ProfileController> {
                     ),
                   ),
                   child: Text(
-                    'Next',
+                    'Done',
                     style: TextStyle(
                       color: colors.textOnPrimary,
                       fontSize: 18.sp,

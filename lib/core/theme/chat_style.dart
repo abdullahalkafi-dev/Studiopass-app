@@ -55,11 +55,11 @@ class ChatStyle {
 
   static const dark = ChatStyle(
     sentBubble: Color(0xFF1257A6),
-    receivedBubble: Color(0xFF1E242C),
+    receivedBubble: Color(0xFF29313B),
     sentText: Colors.white,
     receivedText: Color(0xFFE9EDF1),
     sentMeta: Color(0xB8FFFFFF),
-    receivedMeta: Color(0xFF95A0AB),
+    receivedMeta: Color(0xFFA3AEB9),
     readTick: Color(0xFF7FD3FF),
     chip: Color(0xFF1A1F26),
     chipText: Color(0xFFC3CBD3),

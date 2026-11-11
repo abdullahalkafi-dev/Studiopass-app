@@ -63,8 +63,8 @@ class ChatBubble extends StatelessWidget {
   }
 
   BorderRadius _radius(bool mine) {
-    final big = Radius.circular(16.r);
-    final tail = Radius.circular(isFirstInGroup ? 4.r : 16.r);
+    final big = Radius.circular(18.r);
+    final tail = Radius.circular(isFirstInGroup ? 5.r : 18.r);
     return mine
         ? BorderRadius.only(topLeft: big, topRight: tail, bottomLeft: big, bottomRight: big)
         : BorderRadius.only(topLeft: tail, topRight: big, bottomLeft: big, bottomRight: big);
@@ -137,12 +137,17 @@ class ChatBubble extends StatelessWidget {
     );
   }
 
-  Widget _failedHint(ChatStyle style) {
+  /// [onBubble]: drawn on a (blue) bubble, where white reads better than red; a bare sticker keeps the red
+  Widget _failedHint(ChatStyle style, {bool onBubble = true}) {
     return Padding(
       padding: EdgeInsets.only(top: 2.h),
       child: Text(
         'Not sent · tap to retry',
-        style: TextStyle(color: ChatStyle.failed, fontSize: 11.sp, fontWeight: FontWeight.w500),
+        style: TextStyle(
+          color: onBubble ? Colors.white : ChatStyle.failed,
+          fontSize: 11.5.sp,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -193,7 +198,7 @@ class ChatBubble extends StatelessWidget {
           decoration: BoxDecoration(color: style.chip, borderRadius: BorderRadius.circular(10.r)),
           child: _meta(context, style, mine, color: style.chipText),
         ),
-        if (message.isFailed) _failedHint(style),
+        if (message.isFailed) _failedHint(style, onBubble: false),
       ],
     );
   }

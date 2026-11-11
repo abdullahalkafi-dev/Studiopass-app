@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../theme/app_colors.dart';
+import '../theme/chat_style.dart';
 import '../models/station_model.dart';
 import '../../features/profile/controllers/profile_controller.dart';
 
@@ -44,12 +45,14 @@ class BroadcastItemCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // Logo Container
+            // Logo in a round frame with a neutral background, so any logo (white, transparent, wide) stays visible
             Container(
-              width: 54.w,
-              height: 54.w,
+              width: 56.w,
+              height: 56.w,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10.r),
+                shape: BoxShape.circle,
+                color: colors.inputBackground,
+                border: Border.all(color: colors.border.withValues(alpha: 0.8), width: 1),
               ),
               clipBehavior: Clip.antiAlias,
               child: logoUrl.isNotEmpty
@@ -153,26 +156,16 @@ class BroadcastItemCard extends StatelessWidget {
                       ],
                     ],
                   ),
-                  if (station.category != 'channel' &&
-                      station.category != 'channels' &&
-                      station.isLive &&
-                      station.currentShowName != null &&
-                      station.currentShowName!.isNotEmpty) ...[
-                    SizedBox(height: 2.h),
-                    Text(
-                      'ON AIR: ${station.currentShowName}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: colors.textSecondary,
-                        fontSize: 11.sp,
-                      ),
-                    ),
+                  if (station.category != 'channel' && station.category != 'channels') ...[
+                    SizedBox(height: 3.h),
+                    _liveLine(colors),
                   ],
                   SizedBox(height: 5.h),
                   // Action Buttons Row
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    spacing: 6.w,
+                    runSpacing: 4.h,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       // Action Button (Message / Vote / Challenges)
                       GestureDetector(
@@ -215,32 +208,39 @@ class BroadcastItemCard extends StatelessWidget {
                           }(),
                         ),
                       ),
-                      if (handleDetailsTap != null) ...[
-                        SizedBox(width: 6.w),
-                        // Details / Open Profile Button (matching reference image)
+                      if (handleDetailsTap != null)
+                        // Opens the station's details page inside the app
                         GestureDetector(
                           onTap: handleDetailsTap,
                           child: Container(
                             padding: EdgeInsets.symmetric(
-                              horizontal: 6.w,
+                              horizontal: 9.w,
                               vertical: 3.h,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.1),
                               border: Border.all(
-                                color: AppColors.primary,
+                                color: colors.border,
                                 width: 1,
                               ),
                               borderRadius: BorderRadius.circular(6.r),
                             ),
-                            child: Icon(
-                              Icons.open_in_new_rounded,
-                              size: 14.sp,
-                              color: AppColors.primary,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Details',
+                                  style: TextStyle(
+                                    color: colors.textPrimary,
+                                    fontSize: 11.5.sp,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                SizedBox(width: 3.w),
+                                Icon(Icons.chevron_right_rounded, size: 15.sp, color: colors.textPrimary),
+                              ],
                             ),
                           ),
                         ),
-                      ],
                     ],
                   ),
                 ],
@@ -275,6 +275,7 @@ class BroadcastItemCard extends StatelessWidget {
                       ),
                     ),
                     SizedBox(height: 2.h),
+                    if (station.followersCount > 0)
                     AnimatedDefaultTextStyle(
                       duration: const Duration(milliseconds: 250),
                       style: TextStyle(
@@ -295,6 +296,40 @@ class BroadcastItemCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  /// "● LIVE · Morning Drive" while a show is on, "Off air" otherwise (you can still open the chat and read)
+  Widget _liveLine(dynamic colors) {
+    final live = station.isLive;
+    final name = station.currentShowName;
+    final text = live
+        ? (name != null && name.isNotEmpty ? 'LIVE · $name' : 'LIVE')
+        : 'Off air';
+    return Row(
+      children: [
+        Container(
+          width: 7.r,
+          height: 7.r,
+          decoration: BoxDecoration(
+            color: live ? ChatStyle.live : colors.textSecondary.withValues(alpha: 0.5),
+            shape: BoxShape.circle,
+          ),
+        ),
+        SizedBox(width: 6.w),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: live ? ChatStyle.liveText : colors.textSecondary,
+              fontSize: 11.5.sp,
+              fontWeight: live ? FontWeight.w600 : FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
     );
   }
 

@@ -249,12 +249,16 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
   }
 
   void _showMessage(String title, String message, {bool isError = false}) {
+    // Calm card with an icon instead of a solid red / green block
     Get.snackbar(
       title,
       message,
       snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: isError ? AppColors.error : AppColors.success,
+      backgroundColor: isError ? const Color(0xFF3B1F24) : const Color(0xFF173A2B),
       colorText: Colors.white,
+      icon: Icon(isError ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
+          color: isError ? const Color(0xFFFF8A80) : const Color(0xFF7BE0A8)),
+      borderRadius: 16.r,
       margin: EdgeInsets.all(12.w),
       duration: const Duration(seconds: 4),
     );
@@ -360,80 +364,153 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
               fontSize: 14.sp,
             ),
           ),
+          if (Get.isRegistered<ChatController>()) ...[
+            SizedBox(height: 12.h),
+            Obx(() => Container(
+                  padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 5.h),
+                  decoration: BoxDecoration(
+                    color: colors.textOnPrimary.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(14.r),
+                  ),
+                  child: Text(
+                    'Your balance: ${Get.find<ChatController>().remainingMessages.value} credits',
+                    style: TextStyle(color: colors.textOnPrimary, fontSize: 13.sp, fontWeight: FontWeight.w600),
+                  ),
+                )),
+          ],
         ],
       ),
     );
   }
 
+  /// Price of one credit in a package. "Best value" and "Save %" are worked out from the real packages,
+  /// so they are always true: the cheapest credit wins, savings are against the smallest pack.
+  double _perCredit(_Package p) => p.credits <= 0 ? double.infinity : p.amountUgx / p.credits;
+
   Widget _buildPackageGrid(BuildContext context) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12.w,
-        mainAxisSpacing: 12.h,
-        childAspectRatio: 0.85,
-      ),
-      itemCount: _packages.length,
-      itemBuilder: (context, index) => _buildPackageCard(context, _packages[index]),
-    );
+    final valid = _packages.where((p) => p.credits > 0).toList();
+    final rates = valid.map(_perCredit).toList()..sort();
+    final bestRate = rates.isEmpty ? null : rates.first;
+    final baseRate = valid.isEmpty ? null : _perCredit(valid.reduce((a, b) => a.amountUgx <= b.amountUgx ? a : b));
+    final hasDifference = bestRate != null && baseRate != null && bestRate < baseRate * 0.99;
+
+    return LayoutBuilder(builder: (context, c) {
+      final gap = 12.w;
+      final half = (c.maxWidth - gap) / 2;
+      final oddLast = _packages.length.isOdd;
+      return Wrap(
+        spacing: gap,
+        runSpacing: 12.h,
+        children: [
+          for (var i = 0; i < _packages.length; i++)
+            SizedBox(
+              width: (oddLast && i == _packages.length - 1) ? c.maxWidth : half,
+              child: _buildPackageCard(
+                context,
+                _packages[i],
+                isBest: hasDifference && (_perCredit(_packages[i]) - bestRate).abs() < 0.0001,
+                savePercent: hasDifference && baseRate > 0
+                    ? (((baseRate - _perCredit(_packages[i])) / baseRate) * 100).round()
+                    : 0,
+              ),
+            ),
+        ],
+      );
+    });
   }
 
-  Widget _buildPackageCard(BuildContext context, _Package package) {
+  Widget _buildPackageCard(BuildContext context, _Package package, {required bool isBest, required int savePercent}) {
     final colors = AppColorScheme.of(context);
+    final perCredit = _perCredit(package);
 
     return Container(
-      padding: EdgeInsets.all(16.w),
+      padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 16.h),
       decoration: BoxDecoration(
         color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: colors.border),
+        borderRadius: BorderRadius.circular(20.r),
+        border: Border.all(color: isBest ? AppColors.primary : colors.border, width: isBest ? 1.6 : 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Tag row: always the same height so the cards line up
+          SizedBox(
+            height: 22.h,
+            child: Row(
+              children: [
+                if (isBest)
+                  Container(
+                    padding: EdgeInsets.symmetric(horizontal: 9.w, vertical: 3.h),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(10.r),
+                    ),
+                    child: Text(
+                      'Best value',
+                      style: TextStyle(color: colors.textOnPrimary, fontSize: 11.sp, fontWeight: FontWeight.w700),
+                    ),
+                  )
+                else if (savePercent >= 5)
+                  Container(
+                    padding: EdgeInsets.symmetric(horizontal: 9.w, vertical: 3.h),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10.r),
+                    ),
+                    child: Text(
+                      'Save $savePercent%',
+                      style: TextStyle(color: AppColors.primary, fontSize: 11.sp, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                if (isBest && savePercent >= 5) ...[
+                  SizedBox(width: 6.w),
+                  Text('Save $savePercent%',
+                      style: TextStyle(color: AppColors.primary, fontSize: 11.sp, fontWeight: FontWeight.w700)),
+                ],
+              ],
+            ),
+          ),
+          SizedBox(height: 10.h),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '${package.credits}',
+                style: TextStyle(color: colors.textPrimary, fontSize: 34.sp, fontWeight: FontWeight.w800, height: 1),
+              ),
+              SizedBox(width: 6.w),
+              Text('credits', style: TextStyle(color: colors.textSecondary, fontSize: 14.sp)),
+            ],
+          ),
+          if (package.label.isNotEmpty) ...[
+            SizedBox(height: 4.h),
+            Text(package.label, style: TextStyle(color: colors.textSecondary, fontSize: 13.sp)),
+          ],
+          SizedBox(height: 14.h),
           Text(
             package.priceLabel,
-            style: TextStyle(
-              color: colors.textPrimary,
-              fontSize: 18.sp,
-              fontWeight: FontWeight.bold,
+            style: TextStyle(color: colors.textPrimary, fontSize: 17.sp, fontWeight: FontWeight.w700),
+          ),
+          if (perCredit.isFinite)
+            Text(
+              'UGX ${perCredit.round()} per credit',
+              style: TextStyle(color: colors.textSecondary, fontSize: 12.sp),
             ),
-          ),
-          SizedBox(height: 4.h),
-          Text(
-            package.label,
-            style: TextStyle(color: colors.textSecondary, fontSize: 13.sp),
-          ),
-          SizedBox(height: 16.h),
-          Text(
-            '${package.credits} Credits',
-            style: TextStyle(
-              color: colors.textPrimary,
-              fontSize: 15.sp,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const Spacer(),
+          SizedBox(height: 14.h),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
               onPressed: _isPaying ? null : () => _onBuy(package),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                padding: EdgeInsets.symmetric(vertical: 10.h),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20.r),
-                ),
+                elevation: 0,
+                padding: EdgeInsets.symmetric(vertical: 12.h),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24.r)),
               ),
               child: Text(
-                'PAY NOW',
-                style: TextStyle(
-                  color: colors.textOnPrimary,
-                  fontSize: 13.sp,
-                  fontWeight: FontWeight.bold,
-                ),
+                'Buy',
+                style: TextStyle(color: colors.textOnPrimary, fontSize: 14.sp, fontWeight: FontWeight.bold),
               ),
             ),
           ),

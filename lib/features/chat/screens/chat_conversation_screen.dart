@@ -17,6 +17,7 @@ import '../utils/chat_timeline.dart';
 import '../widgets/call_card.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/chat_input_bar.dart';
+import 'package:studiopass/features/home/screens/widgets/home_header.dart';
 
 /// A chat can be opened by tapping a station (the controller prepares everything first) or by tapping a
 /// notification (only the route is known). The screen therefore tells the controller which station it
@@ -84,7 +85,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             _buildHeader(context),
             Expanded(child: _buildMessageList(context)),
             _buildBalanceChip(context),
-            ChatInputBar(),
+            Obx(() => _isOffAir ? _buildOffAirBar(context) : ChatInputBar()),
           ],
         ),
       ),
@@ -239,8 +240,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     if (show.fetchFailed.value && !show.isActive.value) return text("Couldn't check the show");
     if (!show.isActive.value) return text('Off air · messages open at the next show');
 
+    // The time left is only news near the end of a show; for an all-day show it just made the line longer
     final mins = show.timeRemaining;
-    final left = mins <= 0 ? '' : ' · ${mins >= 60 ? '${mins ~/ 60}h ' : ''}${mins % 60}m left';
+    final left = (mins <= 0 || mins > 180) ? '' : ' · ${mins >= 60 ? '${mins ~/ 60}h ' : ''}${mins % 60}m left';
     // One text that may use two lines, so "· 22h 57m left" is never cut off
     return Text.rich(
       TextSpan(
@@ -334,7 +336,42 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     }
   }
 
-  /// Credits left, as a small chip above the composer
+  /// Messaging is closed: a radio/TV station whose show has not started (channels are open any time).
+  /// The chat page itself stays open to read; the server also refuses sends outside a live show.
+  bool get _isOffAir {
+    final show = ShowService.to;
+    return !show.isChannel.value && show.hasLoaded.value && !show.fetchFailed.value && !show.isActive.value;
+  }
+
+  /// Replaces the composer while the station is off air
+  Widget _buildOffAirBar(BuildContext context) {
+    final style = ChatStyle.of(context);
+    final colors = AppColorScheme.of(context);
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.fromLTRB(12.w, 4.h, 12.w, 10.h),
+      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
+      decoration: BoxDecoration(
+        color: style.field,
+        borderRadius: BorderRadius.circular(26.r),
+        border: Border.all(color: style.pillBorder),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.nightlight_round, size: 20.r, color: colors.textSecondary),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Text(
+              'Station is off air. You can message again when the next show starts.',
+              style: TextStyle(color: colors.textSecondary, fontSize: 13.5.sp, height: 1.3),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Credits left, as a small chip above the composer; tap to open the wallet
   Widget _buildBalanceChip(BuildContext context) {
     final style = ChatStyle.of(context);
     final colors = AppColorScheme.of(context);
@@ -342,22 +379,43 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       final balance = controller.remainingMessages.value;
       return Padding(
         padding: EdgeInsets.only(top: 2.h, bottom: 2.h),
-        child: Container(
-          padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 3.h),
-          decoration: BoxDecoration(color: style.chip, borderRadius: BorderRadius.circular(10.r)),
-          child: Text.rich(
-            TextSpan(
-              text: 'Balance: ',
-              style: TextStyle(color: colors.textSecondary, fontSize: 11.5.sp),
-              children: [
-                TextSpan(
-                  text: '$balance ${balance == 1 ? 'credit' : 'credits'}',
-                  style: TextStyle(
-                    color: balance > 0 ? ChatStyle.brand : AppColors.error,
-                    fontWeight: FontWeight.w600,
+        child: Semantics(
+          button: true,
+          label: 'Open wallet. Balance $balance credits',
+          child: InkWell(
+            onTap: () => HomeHeader.showWalletSheet(context),
+            borderRadius: BorderRadius.circular(14.r),
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 5.h),
+              decoration: BoxDecoration(color: style.chip, borderRadius: BorderRadius.circular(14.r)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      text: 'Balance: ',
+                      style: TextStyle(color: colors.textSecondary, fontSize: 12.sp),
+                      children: [
+                        TextSpan(
+                          text: '$balance ${balance == 1 ? 'credit' : 'credits'}',
+                          style: TextStyle(
+                            color: balance > 0 ? ChatStyle.brand : AppColors.error,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  SizedBox(width: 6.w),
+                  Icon(balance > 0 ? Icons.chevron_right_rounded : Icons.add_circle_outline_rounded,
+                      size: 16.r, color: balance > 0 ? colors.textSecondary : AppColors.error),
+                  if (balance <= 0) ...[
+                    SizedBox(width: 3.w),
+                    Text('Top up',
+                        style: TextStyle(color: AppColors.error, fontSize: 12.sp, fontWeight: FontWeight.w600)),
+                  ],
+                ],
+              ),
             ),
           ),
         ),

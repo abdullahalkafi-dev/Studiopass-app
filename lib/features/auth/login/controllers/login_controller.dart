@@ -12,7 +12,7 @@ import 'package:studiopass/core/utils/phone_validator.dart';
 class LoginController extends GetxController {
   final phoneController = TextEditingController();
 
-  var selectedCountry = Rxn<Country>(Country.parse('US'));
+  var selectedCountry = Rxn<Country>(Country.parse('UG'));
   var isLoadingLocation = false.obs;
 
   @override
@@ -46,6 +46,8 @@ class LoginController extends GetxController {
     showCountryPicker(
       context: context,
       showPhoneCode: true,
+      // Uganda first (MVP market); the rest stay available, alphabetically
+      favorite: const ['UG'],
       countryListTheme: CountryListThemeData(
         backgroundColor: colors.cardBackground,
         textStyle: TextStyle(color: colors.textPrimary, fontSize: 16),

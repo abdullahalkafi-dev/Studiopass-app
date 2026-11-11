@@ -468,40 +468,71 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
       context: context,
       backgroundColor: colors.cardBackground,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16.r)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
       ),
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 16.h),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: Icon(Icons.photo_library, color: colors.textPrimary),
-                title: Text(
-                  'Gallery',
-                  style: TextStyle(color: colors.textPrimary, fontSize: 16.sp),
+      builder: (context) {
+        // Round coloured buttons with a label, like the attach sheet people know from WhatsApp
+        Widget option(IconData icon, String label, Color color, VoidCallback onTap) {
+          return Semantics(
+            button: true,
+            label: label,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(16.r),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 8.h),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 58.r,
+                      height: 58.r,
+                      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                      child: Icon(icon, color: Colors.white, size: 26.r),
+                    ),
+                    SizedBox(height: 8.h),
+                    Text(label, style: TextStyle(color: colors.textPrimary, fontSize: 13.sp)),
+                  ],
                 ),
-                onTap: () {
-                  Get.back();
-                  _pickAndPreviewImage(ImageSource.gallery);
-                },
               ),
-              ListTile(
-                leading: Icon(Icons.camera_alt, color: colors.textPrimary),
-                title: Text(
-                  'Camera',
-                  style: TextStyle(color: colors.textPrimary, fontSize: 16.sp),
+            ),
+          );
+        }
+
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16.w, 10.h, 16.w, 18.h),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40.w,
+                  height: 4.h,
+                  decoration: BoxDecoration(
+                    color: colors.textSecondary.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(2.r),
+                  ),
                 ),
-                onTap: () {
-                  Get.back();
-                  _pickAndPreviewImage(ImageSource.camera);
-                },
-              ),
-            ],
+                SizedBox(height: 18.h),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    option(Icons.photo_library_rounded, 'Gallery', const Color(0xFF7C4DFF), () {
+                      Get.back();
+                      _pickAndPreviewImage(ImageSource.gallery);
+                    }),
+                    SizedBox(width: 12.w),
+                    option(Icons.camera_alt_rounded, 'Camera', const Color(0xFFE91E63), () {
+                      Get.back();
+                      _pickAndPreviewImage(ImageSource.camera);
+                    }),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
