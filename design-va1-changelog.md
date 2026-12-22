@@ -393,3 +393,21 @@ Owner decisions for this phase: Quick call is skipped (same as the existing call
 - **Files:** `status_list_screen.dart`
 - **Why:** in the client's Status design. The ⋮ (status settings) is still left out because that page does not exist (logic, not design).
 - **Undo:** revert the commit.
+
+### 4.25 Challenge card fixes from the test (16:00) [64a53dc]
+- **What:** prize amounts get a thousands separator ("UGX 50,000"); on the All tab, live challenges come first, then upcoming, then past.
+- **Files:** `va_challenge_card.dart`, `challenge_list_screen.dart`
+- **Undo:** revert the commit.
+
+## Phase 7: test run, phase 6 items (2026-12-22 15:52–16:02)
+- **Setup:** local backend (Docker Mongo + Redis, provider keys blank), dashboard on port 3000, Pixel 7 emulator. The app `.env` pointed at the local backend for the build and was restored afterwards (matches git).
+- **MinIO:** its Docker image could not be pulled (Docker Hub and quay.io both refused). The demo banner is served by a small local file server on port 9000 and set on the challenge directly in the local database. The dashboard banner upload needs MinIO, so it was not tried end to end.
+- **Local-only demo data:**
+  - Channel "Quiz Arena" (type challenges).
+  - "Friday Night Music Quiz": live, with banner, sponsor MTN MoMo, prize UGX 50,000.
+  - "Fastest Finger Friday": upcoming, no banner, so it shows the gradient.
+  - Three more status updates (NBS TV, Studio Channel, Quiz Arena).
+- **Checked on screen:**
+  - **Challenge channel page:** two cards; banner photo and gradient fallback; countdowns; host × sponsor; prize; Enter / Soon.
+  - **See all:** list with pill tabs.
+  - **Status:** › appears with four stations and scrolls to the end, then back to the start; the 24-hour note shows.
