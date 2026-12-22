@@ -32,7 +32,7 @@ class StatusListScreen extends GetView<StatusController> {
 
     // VA1: big title on the gradient page, a "Latest" strip of preview tiles, then row cards
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent, // VA1: MainScreen paints the page background
       body: VaBackground(
         child: Column(
         children: [

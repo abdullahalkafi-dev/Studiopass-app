@@ -52,7 +52,8 @@ class ChatStyle {
   final Color background;
 
   static const Color brand = Color(0xFF00B4F5);
-  static const Color action = Color(0xFF0A84FF);
+  // VA1: send / mic / attach buttons use the brand blue (was iOS blue 0xFF0A84FF)
+  static const Color action = Color(0xFF00B4F5);
   static const Color live = Color(0xFFF22659);
   static const Color liveText = Color(0xFFFF7A82);
   static const Color failed = Color(0xFFFF6B6B);

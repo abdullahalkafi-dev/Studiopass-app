@@ -16,7 +16,7 @@ class ChatListScreen extends GetView<ChatController> {
     final colors = AppColorScheme.of(context);
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent, // VA1: MainScreen paints the page background
       body: VaBackground(
         child: SafeArea(
         child: Column(

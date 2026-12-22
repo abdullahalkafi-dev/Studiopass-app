@@ -134,3 +134,22 @@ Debug APK on the Android emulator (Pixel 7, Android 14) against the **local** ba
 - **Theme-only so far** (new colours through the shared theme, layout unchanged): onboarding/login/OTP/profile completion (D2), station details, search page header and filter chips, account information, preferences, support chat, about, my challenges, polls/challenges screens, payment history, statements, buy credits, call screens.
 - **Known gaps / next candidates:** no Inter font, so the app still uses the system font. Adding Inter means bundling the font files, which is a small size cost. The page background only starts below the status bar. Station details and search are not yet in the new card style.
 
+
+## Phase 4: component audit fixes (pass 2)
+Audit: the owner found pass 1 looked like a rough copy. A component-by-component check against the client's own stylesheet (final override values, not the first ones) and full-resolution side-by-side screenshots found about 60 differences; the list is kept locally with the client files (09-component-audit.md). Root causes affected every screen, so they are fixed first (4.1), then each screen.
+
+### 4.1 Foundation: fonts, page background, glass surfaces, line icons, CTA colour, responsive sizing (2026-12-22 14:42 BST)
+- **What:**
+  - **Fonts:** bundled Inter (text) and Space Grotesk (titles), the client's two fonts, as static TTFs (SIL Open Font License) in `assets/fonts/`. The whole app now uses Inter; app bar titles use Space Grotesk 600, left aligned like his inner screens.
+  - **Page background:** pass 1 copied an early, much weaker version of his glows. Now the final values: #F2F8FD base, sky blue #AEEAFF (73%) top right, pink #FFBDD6 (36%) bottom left, peach #FFC18D (28%) right edge, drawn as ellipses sized from the page like his CSS. Dark mode is flat #090C0E, as in his dark theme (pass 1 had faint warm glows).
+  - **One background per page:** the main screen now paints the background once behind the status bar, every tab and the nav bar, which removes the white band at the top. `VaScaffold` does the same for inner screens. A screen inside an already painted page does not paint a second background.
+  - **Glass surfaces:** `vaGlass` now matches his "pane": white fading 87% to 53% with a light-blue tint, a crisp white edge and a very soft shadow, so the page colour shows through. Dark: #171C20 with #2A3136 edge. No real blur, because blur on every list row costs frames and the gradient behind is already smooth.
+  - **Icons:** added the Lucide icon set (`lucide_icons_flutter`), the thin line style his design uses. The nav bar now has his icons (house, two speech bubbles, dashed circle for Status, outlined phone, menu).
+  - **Nav bar:** frosted glass bar instead of solid white; dark bar #101417.
+  - **Tabs:** his exact strip: labels 13 / weight 500, unselected #455467, selected #00B8F6 pill with #011628 text and a soft blue shadow, counts as plain text ("Unread 3"). Dark selected #20C3FC.
+  - **Colours:** main button gradient is now his #B80D60 → #CE2948 → #B94308 (pass 1 used the badge gradient). Added `fireGradient` (markers, badges) and `ringGradient` (status ring). Chat send/mic blue is now #00B4F5 (was iOS blue #0A84FF). Dark cards #171C20 / #2A3136.
+  - **Responsive sizing:** sizes still scale with the phone width, now from his 400-wide design (was 375, so pass 1 came out about 7% too big). The scale is capped between 0.85 and 1.12, so small phones stay readable and Pro Max / Ultra phones get a little more room without giant controls. On screens 700+ wide (tablets, unfolded foldables, landscape) the app shows as a centred 600-wide column over a soft backdrop, the same way his own web preview does.
+  - New shared helpers: `VaScaffold`, `vaIconTile`, `VaSectionTitle`.
+- **Files:** `pubspec.yaml`, `pubspec.lock`, `assets/fonts/*`, `lib/main.dart`, `lib/core/theme/app_theme.dart`, `lib/core/theme/app_colors.dart`, `lib/core/theme/chat_style.dart`, `lib/core/widgets/va_background.dart`, `lib/core/widgets/pill_tabs.dart`, `lib/features/main/screens/main_screen.dart`, `lib/features/main/widgets/custom_bottom_nav_bar.dart`, tab screens (transparent scaffolds): `home_screen.dart`, `chat_list_screen.dart`, `call_list_screen.dart`, `status_list_screen.dart`, `profile_screen.dart`.
+- **Why:** Owner review of pass 1: "the colour, the visuals is not matching"; these were the shared causes.
+- **Undo:** revert this commit (and run `flutter pub get`).

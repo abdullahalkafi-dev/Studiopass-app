@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
 import '../controllers/main_controller.dart';
 import '../widgets/custom_bottom_nav_bar.dart';
+import '../../../core/widgets/va_background.dart';
 import '../../home/screens/home_screen.dart';
 import '../../profile/screens/profile_screen.dart';
 import '../../chat/screens/chat_list_screen.dart';
@@ -15,8 +16,10 @@ class MainScreen extends GetView<MainController> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // VA1: one page background behind the status bar, every tab and the glass nav bar
+    return VaScaffold(
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             // Active call bar (persistent across tabs)

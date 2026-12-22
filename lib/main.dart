@@ -46,17 +46,17 @@ Future<void> _bootstrap() async {
   // A widget that fails to build shows a small message instead of a red/grey error screen
   if (kReleaseMode) {
     ErrorWidget.builder = (details) => const Material(
-          color: Colors.transparent,
-          child: Center(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Something went wrong on this screen. Please go back and try again.',
-                textAlign: TextAlign.center,
-              ),
-            ),
+      color: Colors.transparent,
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: Text(
+            'Something went wrong on this screen. Please go back and try again.',
+            textAlign: TextAlign.center,
           ),
-        );
+        ),
+      ),
+    );
   }
 
   await dotenv.load(fileName: ".env");
@@ -98,37 +98,98 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Initialize ScreenUtil for responsive UI
-    return ScreenUtilInit(
-      designSize: const Size(375, 812), // Standard iPhone design size
-      minTextAdapt: true,
-      splitScreenMode: true,
-      builder: (context, child) {
-        final themeController = Get.find<ThemeController>();
-        return Obx(() => GetMaterialApp(
-          // VA1: clear status bar over the light page, dark icons in light mode (was a grey scrim)
+    // VA1 responsive sizing. The client designs for a 400-wide phone. Sizes scale with the
+    // screen width (small phones a bit smaller, Pro Max / Ultra a bit larger), but the scale is
+    // capped so tablets and foldables don't get giant controls; on wide screens the app is shown
+    // as a centred column (see _wideLayout) like the client's own web preview.
+    return LayoutBuilder(
+      builder: (context, box) {
+        final screen = Size(box.maxWidth, box.maxHeight);
+        final content = AppLayout.contentWidth(screen.width);
+        final scale = (content / AppLayout.designWidth).clamp(0.85, 1.12);
+        return ScreenUtilInit(
+          designSize: Size(screen.width / scale, screen.height / scale),
+          minTextAdapt: true,
+          splitScreenMode: true,
           builder: (context, child) {
-            final dark = Theme.of(context).brightness == Brightness.dark;
-            return AnnotatedRegion<SystemUiOverlayStyle>(
-              value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
-                statusBarColor: Colors.transparent,
+            final themeController = Get.find<ThemeController>();
+            return Obx(
+              () => GetMaterialApp(
+                // VA1: clear status bar over the light page, dark icons in light mode (was a grey scrim)
+                builder: (context, child) {
+                  final dark = Theme.of(context).brightness == Brightness.dark;
+                  return AnnotatedRegion<SystemUiOverlayStyle>(
+                    value:
+                        (dark
+                                ? SystemUiOverlayStyle.light
+                                : SystemUiOverlayStyle.dark)
+                            .copyWith(statusBarColor: Colors.transparent),
+                    child: AppLayout.wrap(
+                      context,
+                      child ?? const SizedBox.shrink(),
+                    ),
+                  );
+                },
+                title: 'StudioPass',
+                debugShowCheckedModeBanner: false,
+
+                // Theme configuration
+                theme: AppTheme.lightTheme,
+                darkTheme: AppTheme.darkTheme,
+                themeMode: themeController.themeMode.value,
+
+                // Routing configuration using AppPages
+                initialRoute: AppRoutes.splash,
+                getPages: AppPages.pages,
               ),
-              child: child ?? const SizedBox.shrink(),
             );
           },
-          title: 'StudioPass',
-          debugShowCheckedModeBanner: false,
-
-          // Theme configuration
-          theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
-          themeMode: themeController.themeMode.value,
-
-          // Routing configuration using AppPages
-          initialRoute: AppRoutes.splash,
-          getPages: AppPages.pages,
-        ));
+        );
       },
+    );
+  }
+}
+
+/// VA1: phone-first layout rules shared by the whole app.
+class AppLayout {
+  /// The width the client design is drawn for
+  static const double designWidth = 400;
+
+  /// Screens at least this wide (tablets, unfolded foldables, landscape) show a centred column
+  static const double wideFrom = 700;
+
+  /// Width of that centred column
+  static const double columnWidth = 600;
+
+  static double contentWidth(double screenWidth) =>
+      screenWidth >= wideFrom ? columnWidth : screenWidth;
+
+  /// On wide screens: centre the app in a phone-like column over a soft backdrop.
+  static Widget wrap(BuildContext context, Widget child) {
+    final mq = MediaQuery.of(context);
+    if (mq.size.width < wideFrom) return child;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          center: const Alignment(0.36, -0.1),
+          radius: 1.2,
+          colors: dark
+              ? const [Color(0xFF101418), Color(0xFF050708)]
+              : const [Color(0xFFC4EEFF), Color(0xFFE8EFF9)],
+        ),
+      ),
+      child: Center(
+        child: ClipRect(
+          child: SizedBox(
+            width: columnWidth,
+            child: MediaQuery(
+              data: mq.copyWith(size: Size(columnWidth, mq.size.height)),
+              child: child,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

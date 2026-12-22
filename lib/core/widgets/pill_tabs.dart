@@ -4,7 +4,7 @@ import '../theme/app_colors.dart';
 import 'va_background.dart';
 
 /// VA1: the client's pill tab strip (Home categories, Chats / Calls / Notifications filters).
-/// A frosted strip; the selected tab is a solid primary pill with dark text.
+/// A frosted strip; the selected tab is a solid #00B8F6 pill with dark text (client top11 values).
 class PillTabs extends StatelessWidget {
   final List<String> labels;
   final int selected;
@@ -34,7 +34,7 @@ class PillTabs extends StatelessWidget {
     ];
     return Container(
       padding: EdgeInsets.all(4.r),
-      decoration: vaGlass(context, radius: 26.r),
+      decoration: vaGlass(context, radius: 24.r),
       child: expand
           ? Row(children: [for (final w in items) Expanded(child: w)])
           : SingleChildScrollView(
@@ -46,53 +46,37 @@ class PillTabs extends StatelessWidget {
 
   Widget _tab(BuildContext context, AppColorScheme colors, int i) {
     final isSel = i == selected;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final count = counts != null && i < counts!.length ? counts![i] : 0;
+    // Client: counts are plain text after the label ("Unread 3")
+    final label = count > 0 ? '${labels[i]} ${count > 99 ? '99+' : count}' : labels[i];
+    final selBg = dark ? const Color(0xFF20C3FC) : const Color(0xFF00B8F6);
+    final idle = dark ? const Color(0xFFC2CCD2) : const Color(0xFF455467);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onChanged(i),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        height: 38.h,
-        padding: EdgeInsets.symmetric(horizontal: expand ? 4.w : 16.w),
+        height: 39.h,
+        padding: EdgeInsets.symmetric(horizontal: expand ? 4.w : 15.w),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isSel ? AppColors.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(22.r),
+          color: isSel ? selBg : Colors.transparent,
+          borderRadius: BorderRadius.circular(20.r),
+          boxShadow: isSel && !dark
+              ? const [BoxShadow(color: Color(0x3400A1E3), blurRadius: 11, offset: Offset(0, 3))]
+              : null,
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                labels[i],
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: isSel ? colors.textOnPrimary : colors.textSecondary,
-                  fontSize: 14.sp,
-                  fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
-                ),
-              ),
-            ),
-            if (count > 0) ...[
-              SizedBox(width: 5.w),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 1.h),
-                decoration: BoxDecoration(
-                  color: isSel ? colors.textOnPrimary.withValues(alpha: 0.12) : colors.chip,
-                  borderRadius: BorderRadius.circular(10.r),
-                ),
-                child: Text(
-                  count > 99 ? '99+' : '$count',
-                  style: TextStyle(
-                    color: isSel ? colors.textOnPrimary : colors.chipText,
-                    fontSize: 10.5.sp,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ],
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: isSel ? const Color(0xFF011628) : idle,
+            fontSize: 13.sp,
+            letterSpacing: -0.35,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       ),
     );

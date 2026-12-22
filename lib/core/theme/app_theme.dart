@@ -1,10 +1,18 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
+/// VA1 font families (bundled in assets/fonts, SIL Open Font License)
+class AppFonts {
+  static const String body = 'Inter';
+  static const String display = 'SpaceGrotesk';
+}
+
 class AppTheme {
   // Light Theme
   static ThemeData lightTheme = ThemeData(
     useMaterial3: true,
+    // VA1: client typography - Inter for text (titles use AppFonts.display = Space Grotesk)
+    fontFamily: AppFonts.body,
     brightness: Brightness.light,
     primaryColor: AppColors.primary,
     scaffoldBackgroundColor: AppColorScheme.light.background,
@@ -17,12 +25,15 @@ class AppTheme {
       onSurface: AppColorScheme.light.textPrimary,
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: AppColorScheme.light.background,
+      // VA1: header sits on the page background (VaScaffold paints the gradient behind it)
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      centerTitle: true,
+      centerTitle: false,
       titleTextStyle: TextStyle(
-        fontSize: 20,
+        fontFamily: AppFonts.display,
+        fontSize: 21,
+        letterSpacing: -0.5,
         fontWeight: FontWeight.w600,
         color: AppColorScheme.light.textPrimary,
       ),
@@ -137,6 +148,8 @@ class AppTheme {
   // Dark Theme
   static ThemeData darkTheme = ThemeData(
     useMaterial3: true,
+    // VA1: client typography - Inter for text (titles use AppFonts.display = Space Grotesk)
+    fontFamily: AppFonts.body,
     brightness: Brightness.dark,
     primaryColor: AppColors.primary,
     scaffoldBackgroundColor: AppColorScheme.dark.background,
@@ -149,12 +162,15 @@ class AppTheme {
       onSurface: AppColorScheme.dark.textPrimary,
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: AppColorScheme.dark.background,
+      // VA1: header sits on the page background (VaScaffold paints the gradient behind it)
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      centerTitle: true,
+      centerTitle: false,
       titleTextStyle: TextStyle(
-        fontSize: 20,
+        fontFamily: AppFonts.display,
+        fontSize: 21,
+        letterSpacing: -0.5,
         fontWeight: FontWeight.w600,
         color: AppColorScheme.dark.textPrimary,
       ),

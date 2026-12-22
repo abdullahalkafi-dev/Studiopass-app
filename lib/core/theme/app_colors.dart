@@ -47,7 +47,7 @@ class AppColorScheme extends ThemeExtension<AppColorScheme> {
   static const dark = AppColorScheme(
     background: Color(0xFF090C0E),
     surface: Color(0xFF171C20),
-    cardBackground: Color(0xFF12171B),
+    cardBackground: Color(0xFF171C20),
     textPrimary: Color(0xFFF6F8FA),
     textSecondary: Color(0xFF9AA7B4),
     textOnPrimary: Color(0xFF021320),
@@ -59,13 +59,13 @@ class AppColorScheme extends ThemeExtension<AppColorScheme> {
     accentText: Color(0xFF43CAFF),
     chip: Color(0xFF13262F),
     chipText: Color(0xFF7FD8FF),
-    cardBorder: Color(0xFF20282E),
+    cardBorder: Color(0xFF2A3136),
   );
 
   // Light theme. VA1: client tokens (ink #081526, muted #51667a, line #d9e6ef,
   // surface #f0f6fa, accent text #006e9e, card border #dcebf4)
   static const light = AppColorScheme(
-    background: Color(0xFFFBFDFE),
+    background: Color(0xFFF2F8FD),
     surface: Colors.white,
     cardBackground: Colors.white,
     textPrimary: Color(0xFF081526),
@@ -152,7 +152,23 @@ class AppColors {
   // Primary & Secondary
   static const Color primary = Color(0xFF00B4F5); // VA1 client primary
   /// VA1: pink-orange gradient for main calls to action
-  static const LinearGradient ctaGradient = LinearGradient(colors: [Color(0xFFFF911D), Color(0xFFFF316C)]);
+  /// VA1 main call-to-action button (client "primary full": Buy credits, Continue, Message)
+  static const LinearGradient ctaGradient = LinearGradient(
+    begin: Alignment(-1, -0.35),
+    end: Alignment(1, 0.35),
+    colors: [Color(0xFFB80D60), Color(0xFFCE2948), Color(0xFFB94308)],
+    stops: [0, 0.56, 1],
+  );
+
+  /// VA1 accent gradient for small markers and badges (section bar, nav marker, PLAY & WIN badge)
+  static const LinearGradient fireGradient = LinearGradient(colors: [Color(0xFFFF882F), Color(0xFFFF2673)]);
+
+  /// VA1 story/status ring (station logo ring when a status is unseen)
+  static const LinearGradient ringGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFFFAC21), Color(0xFFFF6323), Color(0xFFFA207A)],
+  );
   static const Color live = Color(0xFFF22659);
   static const Color secondary = Color(0xFF2A2D3E);
   static const Color accent = Color(0xFF15E400);

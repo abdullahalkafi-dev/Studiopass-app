@@ -20,7 +20,7 @@ class CallListScreen extends GetView<CallHistoryController> {
         : Get.put(CallHistoryController());
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent, // VA1: MainScreen paints the page background
       body: VaBackground(
         child: SafeArea(
         child: Column(

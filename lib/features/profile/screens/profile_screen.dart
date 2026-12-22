@@ -22,6 +22,7 @@ class ProfileScreen extends GetView<ProfileController> {
     // Every entry opens the same screen as before; payment history and statements moved
     // into the Studio Credits hub (D7).
     return Scaffold(
+      backgroundColor: Colors.transparent, // VA1: MainScreen paints the page background
       body: VaBackground(
         child: SafeArea(
           child: RefreshIndicator(
