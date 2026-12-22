@@ -134,19 +134,9 @@ class StatusListScreen extends GetView<StatusController> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(top: 8.h, bottom: 24.h),
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(18.w, 6.h, 18.w, 12.h),
-          child: const VaSectionTitle('Latest'),
-        ),
-        SizedBox(
-          height: 164.w,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.symmetric(horizontal: 18.w),
-            itemCount: all.length,
-            separatorBuilder: (context, index) => SizedBox(width: 10.w),
-            itemBuilder: (context, index) => _buildLatestTile(context, colors, all[index], index),
-          ),
+        _LatestStrip(
+          itemCount: all.length,
+          itemBuilder: (context, index) => _buildLatestTile(context, colors, all[index], index),
         ),
         if (recent.isNotEmpty) ...[
           _sectionLabel(colors, 'Recent updates'),
@@ -156,6 +146,15 @@ class StatusListScreen extends GetView<StatusController> {
           _sectionLabel(colors, 'Viewed updates'),
           rows(viewed),
         ],
+        // Client footer note under the feed
+        Padding(
+          padding: EdgeInsets.fromLTRB(18.w, 18.h, 18.w, 0),
+          child: Text(
+            'Updates disappear after 24 hours.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12.5.sp, color: colors.textSecondary),
+          ),
+        ),
       ],
     );
   }
@@ -464,5 +463,77 @@ class StatusListScreen extends GetView<StatusController> {
 
   String _resolveMinioUrl(String path) {
     return ApiEndpoints.minioImageUrl(path);
+  }
+}
+
+/// "Latest" title with the client's round › button, which moves the tile strip
+/// two tiles along (back to the start once it reaches the end).
+class _LatestStrip extends StatefulWidget {
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+
+  const _LatestStrip({required this.itemCount, required this.itemBuilder});
+
+  @override
+  State<_LatestStrip> createState() => _LatestStripState();
+}
+
+class _LatestStripState extends State<_LatestStrip> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _next() {
+    if (!_scroll.hasClients) return;
+    final pos = _scroll.position;
+    final atEnd = pos.pixels >= pos.maxScrollExtent - 4;
+    final target = atEnd ? 0.0 : (pos.pixels + 232.w).clamp(0.0, pos.maxScrollExtent);
+    _scroll.animateTo(target, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+    return Column(
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(18.w, 6.h, 18.w, 12.h),
+          child: Row(
+            children: [
+              const Expanded(child: VaSectionTitle('Latest')),
+              if (widget.itemCount > 3)
+                Semantics(
+                  button: true,
+                  label: 'More updates',
+                  child: GestureDetector(
+                    onTap: _next,
+                    child: Container(
+                      width: 34.w,
+                      height: 34.w,
+                      decoration: vaGlass(context, circle: true, shadow: false),
+                      child: Icon(LucideIcons.chevronRight, size: 18.sp, color: colors.textPrimary),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 164.w,
+          child: ListView.separated(
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(horizontal: 18.w),
+            itemCount: widget.itemCount,
+            separatorBuilder: (context, index) => SizedBox(width: 10.w),
+            itemBuilder: widget.itemBuilder,
+          ),
+        ),
+      ],
+    );
   }
 }
