@@ -4,6 +4,8 @@ import 'package:get/get.dart';
 import 'package:studiopass/core/services/deep_link_router.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
+import 'package:studiopass/core/widgets/pill_tabs.dart';
+import 'package:studiopass/core/widgets/va_background.dart';
 import '../controllers/notification_controller.dart';
 import '../models/notification_model.dart';
 
@@ -15,6 +17,8 @@ class NotificationScreen extends StatefulWidget {
 }
 
 class _NotificationScreenState extends State<NotificationScreen> {
+  /// VA1 (D6): 0 = All, 1 = Unread (filters the notifications already loaded)
+  int _tab = 0;
   @override
   void initState() {
     super.initState();
@@ -40,14 +44,15 @@ class _NotificationScreenState extends State<NotificationScreen> {
         title: Text(
           'Notifications',
           style: TextStyle(
-            fontSize: 18.sp,
-            fontWeight: FontWeight.bold,
+            fontSize: 20.sp,
+            fontWeight: FontWeight.w700,
             color: colors.textPrimary,
           ),
         ),
-        backgroundColor: colors.surface,
+        backgroundColor: colors.background,
         foregroundColor: colors.textPrimary,
-        elevation: 0.5,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         actions: [
           Obx(() {
             if (controller.notifications.isEmpty) return const SizedBox.shrink();
@@ -62,14 +67,34 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 style: TextStyle(
                   fontSize: 13.sp,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.primary,
+                  color: colors.accentText,
                 ),
               ),
             );
           }),
         ],
       ),
-      body: Obx(() {
+      body: VaBackground(
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(16.w, 6.h, 16.w, 4.h),
+              child: Obx(() => PillTabs(
+                    labels: const ['All', 'Unread'],
+                    selected: _tab,
+                    onChanged: (i) => setState(() => _tab = i),
+                    counts: [0, controller.notifications.where((n) => !n.isRead).length],
+                  )),
+            ),
+            Expanded(child: _buildBody(colors, controller)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody(AppColorScheme colors, NotificationController controller) {
+    return Obx(() {
         if (controller.isLoading.value && controller.notifications.isEmpty) {
           return AppSkeletons.rows();
         }
@@ -131,6 +156,29 @@ class _NotificationScreenState extends State<NotificationScreen> {
           );
         }
 
+        final shown = _tab == 1
+            ? controller.notifications.where((n) => !n.isRead).toList()
+            : controller.notifications.toList();
+
+        if (shown.isEmpty) {
+          return RefreshIndicator(
+            onRefresh: () => controller.fetchNotifications(isRefresh: true),
+            color: AppColors.primary,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                SizedBox(height: 120.h),
+                Center(
+                  child: Text(
+                    "You're all caught up",
+                    style: TextStyle(fontSize: 15.sp, color: colors.textSecondary),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
         return RefreshIndicator(
           onRefresh: () => controller.fetchNotifications(isRefresh: true),
           color: AppColors.primary,
@@ -145,10 +193,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-              itemCount: controller.notifications.length + (controller.isLoadingMore.value ? 1 : 0),
+              itemCount: shown.length + (controller.isLoadingMore.value ? 1 : 0),
               separatorBuilder: (_, index) => SizedBox(height: 10.h),
               itemBuilder: (context, index) {
-                if (index == controller.notifications.length) {
+                if (index == shown.length) {
                   return Padding(
                     padding: EdgeInsets.symmetric(vertical: 12.h),
                     child: const Center(
@@ -156,14 +204,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     ),
                   );
                 }
-                final notification = controller.notifications[index];
+                final notification = shown[index];
                 return _buildNotificationItem(context, notification, colors, controller);
               },
             ),
           ),
         );
-      }),
-    );
+      });
   }
 
   Widget _buildNotificationItem(
@@ -181,20 +228,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
           controller.markAsRead(notification.id);
           DeepLinkRouter.openFromData(notification.data);
         },
-        borderRadius: BorderRadius.circular(14.r),
+        borderRadius: BorderRadius.circular(19.r),
         child: Container(
           padding: EdgeInsets.all(14.r),
           decoration: BoxDecoration(
-            color: isUnread
-                ? AppColors.primary.withOpacity(0.08)
-                : colors.surface,
-            borderRadius: BorderRadius.circular(14.r),
-            border: Border.all(
-              color: isUnread
-                  ? AppColors.primary.withOpacity(0.3)
-                  : colors.textSecondary.withOpacity(0.1),
-              width: isUnread ? 1.5 : 1.0,
-            ),
+            // VA1: white row card; unread ones are lightly tinted blue
+            color: isUnread ? colors.chip : colors.cardBackground,
+            borderRadius: BorderRadius.circular(19.r),
+            border: Border.all(color: colors.cardBorder),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,

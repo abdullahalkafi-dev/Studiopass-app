@@ -77,3 +77,9 @@ Client reference screens are kept locally (not in git): `dev/client/va1-design-f
   - His "Quick call" strip and the "+" button are **not** added: they would start calls from a new place, which is new behaviour, not design.
 - **Undo:** revert this commit.
 
+### 2.5 Notifications: All / Unread tabs (2026-12-22 13:34 BST)
+- **What:** Added the **All / Unread** pill tabs (D6) under the title; Unread shows its count. When a tab has nothing, it reads "You're all caught up". Rows are white cards (radius 19, thin border), and unread ones are tinted light blue. The page uses the gradient background, with a flat app bar on the page colour. "Mark all read" is in accent blue.
+- **Files:** `lib/features/notification/screens/notification_screen.dart`.
+- **Why:** D6 and client design. Unread filters the notifications already loaded; tapping, marking read and paging work as before.
+- **Undo:** revert this commit.
+
