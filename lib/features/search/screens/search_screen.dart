@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/routes/app_routes.dart';
 import '../../../core/widgets/app_states.dart';
 import '../../../core/widgets/broadcast_item_card.dart';
+import '../../../core/widgets/pill_tabs.dart';
+import '../../../core/widgets/va_background.dart';
 import '../controllers/global_search_controller.dart';
 
 import '../../../core/models/station_model.dart';
@@ -44,32 +47,31 @@ class SearchScreen extends GetView<GlobalSearchController> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColorScheme.of(context);
-
-    return Scaffold(
+    // VA1: client search page - back arrow + left "Search" title on the page gradient, the glass
+    // search field, the pill tab strip, then the same station rows as Home.
+    return VaScaffold(
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
+          icon: const Icon(LucideIcons.arrowLeft),
           onPressed: () => Get.back(),
         ),
-        title: TextField(
-          autofocus: true,
-          style: TextStyle(color: colors.textPrimary, fontSize: 16.sp),
-          onChanged: controller.updateQuery,
-          decoration: InputDecoration(
-            hintText: 'Search radios, tvs, channels...',
-            hintStyle: TextStyle(color: colors.textSecondary, fontSize: 16.sp),
-            border: InputBorder.none,
-          ),
-        ),
+        titleSpacing: 0,
+        title: const Text('Search'),
       ),
       body: Column(
         children: [
-          SizedBox(height: 10.h),
-          // Category Chips
-          _buildCategoryChips(context),
-          SizedBox(height: 20.h),
+          Padding(
+            padding: EdgeInsets.fromLTRB(18.w, 4.h, 18.w, 0),
+            child: _buildSearchField(context),
+          ),
+          // Category tabs (client top11 strip, 4 px wider than the page padding)
+          Padding(
+            padding: EdgeInsets.fromLTRB(14.w, 12.h, 14.w, 8.h),
+            child: _buildCategoryChips(context),
+          ),
           // Results
           Expanded(
             child: Obx(() {
@@ -93,9 +95,10 @@ class SearchScreen extends GetView<GlobalSearchController> {
                     const StaleStrip(),
                   Expanded(
                     child: ListView.separated(
-                      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsets.fromLTRB(18.w, 4.h, 18.w, 24.h),
                       itemCount: results.length,
-                      separatorBuilder: (context, index) => SizedBox(height: 16.h),
+                      separatorBuilder: (context, index) => SizedBox(height: 8.h),
                       itemBuilder: (context, index) {
                         return BroadcastItemCard(
                           station: results[index],
@@ -124,41 +127,54 @@ class SearchScreen extends GetView<GlobalSearchController> {
     );
   }
 
-  Widget _buildCategoryChips(BuildContext context) {
+  /// Client search field: glass rounded rectangle (radius 14), ~45 high, search icon,
+  /// 15 px text with a muted placeholder.
+  Widget _buildSearchField(BuildContext context) {
     final colors = AppColorScheme.of(context);
-    final categories = ['All', 'Radios', 'TVs', 'Channels'];
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: EdgeInsets.symmetric(horizontal: 16.w),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final muted = isDark ? const Color(0xFFC2CCD2) : colors.textSecondary;
+    return Container(
+      height: 45.h,
+      padding: EdgeInsets.symmetric(horizontal: 14.w),
+      decoration: vaGlass(context, radius: 14.r),
       child: Row(
-        children: categories.map((cat) {
-          return Obx(() {
-            bool isSelected = controller.selectedCategory.value == cat;
-            return Padding(
-              padding: EdgeInsets.only(right: 10.w),
-              child: ChoiceChip(
-                label: Text(cat),
-                selected: isSelected,
-                onSelected: (selected) {
-                  if (selected) controller.updateCategory(cat);
-                },
-                backgroundColor: colors.border,
-                selectedColor: AppColors.primary,
-                labelStyle: TextStyle(
-                  color: isSelected ? colors.textOnPrimary : colors.textSecondary,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20.r),
-                ),
-                showCheckmark: false,
+        children: [
+          Icon(LucideIcons.search, color: muted, size: 19.sp),
+          SizedBox(width: 11.w),
+          Expanded(
+            child: TextField(
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              cursorColor: AppColors.primary,
+              style: TextStyle(color: colors.textPrimary, fontSize: 15.sp),
+              onChanged: controller.updateQuery,
+              decoration: InputDecoration(
+                isDense: true,
+                filled: false,
+                contentPadding: EdgeInsets.zero,
+                hintText: 'Radios, TVs or channels',
+                hintStyle: TextStyle(color: muted, fontSize: 15.sp),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
               ),
-            );
-          });
-        }).toList(),
+            ),
+          ),
+        ],
       ),
     );
+  }
+
+  Widget _buildCategoryChips(BuildContext context) {
+    const categories = ['All', 'Radios', 'TVs', 'Channels'];
+    return Obx(() {
+      final selected = categories.indexOf(controller.selectedCategory.value);
+      return PillTabs(
+        labels: categories,
+        selected: selected < 0 ? 0 : selected,
+        onChanged: (i) => controller.updateCategory(categories[i]),
+      );
+    });
   }
 
   Widget _buildEmptyState(BuildContext context) {
@@ -169,9 +185,9 @@ class SearchScreen extends GetView<GlobalSearchController> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
-            Icons.search_off,
-            size: 64.sp,
-            color: colors.textSecondary.withOpacity(0.3),
+            LucideIcons.searchX,
+            size: 52.sp,
+            color: colors.textSecondary.withValues(alpha: 0.45),
           ),
           SizedBox(height: 16.h),
           Text(
@@ -180,7 +196,7 @@ class SearchScreen extends GetView<GlobalSearchController> {
                 : 'No results found',
             style: TextStyle(
               color: colors.textSecondary,
-              fontSize: 16.sp,
+              fontSize: 15.sp,
             ),
           ),
         ],
