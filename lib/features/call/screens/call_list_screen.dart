@@ -607,8 +607,8 @@ class CallListScreen extends GetView<CallHistoryController> {
                   ],
                   Divider(color: colors.border.withValues(alpha: 0.3), height: 16.h),
                   _buildDetailRow(
-                    'Credits',
-                    isConnected ? '$creditsUsed credit deducted' : 'Credit refunded',
+                    'Studio Credits',
+                    isConnected ? '$creditsUsed Studio Credit deducted' : 'Studio Credit refunded',
                     colors,
                     valueColor: isConnected ? colors.textPrimary : const Color(0xFF25D366),
                   ),

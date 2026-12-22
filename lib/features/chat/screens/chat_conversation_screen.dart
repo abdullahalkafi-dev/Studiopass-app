@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+import 'package:studiopass/core/config/app_features.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/theme/chat_style.dart';
 import 'package:studiopass/core/services/show_service.dart';
@@ -381,7 +382,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         padding: EdgeInsets.only(top: 2.h, bottom: 2.h),
         child: Semantics(
           button: true,
-          label: 'Open wallet. Balance $balance credits',
+          label: 'Open wallet. Balance $balance Studio Credits',
           child: InkWell(
             onTap: () => HomeHeader.showWalletSheet(context),
             borderRadius: BorderRadius.circular(14.r),
@@ -397,7 +398,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                       style: TextStyle(color: colors.textSecondary, fontSize: 12.sp),
                       children: [
                         TextSpan(
-                          text: '$balance ${balance == 1 ? 'credit' : 'credits'}',
+                          text: '$balance ${balance == 1 ? 'Studio Credit' : 'Studio Credits'}',
                           style: TextStyle(
                             color: balance > 0 ? ChatStyle.brand : AppColors.error,
                             fontWeight: FontWeight.w600,
@@ -409,7 +410,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   SizedBox(width: 6.w),
                   Icon(balance > 0 ? Icons.chevron_right_rounded : Icons.add_circle_outline_rounded,
                       size: 16.r, color: balance > 0 ? colors.textSecondary : AppColors.error),
-                  if (balance <= 0) ...[
+                  if (balance <= 0 && AppFeatures.paymentsEnabled) ...[
                     SizedBox(width: 3.w),
                     Text('Top up',
                         style: TextStyle(color: AppColors.error, fontSize: 12.sp, fontWeight: FontWeight.w600)),

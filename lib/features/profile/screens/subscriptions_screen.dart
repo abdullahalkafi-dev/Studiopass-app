@@ -121,7 +121,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
               ),
               SizedBox(height: 4.h),
               Text(
-                'You will receive ${package.credits} credits. Enter your MTN or Airtel Uganda number.',
+                'You will receive ${package.credits} Studio Credits. Enter your MTN or Airtel Uganda number.',
                 style: TextStyle(color: colors.textSecondary, fontSize: 13.sp),
               ),
               SizedBox(height: 16.h),
@@ -237,13 +237,13 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       if (Get.isRegistered<ChatController>()) {
         await Get.find<ChatController>().fetchCreditBalance();
       }
-      _showMessage('Payment successful', '${package.credits} credits have been added to your account.');
+      _showMessage('Payment successful', '${package.credits} Studio Credits have been added to your account.');
     } else if (outcome.startsWith('failed:')) {
       _showMessage('Payment failed', outcome.substring('failed:'.length), isError: true);
     } else {
       _showMessage(
         'Payment pending',
-        'We have not received confirmation yet. If you approved the payment, your credits will appear shortly.',
+        'We have not received confirmation yet. If you approved the payment, your Studio Credits will appear shortly.',
       );
     }
   }
@@ -276,7 +276,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
           onPressed: () => Get.back(),
         ),
         title: Text(
-          'Buy Credits',
+          'Buy Studio Credits',
           style: TextStyle(color: colors.textPrimary, fontSize: 18.sp, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
@@ -373,7 +373,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                     borderRadius: BorderRadius.circular(14.r),
                   ),
                   child: Text(
-                    'Your balance: ${Get.find<ChatController>().remainingMessages.value} credits',
+                    'Your balance: ${Get.find<ChatController>().remainingMessages.value} Studio Credits',
                     style: TextStyle(color: colors.textOnPrimary, fontSize: 13.sp, fontWeight: FontWeight.w600),
                   ),
                 )),
@@ -480,7 +480,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                 style: TextStyle(color: colors.textPrimary, fontSize: 34.sp, fontWeight: FontWeight.w800, height: 1),
               ),
               SizedBox(width: 6.w),
-              Text('credits', style: TextStyle(color: colors.textSecondary, fontSize: 14.sp)),
+              Text('Studio Credits', style: TextStyle(color: colors.textSecondary, fontSize: 14.sp)),
             ],
           ),
           if (package.label.isNotEmpty) ...[
@@ -494,7 +494,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
           ),
           if (perCredit.isFinite)
             Text(
-              'UGX ${perCredit.round()} per credit',
+              'UGX ${perCredit.round()} per Studio Credit',
               style: TextStyle(color: colors.textSecondary, fontSize: 12.sp),
             ),
           SizedBox(height: 14.h),

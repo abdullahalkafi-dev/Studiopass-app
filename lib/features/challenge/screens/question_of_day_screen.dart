@@ -393,7 +393,7 @@ class _QuestionOfDayScreenState extends State<QuestionOfDayScreen> {
         title: const Text('Leave Challenge?'),
         content: Text(
           paid
-              ? 'Your answers will be lost. Credits are not charged until you submit. Entry cost: $cost credit${cost == 1 ? '' : 's'}.'
+              ? 'Your answers will be lost. Studio Credits are not charged until you submit. Entry cost: $cost Studio Credit${cost == 1 ? '' : 's'}.'
               : 'Your progress will be lost. Are you sure?',
         ),
         actions: [

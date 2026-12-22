@@ -1,9 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
+import 'package:studiopass/core/constants/api_endpoints.dart';
+import 'package:studiopass/core/services/api_service.dart';
+import 'package:studiopass/core/services/session_manager.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
@@ -194,12 +198,77 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
                         )),
                 ),
               ),
+              SizedBox(height: 24.h),
+              // Delete account (Google Play requires an in-app way to delete the account)
+              TextButton.icon(
+                onPressed: _deleting ? null : () => _confirmDeleteAccount(context),
+                icon: Icon(Icons.delete_outline, color: AppColors.error, size: 20.r),
+                label: Text(
+                  'Delete account',
+                  style: TextStyle(
+                    color: AppColors.error,
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
               SizedBox(height: 40.h),
             ],
           ),
         ),
       ),
     );
+  }
+
+  bool _deleting = false;
+
+  Future<void> _confirmDeleteAccount(BuildContext context) async {
+    final colors = AppColorScheme.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: colors.surface,
+        title: Text('Delete your account?', style: TextStyle(color: colors.textPrimary)),
+        content: Text(
+          'This deletes your account now. Your name, photo and phone number are erased, '
+          'and your remaining Studio Credits are lost. Payment records are kept without your '
+          'personal details. This cannot be undone.',
+          style: TextStyle(color: colors.textSecondary, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('Cancel', style: TextStyle(color: colors.textSecondary)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('Delete account', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _deleting = true);
+    try {
+      final response = await ApiService.delete(ApiEndpoints.userProfile);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        // The server already ended every session, so log out locally without calling it again.
+        await SessionManager.logout(notifyServer: false);
+        Get.snackbar('Account deleted', 'Your account has been deleted.');
+        return;
+      }
+      String message = 'Could not delete your account. Please try again.';
+      try {
+        final body = jsonDecode(response.body);
+        if (body is Map && body['message'] is String) message = body['message'] as String;
+      } catch (_) {}
+      Get.snackbar('Delete account', message);
+    } catch (_) {
+      Get.snackbar('Delete account', 'No connection. Please try again.');
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
   }
 
   Widget _buildAvatarSection(BuildContext context) {

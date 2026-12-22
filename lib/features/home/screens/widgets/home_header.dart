@@ -5,6 +5,7 @@ import '../../../../core/routes/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../chat/controllers/chat_controller.dart';
 import '../../../profile/controllers/profile_controller.dart';
+import 'package:studiopass/core/config/app_features.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
 import 'qr_scanner_modal.dart';
 
@@ -92,7 +93,7 @@ class HomeHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Available Credits',
+                    'Available Studio Credits',
                     style: TextStyle(
                       color: colors.textSecondary,
                       fontSize: 13.sp,
@@ -100,7 +101,7 @@ class HomeHeader extends StatelessWidget {
                   ),
                   SizedBox(height: 6.h),
                   Obx(() => Text(
-                        '${chatController.remainingMessages.value} Credits',
+                        '${chatController.remainingMessages.value} Studio Credits',
                         style: TextStyle(
                           color: colors.textPrimary,
                           fontSize: 26.sp,
@@ -112,7 +113,8 @@ class HomeHeader extends StatelessWidget {
             ),
             SizedBox(height: 24.h),
 
-            // Buy Credits Button
+            // Buy Credits Button (hidden in the Play build)
+            if (AppFeatures.paymentsEnabled) ...[
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
@@ -140,6 +142,7 @@ class HomeHeader extends StatelessWidget {
               ),
             ),
             SizedBox(height: 12.h),
+            ],
 
             // Payment History Button
             SizedBox(
@@ -151,7 +154,7 @@ class HomeHeader extends StatelessWidget {
                 },
                 icon: Icon(Icons.history, size: 20.r),
                 label: Text(
-                  'Payment History',
+                  AppFeatures.paymentsEnabled ? 'Payment History' : 'Credit History',
                   style: TextStyle(
                     fontSize: 16.sp,
                     fontWeight: FontWeight.w600,

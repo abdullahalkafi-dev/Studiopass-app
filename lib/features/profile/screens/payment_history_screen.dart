@@ -195,44 +195,44 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
     String amountText = '';
 
     if (type == 'admin_grant') {
-      title = 'Free Credits Granted';
+      title = 'Free Studio Credits Granted';
       iconData = Icons.card_giftcard;
       iconColor = const Color(0xFF00B2FF);
       iconBgColor = const Color(0xFF00B2FF).withValues(alpha: 0.15);
-      amountText = '+$amount Credits (Free)';
+      amountText = '+$amount Studio Credits (Free)';
     } else if (type == 'purchase') {
-      title = 'Credit Purchase';
+      title = 'Studio Credit Purchase';
       iconData = Icons.account_balance_wallet;
       iconColor = Colors.green;
       iconBgColor = Colors.green.withValues(alpha: 0.15);
       final localAmount = tx['localAmount'];
       final currency = tx['currency'] ?? '';
       if (localAmount != null && currency.toString().isNotEmpty) {
-        amountText = '+$amount Credits ($localAmount $currency)';
+        amountText = '+$amount Studio Credits ($localAmount $currency)';
       } else {
-        amountText = '+$amount Credits';
+        amountText = '+$amount Studio Credits';
       }
     } else if (type == 'message_deduction') {
       title = 'Message Sent';
       iconData = Icons.message_outlined;
       iconColor = Colors.blueAccent;
       iconBgColor = Colors.blueAccent.withValues(alpha: 0.15);
-      amountText = '-${amount.abs()} Credit';
+      amountText = '-${amount.abs()} Studio Credit';
     } else if (type == 'call_deduction') {
       title = 'Voice Call';
       iconData = Icons.phone_outlined;
       iconColor = Colors.orange;
       iconBgColor = Colors.orange.withValues(alpha: 0.15);
-      amountText = '-${amount.abs()} Credit';
+      amountText = '-${amount.abs()} Studio Credit';
     } else if (type == 'challenge_reward') {
       title = 'Challenge Reward';
       iconData = Icons.emoji_events_outlined;
       iconColor = Colors.amber;
       iconBgColor = Colors.amber.withValues(alpha: 0.15);
-      amountText = '+$amount Credits';
+      amountText = '+$amount Studio Credits';
     } else {
       title = type.replaceAll('_', ' ').capitalizeFirst ?? type;
-      amountText = '${amount >= 0 ? '+' : ''}$amount Credits';
+      amountText = '${amount >= 0 ? '+' : ''}$amount Studio Credits';
     }
 
     // Format local time

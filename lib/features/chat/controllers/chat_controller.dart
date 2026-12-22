@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:studiopass/core/config/app_features.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/models/conversation_model.dart';
 import 'package:studiopass/core/models/message_model.dart';
@@ -520,7 +521,7 @@ class ChatController extends GetxController with WidgetsBindingObserver {
       if (!_isNetworkProblem(e)) {
         Get.snackbar(
           'Balance Error',
-          'Could not fetch credit balance. Please try again.',
+          'Could not load your Studio Credits balance. Please try again.',
         );
       }
     }
@@ -1236,7 +1237,9 @@ class ChatController extends GetxController with WidgetsBindingObserver {
       } else if (errorMsg.contains('No active show')) {
         userMessage = 'No active show right now. Please try again during show hours.';
       } else if (errorMsg.contains('Insufficient credits')) {
-        userMessage = 'You don\'t have enough credits. Top up to keep messaging.';
+        userMessage = AppFeatures.paymentsEnabled
+            ? 'You don\'t have enough Studio Credits. Top up to keep messaging.'
+            : 'You don\'t have enough Studio Credits. Contact StudioPass support to get more.';
       } else {
         userMessage = 'Failed to send message. Tap the message to try again.';
       }
@@ -1629,7 +1632,7 @@ class ChatController extends GetxController with WidgetsBindingObserver {
               ),
               const SizedBox(height: 16),
               const Text(
-                'No Credits Left',
+                'No Studio Credits Left',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 18,
@@ -1638,7 +1641,10 @@ class ChatController extends GetxController with WidgetsBindingObserver {
               ),
               const SizedBox(height: 8),
               Text(
-                message ?? 'You\'ve used all your credits.\nTop-up to keep messaging and calling.',
+                message ??
+                    (AppFeatures.paymentsEnabled
+                        ? 'You\'ve used all your Studio Credits.\nTop-up to keep messaging and calling.'
+                        : 'You\'ve used all your Studio Credits.\nContact StudioPass support to get more.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.6),
@@ -1647,6 +1653,7 @@ class ChatController extends GetxController with WidgetsBindingObserver {
                 ),
               ),
               const SizedBox(height: 24),
+              if (AppFeatures.paymentsEnabled)
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(

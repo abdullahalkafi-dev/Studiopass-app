@@ -133,17 +133,17 @@ class _ChallengeListScreenState extends State<ChallengeListScreen> {
                       ),
                     ),
                     SizedBox(height: 12.h),
-                    _modalRow('Entry cost', '$cost credit${cost > 1 ? 's' : ''}', colors),
+                    _modalRow('Entry cost', '$cost Studio Credit${cost > 1 ? 's' : ''}', colors),
                     if (loadingBalance)
                       _modalRow('Your balance', 'Loading…', colors)
                     else
                       _modalRow(
                         'Your balance',
-                        balance != null ? '$balance credits' : 'Could not load',
+                        balance != null ? '$balance Studio Credits' : 'Could not load',
                         colors,
                       ),
                     if (after != null)
-                      _modalRow('After you submit', '$after credits', colors),
+                      _modalRow('After you submit', '$after Studio Credits', colors),
                     SizedBox(height: 8.h),
                     Container(
                       width: double.infinity,
@@ -164,13 +164,13 @@ class _ChallengeListScreenState extends State<ChallengeListScreen> {
                     ),
                     SizedBox(height: 10.h),
                     Text(
-                      'Credits are taken when you submit, not when you open the challenge.',
+                      'Studio Credits are taken when you submit, not when you open the challenge.',
                       style: TextStyle(fontSize: 11.sp, color: colors.textSecondary),
                     ),
                     if (balanceFailed) ...[
                       SizedBox(height: 8.h),
                       Text(
-                        'Balance could not load. You can retry, or play anyway — credits are still charged on submit if you have enough.',
+                        'Balance could not load. You can retry, or play anyway — Studio Credits are still charged on submit if you have enough.',
                         style: TextStyle(
                           fontSize: 12.sp,
                           fontWeight: FontWeight.w500,
@@ -181,7 +181,7 @@ class _ChallengeListScreenState extends State<ChallengeListScreen> {
                     if (!loadingBalance && balance != null && !canAfford) ...[
                       SizedBox(height: 8.h),
                       Text(
-                        'Not enough credits to join this challenge.',
+                        'Not enough Studio Credits to join this challenge.',
                         style: TextStyle(
                           fontSize: 12.sp,
                           fontWeight: FontWeight.w600,
@@ -249,7 +249,7 @@ class _ChallengeListScreenState extends State<ChallengeListScreen> {
                               ? 'Confirm & play'
                               : balanceFailed
                                   ? 'Confirm & play'
-                                  : 'Not enough credits',
+                                  : 'Not enough Studio Credits',
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),

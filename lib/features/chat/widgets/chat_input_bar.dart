@@ -1425,7 +1425,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
             ),
             SizedBox(height: 4.h),
             Text(
-              hasDraft ? 'It uses 1 credit. Your typed message stays in the box.' : 'It uses 1 credit.',
+              hasDraft ? 'It uses 1 Studio Credit. Your typed message stays in the box.' : 'It uses 1 Studio Credit.',
               textAlign: TextAlign.center,
               style: TextStyle(color: colors.textSecondary, fontSize: 13.sp),
             ),

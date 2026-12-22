@@ -249,7 +249,7 @@ class CallHistoryController extends GetxController {
       if (Get.isRegistered<ChatController>()) {
         Get.find<ChatController>().showQuotaModal();
       } else {
-        Get.snackbar('Credit Required', 'You need credits to initiate a voice call.');
+        Get.snackbar('Studio Credits Required', 'You need Studio Credits to start a voice call.');
       }
       return;
     }

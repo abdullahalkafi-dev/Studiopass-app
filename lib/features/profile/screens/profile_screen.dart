@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+import 'package:studiopass/core/config/app_features.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
@@ -125,17 +126,19 @@ class ProfileScreen extends GetView<ProfileController> {
         onTap: () => Get.toNamed(AppRoutes.accountInformation),
       ),
       _buildDivider(context),
-      _buildMenuItem(
-        context,
-        icon: Icons.subscriptions_outlined,
-        title: 'Subscriptions',
-        onTap: () => Get.toNamed(AppRoutes.subscriptions),
-      ),
-      _buildDivider(context),
+      if (AppFeatures.paymentsEnabled) ...[
+        _buildMenuItem(
+          context,
+          icon: Icons.subscriptions_outlined,
+          title: 'Buy Studio Credits',
+          onTap: () => Get.toNamed(AppRoutes.subscriptions),
+        ),
+        _buildDivider(context),
+      ],
       _buildMenuItem(
         context,
         icon: Icons.history,
-        title: 'Payment History',
+        title: AppFeatures.paymentsEnabled ? 'Payment History' : 'Credit History',
         onTap: () => Get.toNamed(AppRoutes.paymentHistory),
       ),
       _buildDivider(context),

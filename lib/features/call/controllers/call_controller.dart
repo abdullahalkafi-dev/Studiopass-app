@@ -394,7 +394,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
           cancelledCallId == callId.value &&
           (state.value == CallState.queued || state.value == CallState.connecting)) {
         _endCallCleanup();
-        Get.snackbar('Call', 'Call cancelled. Credit refunded.');
+        Get.snackbar('Call', 'Call cancelled. Studio Credit refunded.');
       }
     });
   }
@@ -492,7 +492,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
       CustomProgressDialog.hide();
       final errorMsg = e.toString();
       if (errorMsg.contains('Insufficient credits')) {
-        errorMessage.value = 'You don\'t have enough credits to make a call.';
+        errorMessage.value = 'You don\'t have enough Studio Credits to make a call.';
         if (Get.isRegistered<ChatController>()) {
           Get.find<ChatController>().showQuotaModal();
         } else {
@@ -1202,7 +1202,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
         // The server no longer has this call: it was ended or cancelled while we were not listening
         if (state.value == CallState.queued || state.value == CallState.connecting) {
           _endCallCleanup();
-          Get.snackbar('Call', 'Your call ended. Any unused credit was refunded.');
+          Get.snackbar('Call', 'Your call ended. Any unused Studio Credit was refunded.');
         }
         return;
       }
