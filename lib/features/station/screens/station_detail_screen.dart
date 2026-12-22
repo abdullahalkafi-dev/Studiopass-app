@@ -18,6 +18,7 @@ import 'package:studiopass/features/chat/controllers/chat_controller.dart';
 import 'package:studiopass/features/poll/controllers/poll_controller.dart';
 import 'package:studiopass/features/poll/screens/poll_detail_screen.dart';
 import 'package:studiopass/features/challenge/screens/challenge_list_screen.dart';
+import 'package:studiopass/features/challenge/widgets/station_challenges_preview.dart';
 import 'package:studiopass/features/channel_poll/controllers/channel_poll_controller.dart';
 import 'package:studiopass/features/channel_poll/screens/channel_poll_list_screen.dart';
 import 'package:studiopass/features/channel_poll/screens/category_detail_screen.dart';
@@ -638,17 +639,20 @@ class StationDetailScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionTitle(colors, 'Challenges'),
-        SizedBox(height: 12.h),
-        _glassRow(
-          context: context,
-          colors: colors,
-          icon: LucideIcons.trophy,
-          title: 'View Active Challenges',
-          subtitle: 'Participate in quizzes and games',
-          onTap: () => Get.to(() => ChallengeListScreen(stationId: station.id, stationName: station.name)),
+        _sectionTitle(
+          colors,
+          'Challenges',
+          trailing: GestureDetector(
+            onTap: () => Get.to(() => ChallengeListScreen(stationId: station.id, stationName: station.name)),
+            child: Text(
+              'See all',
+              style: TextStyle(color: colors.accentText, fontSize: 14.sp, fontWeight: FontWeight.w500),
+            ),
+          ),
         ),
-        SizedBox(height: 24.h),
+        SizedBox(height: 12.h),
+        StationChallengesPreview(stationId: station.id, stationName: station.name),
+        SizedBox(height: 10.h),
       ],
     );
   }

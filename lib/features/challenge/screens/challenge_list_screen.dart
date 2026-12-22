@@ -9,6 +9,10 @@ import 'fastest_answer_screen.dart';
 import 'question_of_day_screen.dart';
 import 'challenge_result_screen.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
+import 'package:studiopass/core/widgets/pill_tabs.dart';
+import 'package:studiopass/core/widgets/va_background.dart';
+import 'package:studiopass/features/profile/widgets/va_rows.dart';
+import '../widgets/va_challenge_card.dart';
 
 class ChallengeListScreen extends StatefulWidget {
   final String stationId;
@@ -285,58 +289,14 @@ class _ChallengeListScreenState extends State<ChallengeListScreen> {
     );
   }
 
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'active':
-        return Colors.green;
-      case 'scheduled':
-        return AppColors.primary;
-      case 'completed':
-        return Colors.grey;
-      case 'cancelled':
-        return Colors.red;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  String _statusLabel(String status) {
-    switch (status) {
-      case 'active':
-        return 'ACTIVE';
-      case 'scheduled':
-        return 'UPCOMING';
-      case 'completed':
-        return 'COMPLETED';
-      case 'cancelled':
-        return 'CANCELLED';
-      default:
-        return status.toUpperCase();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = AppColorScheme.of(context);
 
-    return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        backgroundColor: colors.background,
-        elevation: 0,
-        leading: GestureDetector(
-          onTap: () => Get.back(),
-          child: Icon(Icons.arrow_back, color: colors.textPrimary, size: 22.sp),
-        ),
-        centerTitle: true,
-        title: Text(
-          widget.stationName.isNotEmpty ? widget.stationName : 'Challenges',
-          style: TextStyle(
-            color: colors.textPrimary,
-            fontSize: 18.sp,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+    return VaScaffold(
+      appBar: vaInnerAppBar(
+        context,
+        title: widget.stationName.isNotEmpty ? widget.stationName : 'Challenges',
       ),
       body: Column(
         children: [
@@ -407,229 +367,29 @@ class _ChallengeListScreenState extends State<ChallengeListScreen> {
         padding: EdgeInsets.all(16.w),
         itemCount: items.length,
         itemBuilder: (context, index) {
-          return _buildChallengeCard(items[index], colors);
+          final c = items[index];
+          return VaChallengeCard(
+            challenge: c,
+            hostName: widget.stationName,
+            onTap: () => _openChallenge(c),
+          );
         },
       ),
     );
   }
 
   Widget _buildFilterChips(AppColorScheme colors) {
+    const tabs = ChallengeController.filterTabs;
     return Obx(() {
-      final selected = controller.listFilter.value;
-      Widget chip(ChallengeListFilter f, String label) {
-        final isOn = selected == f;
-        return Padding(
-          padding: EdgeInsets.only(right: 8.w),
-          child: ChoiceChip(
-            label: Text(label),
-            selected: isOn,
-            onSelected: (_) => controller.setListFilter(f),
-            selectedColor: AppColors.primary.withOpacity(0.15),
-            labelStyle: TextStyle(
-              fontSize: 12.sp,
-              fontWeight: FontWeight.w600,
-              color: isOn ? AppColors.primary : colors.textSecondary,
-            ),
-          ),
-        );
-      }
-
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
-        child: Row(
-          children: [
-            chip(ChallengeListFilter.all, 'All'),
-            chip(ChallengeListFilter.active, 'Active'),
-            chip(ChallengeListFilter.upcoming, 'Upcoming'),
-            chip(ChallengeListFilter.past, 'Past'),
-          ],
+      final selected = tabs.indexOf(controller.listFilter.value);
+      return Padding(
+        padding: EdgeInsets.fromLTRB(16.w, 4.h, 16.w, 6.h),
+        child: PillTabs(
+          labels: const ['All', 'Active', 'Upcoming', 'Past'],
+          selected: selected < 0 ? 0 : selected,
+          onChanged: (i) => controller.setListFilter(tabs[i]),
         ),
       );
     });
-  }
-
-  Widget _buildChallengeCard(ChallengeModel challenge, AppColorScheme colors) {
-    final statusColor = _statusColor(challenge.status);
-    final canPlay =
-        challenge.status == 'active' && !challenge.hasParticipated;
-
-    return GestureDetector(
-      onTap: () => _openChallenge(challenge),
-      child: Container(
-        margin: EdgeInsets.only(bottom: 12.h),
-        padding: EdgeInsets.all(14.w),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(12.r),
-          border: Border.all(
-            color: challenge.status == 'active'
-                ? AppColors.primary.withOpacity(0.3)
-                : colors.border,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 3.h),
-                  decoration: BoxDecoration(
-                    color: statusColor.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(4.r),
-                  ),
-                  child: Text(
-                    _statusLabel(challenge.status),
-                    style: TextStyle(
-                      fontSize: 9.sp,
-                      fontWeight: FontWeight.w700,
-                      color: statusColor,
-                    ),
-                  ),
-                ),
-                SizedBox(width: 6.w),
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 3.h),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(4.r),
-                  ),
-                  child: Text(
-                    challenge.typeLabel,
-                    style: TextStyle(
-                      fontSize: 9.sp,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
-                if (challenge.hasParticipated) ...[
-                  SizedBox(width: 6.w),
-                  Container(
-                    padding:
-                        EdgeInsets.symmetric(horizontal: 6.w, vertical: 3.h),
-                    decoration: BoxDecoration(
-                      color: Colors.teal.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(4.r),
-                    ),
-                    child: Text(
-                      'PLAYED',
-                      style: TextStyle(
-                        fontSize: 9.sp,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.teal[700],
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            SizedBox(height: 10.h),
-            Text(
-              challenge.title,
-              style: TextStyle(
-                fontSize: 15.sp,
-                fontWeight: FontWeight.w600,
-                color: colors.textPrimary,
-              ),
-            ),
-            SizedBox(height: 4.h),
-            Text(
-              challenge.description,
-              style: TextStyle(fontSize: 12.sp, color: colors.textSecondary),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            SizedBox(height: 6.h),
-            Text(
-              _scheduleLabel(challenge),
-              style: TextStyle(fontSize: 11.sp, color: colors.textSecondary),
-            ),
-            SizedBox(height: 6.h),
-            Container(
-              padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-              decoration: BoxDecoration(
-                color: Colors.amber.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(6.r),
-                border: Border.all(color: Colors.amber.withOpacity(0.3)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.emoji_events_outlined,
-                      size: 13.sp, color: Colors.amber[800]),
-                  SizedBox(width: 4.w),
-                  Flexible(
-                    child: Text(
-                      'Prize: ${challenge.prizeDisplay}',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.sp,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.amber[900],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (challenge.billingMode == 'credits' && challenge.creditCost > 0)
-              Padding(
-                padding: EdgeInsets.only(top: 6.h),
-                child: Text(
-                  'Entry: ${challenge.creditCost} credit${challenge.creditCost > 1 ? 's' : ''}',
-                  style: TextStyle(
-                    fontSize: 11.sp,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.orange[800],
-                  ),
-                ),
-              ),
-            SizedBox(height: 10.h),
-            Row(
-              children: [
-                Icon(Icons.people_outline, size: 14, color: colors.textSecondary),
-                SizedBox(width: 4.w),
-                Text(
-                  '${challenge.totalParticipants} participants',
-                  style: TextStyle(fontSize: 11.sp, color: colors.textSecondary),
-                ),
-                const Spacer(),
-                Text(
-                  canPlay
-                      ? 'Tap to play'
-                      : challenge.hasParticipated
-                          ? 'View results'
-                          : challenge.status == 'scheduled'
-                              ? 'Starts soon'
-                              : 'View results',
-                  style: TextStyle(
-                    fontSize: 11.sp,
-                    color: canPlay ? AppColors.primary : colors.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _scheduleLabel(ChallengeModel c) {
-    DateTime? start = c.startsAt ?? c.startDate;
-    DateTime? end = c.endsAt ?? c.endDate;
-    String fmt(DateTime? d) {
-      if (d == null) return '—';
-      final t = d.toLocal();
-      final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
-      final m = t.minute.toString().padLeft(2, '0');
-      final period = t.hour >= 12 ? 'PM' : 'AM';
-      return '${t.day}/${t.month} $h:$m $period';
-    }
-
-    return '${fmt(start)} → ${fmt(end)}';
   }
 }

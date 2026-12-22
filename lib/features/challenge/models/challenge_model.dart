@@ -25,6 +25,8 @@ class ChallengeModel {
   final String? currency;
   final int numberOfWinners;
   final String? sponsorName;
+  /// Optional banner photo (MinIO path) for the challenge card.
+  final String? coverImage;
   final String? collectionInstructions;
 
   ChallengeModel({
@@ -53,6 +55,7 @@ class ChallengeModel {
     this.currency,
     this.numberOfWinners = 1,
     this.sponsorName,
+    this.coverImage,
     this.collectionInstructions,
   });
 
@@ -86,6 +89,7 @@ class ChallengeModel {
       currency: currency,
       numberOfWinners: numberOfWinners,
       sponsorName: sponsorName,
+      coverImage: coverImage,
       collectionInstructions: collectionInstructions,
     );
   }
@@ -141,6 +145,9 @@ class ChallengeModel {
       currency: json['currency'],
       numberOfWinners: json['numberOfWinners'] ?? 1,
       sponsorName: json['sponsorName'],
+      coverImage: json['coverImage'] is String && (json['coverImage'] as String).isNotEmpty
+          ? json['coverImage']
+          : null,
       collectionInstructions: json['collectionInstructions'],
     );
   }
