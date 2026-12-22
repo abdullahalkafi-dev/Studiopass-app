@@ -455,7 +455,7 @@ class StatusListScreen extends GetView<StatusController> {
     return Container(
       color: colors.surface,
       child: Icon(
-        LucideIcons.circleDashed,
+        LucideIcons.radio,
         size: small ? 16.w : 26.w,
         color: colors.textSecondary,
       ),

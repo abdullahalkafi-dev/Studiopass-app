@@ -97,11 +97,13 @@ class CallCard extends StatelessWidget {
                               ],
                             ),
                           ),
-                          if (!bigText)
+                          if (!bigText) ...[
+                            SizedBox(width: 10.w),
                             SizedBox(
                               height: 40.r,
                               child: Align(alignment: Alignment.bottomRight, child: timeText),
                             ),
+                          ],
                         ],
                       ),
                       if (bigText)

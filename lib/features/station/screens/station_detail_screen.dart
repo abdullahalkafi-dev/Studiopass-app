@@ -227,7 +227,7 @@ class StationDetailScreen extends StatelessWidget {
 
                               SizedBox(height: 10.h),
                               Text(
-                                '${_formatCount(station.followersCount)} StudioPass followers',
+                                '${_formatCount(station.followersCount)} StudioPass ${station.followersCount == 1 ? 'follower' : 'followers'}',
                                 style: TextStyle(color: colors.textSecondary, fontSize: 13.sp),
                               ),
                               SizedBox(height: 24.h),

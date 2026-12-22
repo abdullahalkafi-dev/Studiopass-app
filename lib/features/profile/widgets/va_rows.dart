@@ -86,7 +86,7 @@ class VaRoundButton extends StatelessWidget {
         ? vaGlass(context, circle: true)
         : BoxDecoration(
             shape: BoxShape.circle,
-            color: dark ? const Color(0xFF1B2024) : const Color(0x99EAF2F8),
+            color: dark ? const Color(0xFF1B2024) : const Color(0xFFEAF2F8),
           );
     return Semantics(
       button: true,
