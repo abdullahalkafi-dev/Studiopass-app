@@ -7,6 +7,9 @@ import '../controllers/call_history_controller.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
 import 'package:studiopass/core/widgets/pill_tabs.dart';
 import 'package:studiopass/core/widgets/va_background.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:studiopass/core/theme/app_theme.dart';
+import 'package:studiopass/features/profile/widgets/va_rows.dart';
 
 class CallListScreen extends GetView<CallHistoryController> {
   const CallListScreen({super.key});
@@ -25,29 +28,27 @@ class CallListScreen extends GetView<CallHistoryController> {
         child: SafeArea(
         child: Column(
           children: [
-            // ─── Header ──────────────────────────────────────────────────────────
+            // ─── Header: Space Grotesk title + round glass refresh (client "+" slot) ──
             Padding(
-              padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 8.h),
+              padding: EdgeInsets.fromLTRB(19.w, 10.h, 19.w, 13.h),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Calls',
-                    style: TextStyle(
-                      color: colors.textPrimary,
-                      fontSize: 28.sp,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
+                  Expanded(
+                    child: Text(
+                      'Calls',
+                      style: TextStyle(
+                        fontFamily: AppFonts.display,
+                        color: colors.textPrimary,
+                        fontSize: 28.sp,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -1,
+                      ),
                     ),
                   ),
-                  IconButton(
-                    onPressed: () => historyController.fetchCalls(refresh: true),
-                    icon: Icon(
-                      Icons.refresh_rounded,
-                      color: colors.textSecondary,
-                      size: 22.r,
-                    ),
-                    tooltip: 'Refresh Call History',
+                  VaRoundButton(
+                    icon: LucideIcons.refreshCw,
+                    label: 'Refresh call history',
+                    onTap: () => historyController.fetchCalls(refresh: true),
                   ),
                 ],
               ),
@@ -55,7 +56,7 @@ class CallListScreen extends GetView<CallHistoryController> {
 
             // ─── VA1 pill tabs (All / Connected / No answer) ─────────────────────
             Padding(
-              padding: EdgeInsets.fromLTRB(16.w, 2.h, 16.w, 8.h),
+              padding: EdgeInsets.fromLTRB(19.w, 0, 19.w, 6.h),
               child: Obx(() => PillTabs(
                     labels: const ['All', 'Connected', 'No answer'],
                     selected: historyController.selectedFilter.value.index,
@@ -112,37 +113,11 @@ class CallListScreen extends GetView<CallHistoryController> {
       if (historyController.errorMessage.value.isNotEmpty &&
           historyController.calls.isEmpty) {
         return Center(
-          child: Padding(
-            padding: EdgeInsets.all(24.w),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.error_outline_rounded,
-                    size: 48.r, color: colors.textSecondary),
-                SizedBox(height: 12.h),
-                Text(
-                  historyController.errorMessage.value,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: colors.textSecondary,
-                    fontSize: 14.sp,
-                  ),
-                ),
-                SizedBox(height: 16.h),
-                ElevatedButton.icon(
-                  onPressed: () => historyController.fetchCalls(refresh: true),
-                  icon: const Icon(Icons.refresh, size: 16),
-                  label: const Text('Retry'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10.r),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          child: VaEmptyState(
+            icon: LucideIcons.phoneOff,
+            title: 'Could not load calls',
+            message: historyController.errorMessage.value,
+            action: VaTextPill('Retry', onTap: () => historyController.fetchCalls(refresh: true)),
           ),
         );
       }
@@ -160,53 +135,18 @@ class CallListScreen extends GetView<CallHistoryController> {
             children: [
               SizedBox(height: 120.h),
               Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: EdgeInsets.all(20.r),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: colors.cardBackground,
-                      ),
-                      child: Icon(
-                        isMissedFilter
-                            ? Icons.phone_missed_rounded
-                            : Icons.phone_outlined,
-                        size: 48.r,
-                        color: colors.textSecondary.withValues(alpha: 0.6),
-                      ),
-                    ),
-                    SizedBox(height: 16.h),
-                    Text(
-                      isMissedFilter
-                          ? 'No unanswered calls'
-                          : isConnectedFilter
-                              ? 'No connected calls yet'
-                              : 'No calls yet',
-                      style: TextStyle(
-                        color: colors.textPrimary,
-                        fontSize: 17.sp,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    SizedBox(height: 6.h),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 24.w),
-                      child: Text(
-                        isMissedFilter
-                            ? 'Every call you made was answered'
-                            : isConnectedFilter
-                                ? 'Calls a studio answered will appear here'
-                                : 'Call history with your favorite radio and TV stations will appear here',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: colors.textSecondary,
-                          fontSize: 13.sp,
-                        ),
-                      ),
-                    ),
-                  ],
+                child: VaEmptyState(
+                  icon: isMissedFilter ? LucideIcons.phoneMissed : LucideIcons.phone,
+                  title: isMissedFilter
+                      ? 'No unanswered calls'
+                      : isConnectedFilter
+                          ? 'No connected calls yet'
+                          : 'No calls yet',
+                  message: isMissedFilter
+                      ? 'Every call you made was answered'
+                      : isConnectedFilter
+                          ? 'Calls a studio answered will appear here'
+                          : 'Call history with your favorite radio and TV stations will appear here',
                 ),
               ),
             ],
@@ -219,10 +159,10 @@ class CallListScreen extends GetView<CallHistoryController> {
         color: AppColors.primary,
         child: ListView.separated(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 80.h),
+          padding: EdgeInsets.fromLTRB(19.w, 6.h, 19.w, 80.h),
           itemCount: displayCalls.length +
               (historyController.hasMore.value && filter == CallFilter.all ? 1 : 0),
-          separatorBuilder: (context, index) => SizedBox(height: 10.h),
+          separatorBuilder: (context, index) => SizedBox(height: 8.h),
           itemBuilder: (context, index) {
             if (index == displayCalls.length) {
               return Padding(
@@ -267,43 +207,32 @@ class CallListScreen extends GetView<CallHistoryController> {
     final durationStr = historyController.formatDuration(rawDuration);
     final timeStr = historyController.formatCallTime(call);
 
-    final isConnected = status == 'answered' || status == 'completed';
-
     // VA1: blue arrow for connected calls, pink for unanswered ones (client design)
-    final Color statusColor = isConnected ? colors.accentText : AppColors.live;
+    final Color statusColor = status == 'missed' || status == 'rejected' ? AppColors.live : colors.accentText;
 
-    // Under the name: how long it lasted, or what happened; the time sits on the right
+    // Under the name: how long it lasted ("3 min 42 sec"), or what happened
+    final spoken = _spokenDuration(rawDuration);
     final String subtitle = switch (status) {
-      'answered' || 'completed' => durationStr.isNotEmpty ? durationStr : 'Connected',
+      'answered' || 'completed' => spoken.isNotEmpty ? spoken : 'Connected',
       'missed' => 'No answer',
       'rejected' => 'Declined',
       'cancelled' => 'Cancelled',
-      _ => durationStr,
+      _ => spoken.isNotEmpty ? spoken : durationStr,
     };
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final shortTime = _shortTime(timeStr);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _showCallDetailsSheet(context, call, colors, historyController),
       child: Container(
-        padding: EdgeInsets.fromLTRB(12.w, 11.h, 10.w, 11.h),
-        decoration: BoxDecoration(
-          color: colors.cardBackground,
-          borderRadius: BorderRadius.circular(19.r),
-          border: Border.all(color: colors.cardBorder),
-          boxShadow: isDark
-              ? null
-              : const [BoxShadow(color: Color(0x0D0D4769), blurRadius: 18, offset: Offset(0, 5))],
-        ),
+        padding: EdgeInsets.symmetric(horizontal: 13.w, vertical: 11.h),
+        decoration: vaGlass(context, radius: 18.r),
         child: Row(
           children: [
             Container(
-              width: 50.r,
-              height: 50.r,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: colors.inputBackground,
-              ),
+              width: 46.r,
+              height: 46.r,
+              decoration: vaIconTile(context),
               child: ClipOval(
                 child: logoUrl.isNotEmpty
                     ? AppNetworkImage(url: logoUrl, fit: BoxFit.cover, fallback: _buildAvatarFallback(stationName, colors))
@@ -324,31 +253,29 @@ class CallListScreen extends GetView<CallHistoryController> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: colors.textPrimary,
-                            fontSize: 16.sp,
-                            fontWeight: FontWeight.w600,
+                            fontSize: 17.sp,
+                            fontWeight: FontWeight.w500,
+                            letterSpacing: -0.2,
                           ),
                         ),
                       ),
                       if (station?['isActive'] == true) ...[
-                        SizedBox(width: 4.w),
-                        Icon(Icons.verified, color: AppColors.primary, size: 16.r),
+                        SizedBox(width: 6.w),
+                        Icon(Icons.verified, color: const Color(0xFF009FEB), size: 16.r),
                       ],
                     ],
                   ),
                   SizedBox(height: 4.h),
                   Row(
                     children: [
-                      Icon(Icons.call_made_rounded, size: 15.r, color: statusColor),
-                      SizedBox(width: 5.w),
+                      Icon(LucideIcons.arrowUpRight, size: 15.r, color: statusColor),
+                      SizedBox(width: 7.w),
                       Expanded(
                         child: Text(
                           subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: colors.textSecondary,
-                            fontSize: 13.5.sp,
-                          ),
+                          style: TextStyle(color: colors.textSecondary, fontSize: 15.sp),
                         ),
                       ),
                     ],
@@ -356,26 +283,46 @@ class CallListScreen extends GetView<CallHistoryController> {
                 ],
               ),
             ),
-            SizedBox(width: 6.w),
-            Text(
-              timeStr,
-              style: TextStyle(color: colors.textSecondary, fontSize: 12.5.sp),
-            ),
             SizedBox(width: 8.w),
+            Text(
+              shortTime,
+              style: TextStyle(color: colors.textSecondary, fontSize: 14.sp),
+            ),
+            SizedBox(width: 12.w),
             // Call again
             GestureDetector(
               onTap: () => historyController.recallStation(call),
               child: Container(
-                width: 42.r,
-                height: 42.r,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: colors.chip),
-                child: Icon(Icons.phone_outlined, color: colors.accentText, size: 21.r, semanticLabel: 'Call $stationName'),
+                width: 36.r,
+                height: 36.r,
+                decoration: vaIconTile(context),
+                child: Icon(LucideIcons.phone, color: colors.accentText, size: 19.r, semanticLabel: 'Call $stationName'),
               ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  /// "3 min 42 sec" / "48 sec" (client wording) from the call length in seconds
+  String _spokenDuration(dynamic rawSeconds) {
+    if (rawSeconds is! num) return '';
+    final seconds = rawSeconds.toInt();
+    if (seconds <= 0) return '';
+    final m = seconds ~/ 60;
+    final s = seconds % 60;
+    if (m == 0) return '$s sec';
+    return s == 0 ? '$m min' : '$m min $s sec';
+  }
+
+  /// Row time like the client: today = "9:40 AM", yesterday = "Yesterday", older = "05 Dec".
+  /// The details sheet still shows the full date and time.
+  String _shortTime(String full) {
+    if (full.startsWith('Today, ')) return full.substring(7);
+    if (full.startsWith('Yesterday')) return 'Yesterday';
+    final comma = full.indexOf(',');
+    return comma > 0 ? full.substring(0, comma) : full;
   }
 
   Widget _buildAvatarFallback(String stationName, dynamic colors) {
@@ -386,9 +333,9 @@ class CallListScreen extends GetView<CallHistoryController> {
       child: Text(
         initials,
         style: TextStyle(
-          color: AppColors.primary,
+          color: colors.accentText,
           fontSize: 18.sp,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
@@ -467,9 +414,10 @@ class CallListScreen extends GetView<CallHistoryController> {
                   child: Text(
                     stationName,
                     style: TextStyle(
+                      fontFamily: AppFonts.display,
                       color: colors.textPrimary,
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 19.sp,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -477,8 +425,8 @@ class CallListScreen extends GetView<CallHistoryController> {
                   SizedBox(width: 6.w),
                   Icon(
                     Icons.verified,
-                    color: AppColors.primary,
-                    size: 18.sp,
+                    color: const Color(0xFF009FEB),
+                    size: 18.r,
                   ),
                 ],
               ],
@@ -487,8 +435,8 @@ class CallListScreen extends GetView<CallHistoryController> {
             Text(
               showName,
               style: TextStyle(
-                color: AppColors.primary,
-                fontSize: 13.sp,
+                color: colors.accentText,
+                fontSize: 14.sp,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -539,20 +487,18 @@ class CallListScreen extends GetView<CallHistoryController> {
                   Get.back();
                   historyController.recallStation(call);
                 },
-                icon: const Icon(Icons.phone, size: 18),
+                icon: Icon(LucideIcons.phone, size: 18.r),
                 label: Text(
                   'Call $stationName',
                   style: TextStyle(
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14.r),
-                  ),
+                  foregroundColor: const Color(0xFF021320),
+                  shape: const StadiumBorder(),
                   elevation: 0,
                 ),
               ),
