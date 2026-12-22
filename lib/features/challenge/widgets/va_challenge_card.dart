@@ -88,13 +88,25 @@ class _VaChallengeCardState extends State<VaChallengeCard> {
     final value = c.prizeValue?.trim() ?? '';
     final label = c.prizeLabel?.trim() ?? '';
     if (value.isNotEmpty) {
-      final money = c.currency != null && double.tryParse(value.replaceAll(',', '')) != null;
-      final v = money ? '${c.currency} $value' : value;
+      final amount = int.tryParse(value.replaceAll(',', ''));
+      final money = c.currency != null && amount != null;
+      final v = money ? '${c.currency} ${_thousands(amount)}' : value;
       // Money prizes read "UGX 20000 · Mobile Money"; item prizes show the item name
       return money && label.isNotEmpty ? '$v · $label' : v;
     }
     if (c.rewardText.isNotEmpty) return c.rewardText;
     return label.isNotEmpty ? label : 'Prize to win';
+  }
+
+  /// 50000 -> "50,000"
+  static String _thousands(int n) {
+    final s = n.toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+      b.write(s[i]);
+    }
+    return b.toString();
   }
 
   @override

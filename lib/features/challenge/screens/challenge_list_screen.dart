@@ -324,7 +324,15 @@ class _ChallengeListScreenState extends State<ChallengeListScreen> {
   }
 
   Widget _buildFilterPage(ChallengeListFilter filter, AppColorScheme colors) {
-    final items = controller.challengesForFilter(filter);
+    // Display order on "All": live, then upcoming, then the rest (server order kept within each)
+    final raw = controller.challengesForFilter(filter);
+    final items = filter == ChallengeListFilter.all
+        ? [
+            ...raw.where((c) => c.status == 'active'),
+            ...raw.where((c) => c.status == 'scheduled'),
+            ...raw.where((c) => c.status != 'active' && c.status != 'scheduled'),
+          ]
+        : raw;
     final emptyCopy = switch (filter) {
       ChallengeListFilter.active => 'No active challenges right now',
       ChallengeListFilter.upcoming => 'No upcoming challenges',
