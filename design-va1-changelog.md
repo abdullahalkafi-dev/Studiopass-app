@@ -67,3 +67,13 @@ Client reference screens are kept locally (not in git): `dev/client/va1-design-f
 - **Why:** Client Chats design. Filtering, search and paging are unchanged.
 - **Undo:** revert this commit.
 
+### 2.4 Calls list and filter tabs (2026-12-22 13:33 BST)
+- **What:** The tabs change from All / Missed to **All / Connected / No answer** (D6), as swipeable pages in the pill strip. "No answer" carries the count. Connected = answered or completed calls. No answer = missed, declined or cancelled, the same rule the old "Missed" tab used.
+  - Each call is a row card: logo, name with tick, then an arrow (blue = connected, pink = not) with the duration, or "No answer" / "Declined" / "Cancelled".
+  - The time sits on the right, followed by a round light-blue call-again button.
+  - The empty states have new text for each tab. The title is larger, on the gradient page.
+- **Files:** `lib/features/call/screens/call_list_screen.dart`, `lib/features/call/controllers/call_history_controller.dart` (one filter value added: `connected`; pages follow the enum order).
+- **Why:** D6 and the client Calls design. The filter works on the call list already loaded in the app; there is no new request.
+  - His "Quick call" strip and the "+" button are **not** added: they would start calls from a new place, which is new behaviour, not design.
+- **Undo:** revert this commit.
+

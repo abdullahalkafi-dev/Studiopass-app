@@ -8,8 +8,10 @@ import 'package:studiopass/features/call/controllers/call_controller.dart';
 import 'package:studiopass/features/chat/controllers/chat_controller.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 
+/// VA1 (D6): Calls tabs are All / Connected / No answer. The order matches the tab pages.
 enum CallFilter {
   all,
+  connected,
   missed,
 }
 
@@ -53,7 +55,15 @@ class CallHistoryController extends GetxController {
 
   // ─── Filtered Calls ───────────────────────────────────────────────────────
 
+  static bool _isConnected(Map<String, dynamic> c) {
+    final status = (c['status'] ?? '').toString().toLowerCase();
+    return status == 'answered' || status == 'completed';
+  }
+
   List<Map<String, dynamic>> getCallsForFilter(CallFilter filter) {
+    if (filter == CallFilter.connected) {
+      return calls.where(_isConnected).toList();
+    }
     if (filter == CallFilter.missed) {
       return calls.where((c) {
         final status = (c['status'] ?? '').toString().toLowerCase();
@@ -66,6 +76,8 @@ class CallHistoryController extends GetxController {
   List<Map<String, dynamic>> get filteredCalls =>
       getCallsForFilter(selectedFilter.value);
 
+  int get connectedCount => calls.where(_isConnected).length;
+
   int get missedCount {
     return calls.where((c) {
       final status = (c['status'] ?? '').toString().toLowerCase();
@@ -75,7 +87,7 @@ class CallHistoryController extends GetxController {
 
   void setFilter(CallFilter filter) {
     selectedFilter.value = filter;
-    final targetPage = filter == CallFilter.all ? 0 : 1;
+    final targetPage = filter.index;
     if (pageController.hasClients && pageController.page?.round() != targetPage) {
       pageController.animateToPage(
         targetPage,
@@ -86,7 +98,7 @@ class CallHistoryController extends GetxController {
   }
 
   void onPageChanged(int page) {
-    selectedFilter.value = page == 0 ? CallFilter.all : CallFilter.missed;
+    selectedFilter.value = CallFilter.values[page.clamp(0, CallFilter.values.length - 1)];
   }
 
   // ─── Fetch Calls ──────────────────────────────────────────────────────────

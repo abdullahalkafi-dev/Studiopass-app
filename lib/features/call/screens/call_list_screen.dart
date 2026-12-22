@@ -5,6 +5,8 @@ import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 import '../controllers/call_history_controller.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
+import 'package:studiopass/core/widgets/pill_tabs.dart';
+import 'package:studiopass/core/widgets/va_background.dart';
 
 class CallListScreen extends GetView<CallHistoryController> {
   const CallListScreen({super.key});
@@ -19,7 +21,8 @@ class CallListScreen extends GetView<CallHistoryController> {
 
     return Scaffold(
       backgroundColor: colors.background,
-      body: SafeArea(
+      body: VaBackground(
+        child: SafeArea(
         child: Column(
           children: [
             // ─── Header ──────────────────────────────────────────────────────────
@@ -32,9 +35,9 @@ class CallListScreen extends GetView<CallHistoryController> {
                     'Calls',
                     style: TextStyle(
                       color: colors.textPrimary,
-                      fontSize: 22.sp,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.3,
+                      fontSize: 28.sp,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
                     ),
                   ),
                   IconButton(
@@ -50,37 +53,16 @@ class CallListScreen extends GetView<CallHistoryController> {
               ),
             ),
 
-            // ─── WhatsApp Filter Tabs (All / Missed) ──────────────────────────────
+            // ─── VA1 pill tabs (All / Connected / No answer) ─────────────────────
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 6.h),
-              child: Obx(() {
-                final currentFilter = historyController.selectedFilter.value;
-                final allCount = historyController.calls.length;
-                final missedCount = historyController.missedCount;
-
-                return Row(
-                  children: [
-                    _buildFilterChip(
-                      label: 'All',
-                      count: allCount,
-                      isSelected: currentFilter == CallFilter.all,
-                      colors: colors,
-                      onTap: () => historyController.setFilter(CallFilter.all),
-                    ),
-                    SizedBox(width: 8.w),
-                    _buildFilterChip(
-                      label: 'Missed',
-                      count: missedCount,
-                      isSelected: currentFilter == CallFilter.missed,
-                      colors: colors,
-                      onTap: () => historyController.setFilter(CallFilter.missed),
-                    ),
-                  ],
-                );
-              }),
+              padding: EdgeInsets.fromLTRB(16.w, 2.h, 16.w, 8.h),
+              child: Obx(() => PillTabs(
+                    labels: const ['All', 'Connected', 'No answer'],
+                    selected: historyController.selectedFilter.value.index,
+                    onChanged: (i) => historyController.setFilter(CallFilter.values[i]),
+                    counts: [0, 0, historyController.missedCount],
+                  )),
             ),
-
-            Divider(color: colors.border.withValues(alpha: 0.5), height: 12.h),
 
             // ─── Call History List (Swipeable Pages: All / Missed) ────────────────
             Expanded(
@@ -96,6 +78,12 @@ class CallListScreen extends GetView<CallHistoryController> {
                   ),
                   _buildCallsPageView(
                     context,
+                    CallFilter.connected,
+                    colors,
+                    historyController,
+                  ),
+                  _buildCallsPageView(
+                    context,
                     CallFilter.missed,
                     colors,
                     historyController,
@@ -105,6 +93,7 @@ class CallListScreen extends GetView<CallHistoryController> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -162,6 +151,7 @@ class CallListScreen extends GetView<CallHistoryController> {
 
       if (displayCalls.isEmpty) {
         final isMissedFilter = filter == CallFilter.missed;
+        final isConnectedFilter = filter == CallFilter.connected;
         return RefreshIndicator(
           onRefresh: () => historyController.fetchCalls(refresh: true),
           color: AppColors.primary,
@@ -189,7 +179,11 @@ class CallListScreen extends GetView<CallHistoryController> {
                     ),
                     SizedBox(height: 16.h),
                     Text(
-                      isMissedFilter ? 'No missed calls' : 'No calls yet',
+                      isMissedFilter
+                          ? 'No unanswered calls'
+                          : isConnectedFilter
+                              ? 'No connected calls yet'
+                              : 'No calls yet',
                       style: TextStyle(
                         color: colors.textPrimary,
                         fontSize: 17.sp,
@@ -201,8 +195,10 @@ class CallListScreen extends GetView<CallHistoryController> {
                       padding: EdgeInsets.symmetric(horizontal: 24.w),
                       child: Text(
                         isMissedFilter
-                            ? 'You have not missed any station calls'
-                            : 'Call history with your favorite radio and TV stations will appear here',
+                            ? 'Every call you made was answered'
+                            : isConnectedFilter
+                                ? 'Calls a studio answered will appear here'
+                                : 'Call history with your favorite radio and TV stations will appear here',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: colors.textSecondary,
@@ -226,11 +222,7 @@ class CallListScreen extends GetView<CallHistoryController> {
           padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 80.h),
           itemCount: displayCalls.length +
               (historyController.hasMore.value && filter == CallFilter.all ? 1 : 0),
-          separatorBuilder: (context, index) => Divider(
-            color: colors.border.withValues(alpha: 0.35),
-            height: 1.h,
-            indent: 60.w,
-          ),
+          separatorBuilder: (context, index) => SizedBox(height: 10.h),
           itemBuilder: (context, index) {
             if (index == displayCalls.length) {
               return Padding(
@@ -256,69 +248,6 @@ class CallListScreen extends GetView<CallHistoryController> {
     });
   }
 
-  // ─── Filter Chip ───────────────────────────────────────────────────────────
-
-  Widget _buildFilterChip({
-    required String label,
-    required int count,
-    required bool isSelected,
-    required dynamic colors,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 6.h),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.primary.withValues(alpha: 0.18)
-              : colors.cardBackground,
-          borderRadius: BorderRadius.circular(20.r),
-          border: Border.all(
-            color: isSelected
-                ? AppColors.primary
-                : colors.border.withValues(alpha: 0.6),
-            width: isSelected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? AppColors.primary : colors.textSecondary,
-                fontSize: 13.sp,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              ),
-            ),
-            if (count > 0) ...[
-              SizedBox(width: 5.w),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 1.h),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppColors.primary
-                      : colors.textSecondary.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(10.r),
-                ),
-                child: Text(
-                  '$count',
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : colors.textSecondary,
-                    fontSize: 11.sp,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
   // ─── Call Row ──────────────────────────────────────────────────────────────
 
   Widget _buildCallRow(
@@ -339,37 +268,41 @@ class CallListScreen extends GetView<CallHistoryController> {
     final timeStr = historyController.formatCallTime(call);
 
     final isConnected = status == 'answered' || status == 'completed';
-    final isMissed = status == 'missed' || status == 'rejected' || status == 'cancelled';
 
-    final Color statusColor = isConnected
-        ? const Color(0xFF25D366) // WhatsApp Green
-        : const Color(0xFFFF3B30); // iOS / WhatsApp Red
+    // VA1: blue arrow for connected calls, pink for unanswered ones (client design)
+    final Color statusColor = isConnected ? colors.accentText : AppColors.live;
 
-    final String statusLabel = switch (status) {
-      'answered' || 'completed' => '',
-      'missed' => 'Missed · ',
-      'rejected' => 'Declined · ',
-      'cancelled' => 'Cancelled · ',
-      _ => '',
+    // Under the name: how long it lasted, or what happened; the time sits on the right
+    final String subtitle = switch (status) {
+      'answered' || 'completed' => durationStr.isNotEmpty ? durationStr : 'Connected',
+      'missed' => 'No answer',
+      'rejected' => 'Declined',
+      'cancelled' => 'Cancelled',
+      _ => durationStr,
     };
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () => _showCallDetailsSheet(context, call, colors, historyController),
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: 10.h),
+      child: Container(
+        padding: EdgeInsets.fromLTRB(12.w, 11.h, 10.w, 11.h),
+        decoration: BoxDecoration(
+          color: colors.cardBackground,
+          borderRadius: BorderRadius.circular(19.r),
+          border: Border.all(color: colors.cardBorder),
+          boxShadow: isDark
+              ? null
+              : const [BoxShadow(color: Color(0x0D0D4769), blurRadius: 18, offset: Offset(0, 5))],
+        ),
         child: Row(
           children: [
-            // ─── Station Avatar ──────────────────────────────────────────────
             Container(
-              width: 48.r,
-              height: 48.r,
+              width: 50.r,
+              height: 50.r,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: colors.cardBackground,
-                border: Border.all(
-                  color: colors.border.withValues(alpha: 0.6),
-                  width: 1,
-                ),
+                color: colors.inputBackground,
               ),
               child: ClipOval(
                 child: logoUrl.isNotEmpty
@@ -377,10 +310,7 @@ class CallListScreen extends GetView<CallHistoryController> {
                     : _buildAvatarFallback(stationName, colors),
               ),
             ),
-
             SizedBox(width: 12.w),
-
-            // ─── Station Info & Status ───────────────────────────────────────
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -394,44 +324,30 @@ class CallListScreen extends GetView<CallHistoryController> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: colors.textPrimary,
-                            fontSize: 15.sp,
+                            fontSize: 16.sp,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
                       if (station?['isActive'] == true) ...[
                         SizedBox(width: 4.w),
-                        Icon(
-                          Icons.verified,
-                          color: AppColors.primary,
-                          size: 16.r,
-                        ),
+                        Icon(Icons.verified, color: AppColors.primary, size: 16.r),
                       ],
                     ],
                   ),
-                  SizedBox(height: 3.h),
+                  SizedBox(height: 4.h),
                   Row(
                     children: [
-                      // Outgoing Arrow Icon (↗)
-                      Icon(
-                        Icons.call_made_rounded,
-                        size: 14.r,
-                        color: statusColor,
-                      ),
-                      SizedBox(width: 4.w),
+                      Icon(Icons.call_made_rounded, size: 15.r, color: statusColor),
+                      SizedBox(width: 5.w),
                       Expanded(
                         child: Text(
-                          '$statusLabel$timeStr${durationStr.isNotEmpty ? ' · $durationStr' : ''}',
+                          subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: isMissed && statusLabel.isNotEmpty
-                                ? statusColor
-                                : colors.textSecondary,
-                            fontSize: 12.5.sp,
-                            fontWeight: isMissed && statusLabel.isNotEmpty
-                                ? FontWeight.w500
-                                : FontWeight.normal,
+                            color: colors.textSecondary,
+                            fontSize: 13.5.sp,
                           ),
                         ),
                       ),
@@ -440,25 +356,21 @@ class CallListScreen extends GetView<CallHistoryController> {
                 ],
               ),
             ),
-
+            SizedBox(width: 6.w),
+            Text(
+              timeStr,
+              style: TextStyle(color: colors.textSecondary, fontSize: 12.5.sp),
+            ),
             SizedBox(width: 8.w),
-
-            // ─── Direct Audio Call Redial Button ─────────────────────────────
-            IconButton(
-              onPressed: () => historyController.recallStation(call),
-              icon: Container(
-                padding: EdgeInsets.all(8.r),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                ),
-                child: Icon(
-                  Icons.phone_rounded,
-                  color: AppColors.primary,
-                  size: 19.r,
-                ),
+            // Call again
+            GestureDetector(
+              onTap: () => historyController.recallStation(call),
+              child: Container(
+                width: 42.r,
+                height: 42.r,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: colors.chip),
+                child: Icon(Icons.phone_outlined, color: colors.accentText, size: 21.r, semanticLabel: 'Call $stationName'),
               ),
-              tooltip: 'Call $stationName',
             ),
           ],
         ),
