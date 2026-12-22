@@ -359,3 +359,37 @@ Screens 4.2–4.20 were restyled in parallel, each in its own copy of the repo w
   - **Navigation:** wallet → Studio Credits; bell → Notifications; search typing and filtering; dark mode toggle both ways.
 - **Not changed:** login/OTP screens (D2, colours only). Client items with no data or not decided: Quick call strip, Creators tab, fixed top-up prices, social profiles card, challenge cards on the station page, status ⋮ / "›".
 - **Tablets:** the layout rule (a centred 600-wide column on screens 700+ wide) is built in 4.1 but was not tested on a tablet emulator.
+
+## Phase 6: remaining items after pass 2 (2026-12-22)
+Owner decisions for this phase: Quick call is skipped (same as the existing call buttons). Top-up prices stay ours (the client's are demos). Login stays as it is until the client sends a new version. Screen wording stays as it is. Challenges stay limited to channels of type "challenges"; radio and TV stations keep using quick show polls. Challenges get an optional banner image.
+
+### 4.21 Challenge banner: backend (15:20) [studioPass-backend `cef5e8b`, branch `design/va1-challenge-banner`]
+- **What:** optional `coverImage` on challenges, plus `PATCH /challenge/:id/cover-image` (multipart field `coverImage`, resized to 1600x900 WebP and stored in MinIO) and `DELETE /challenge/:id/cover-image`.
+- **Files:** `challenge.model.ts`, `challenge.interface.ts`, `challenge.route.ts`, `challenge.controller.ts`
+- **Why:** the client's challenge card is built around a photo. There was nowhere to store one.
+- **Safety:** same roles and partner ownership check as editing a challenge. Only the uploaded path is saved, so the upload cannot change other fields. Challenges without a banner work as before.
+- **Undo:** revert the commit (the field is optional, so existing data is unaffected).
+
+### 4.22 Challenge banner: dashboard (15:30) [dashboard `8653f65`, branch `design/va1-challenge-banner`]
+- **What:** "Banner Image (Optional)" field with preview, drag and drop and remove, on Create Challenge and Edit Challenge. On create it uploads after the challenge is saved. On edit, a new image replaces the old one; remove clears it.
+- **Files:** `components/challenges/challenge-banner-field.tsx` (new), `channels/challenges/create/page.tsx`, `channels/challenges/[id]/edit/page.tsx`, `features/challenge/challengeApi.ts`
+- **Why:** partners need a way to add the banner.
+- **Undo:** revert the commit.
+
+### 4.23 Challenge card (15:42) [f6573f7]
+- **What:** client promo-style card.
+  - Banner photo; when there is none, a magenta-orange gradient with a large faint trophy.
+  - Fire-gradient type badge (e.g. "QUIZ · PLAY & WIN"), plus PLAYED and credit-cost chips.
+  - Countdown ("Ends in 3h 12m", "Starts in 2d 4h", "Ended"), refreshed every 30 s.
+  - Big title, "Station × Sponsor", prize line with trophy, and an "Enter →" pill ("Results" / "Soon" when it can't be played).
+  - **Challenge list:** VA background, inner header and pill tabs (All / Active / Upcoming / Past).
+  - **Challenge channel page:** live then upcoming cards (up to two), "See all", and a glass row to past results when nothing is live.
+- **Files:** `challenge/widgets/va_challenge_card.dart` (new), `challenge/widgets/station_challenges_preview.dart` (new), `challenge_list_screen.dart`, `challenge_model.dart` (`coverImage`), `station_detail_screen.dart`
+- **Why:** matches the client's challenge card. Play, paid entry and results flows are unchanged: tapping a card goes through the same code as before.
+- **Undo:** revert the commit.
+
+### 4.24 Status: › button and 24-hour note (15:48) [this phase]
+- **What:** round › button beside "Latest". It moves the tile strip two tiles along, goes back to the start at the end, and shows when there are more than three. Footer note "Updates disappear after 24 hours."
+- **Files:** `status_list_screen.dart`
+- **Why:** in the client's Status design. The ⋮ (status settings) is still left out because that page does not exist (logic, not design).
+- **Undo:** revert the commit.
