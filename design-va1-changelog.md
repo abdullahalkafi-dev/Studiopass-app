@@ -411,3 +411,21 @@ Owner decisions for this phase: Quick call is skipped (same as the existing call
   - **Challenge channel page:** two cards; banner photo and gradient fallback; countdowns; host × sponsor; prize; Enter / Soon.
   - **See all:** list with pill tabs.
   - **Status:** › appears with four stations and scrolls to the end, then back to the start; the 24-hour note shows.
+
+### 4.26 Sliding tab and bottom-bar highlight (16:10) [ba1aef6]
+- **What:**
+  - **Tab strips** (Home, Chats, Calls, Notifications, Challenges, Search): the selected pill is now one shape that slides to the new tab (340 ms, ease-out, a slight stretch mid-way), and the label colours cross-fade.
+  - **Swipe tracking:** on Home, Chats, Calls and Challenges the pill follows a page swipe with the finger.
+  - **Bottom bar:** the orange marker and the icon pill slide between tabs the same way.
+- **Files:** `pill_tabs.dart`, `custom_bottom_nav_bar.dart`, `home_categories.dart`, `call_list_screen.dart`, `chat_list_screen.dart`, `challenge_list_screen.dart`
+- **Why:** owner feedback: the highlight jumped ("teleported") while the pages below slid.
+- **Undo:** revert the commit.
+
+## Phase 8: demo images (2026-12-22, local only)
+- **Images:** 15 generated demo images. No text, no real brand logos, all people fictional:
+  - 4 station logos (abstract emblems)
+  - 4 station covers
+  - 2 challenge banners
+  - 4 status photos
+  - 1 listener avatar
+- **Where:** converted to JPEG and served from the local demo media server (stand-in for MinIO, which could not be pulled). Linked in the local database only: station logo/coverImage, challenge coverImage, status media, demo user avatar. Not in any repo; not on production.
