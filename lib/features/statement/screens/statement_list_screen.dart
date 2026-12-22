@@ -27,7 +27,7 @@ class StatementListScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Row(
               children: [
-                _buildKpi(context, 'Interactions', controller.totalInteractions.value, Icons.show_chart, const Color(0xFF00B2FF)),
+                _buildKpi(context, 'Interactions', controller.totalInteractions.value, Icons.show_chart, const Color(0xFF00B4F5)),
                 const SizedBox(width: 8),
                 _buildKpi(context, 'Messages', controller.totalMessages.value, Icons.message, Colors.purple),
                 const SizedBox(width: 8),
@@ -116,7 +116,7 @@ class StatementListScreen extends StatelessWidget {
                                   style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF00B2FF),
+                                    color: Color(0xFF00B4F5),
                                   ),
                                 ),
                                 const SizedBox(height: 2),

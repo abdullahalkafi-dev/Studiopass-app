@@ -197,8 +197,8 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
     if (type == 'admin_grant') {
       title = 'Free Studio Credits Granted';
       iconData = Icons.card_giftcard;
-      iconColor = const Color(0xFF00B2FF);
-      iconBgColor = const Color(0xFF00B2FF).withValues(alpha: 0.15);
+      iconColor = const Color(0xFF00B4F5);
+      iconBgColor = const Color(0xFF00B4F5).withValues(alpha: 0.15);
       amountText = '+$amount Studio Credits (Free)';
     } else if (type == 'purchase') {
       title = 'Studio Credit Purchase';

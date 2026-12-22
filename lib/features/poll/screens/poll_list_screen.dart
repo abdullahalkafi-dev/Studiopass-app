@@ -93,7 +93,7 @@ class PollListScreen extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: isActive ? const Color(0xFF00B2FF) : theme.dividerColor.withOpacity(0.2),
+          color: isActive ? const Color(0xFF00B4F5) : theme.dividerColor.withOpacity(0.2),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
@@ -151,7 +151,7 @@ class PollListScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: isActive
-                      ? const Color(0xFF00B2FF).withOpacity(0.3)
+                      ? const Color(0xFF00B4F5).withOpacity(0.3)
                       : theme.dividerColor.withOpacity(0.5),
                 ),
               ),
@@ -239,7 +239,7 @@ class PollListScreen extends StatelessWidget {
                           color: hasVoted
                               ? Colors.green.withOpacity(0.15)
                               : isActive
-                                  ? const Color(0xFF00B2FF)
+                                  ? const Color(0xFF00B4F5)
                                   : theme.dividerColor.withOpacity(0.3),
                           borderRadius: BorderRadius.circular(6),
                         ),

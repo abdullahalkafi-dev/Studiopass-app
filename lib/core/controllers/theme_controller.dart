@@ -3,7 +3,7 @@ import 'package:get/get.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
 
 class ThemeController extends GetxController {
-  var themeMode = ThemeMode.dark.obs;
+  var themeMode = ThemeMode.light.obs; // VA1: light is the default look
 
   @override
   void onInit() {
@@ -24,7 +24,7 @@ class ThemeController extends GetxController {
       case 'dark':
         return ThemeMode.dark;
       default:
-        return ThemeMode.dark; // default to dark
+        return ThemeMode.light; // VA1: default to light (client design)
     }
   }
 

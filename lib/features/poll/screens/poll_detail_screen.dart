@@ -49,9 +49,9 @@ class PollDetailScreen extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF00B2FF).withOpacity(isDark ? 0.15 : 0.05),
+                  color: const Color(0xFF00B4F5).withOpacity(isDark ? 0.15 : 0.05),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF00B2FF).withOpacity(0.3)),
+                  border: Border.all(color: const Color(0xFF00B4F5).withOpacity(0.3)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,12 +129,12 @@ class PollDetailScreen extends StatelessWidget {
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
                           color: hasVoted
-                              ? const Color(0xFF00B2FF).withOpacity(0.08)
+                              ? const Color(0xFF00B4F5).withOpacity(0.08)
                               : theme.cardTheme.color ?? theme.scaffoldBackgroundColor,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: hasVoted
-                                ? const Color(0xFF00B2FF).withOpacity(0.4)
+                                ? const Color(0xFF00B4F5).withOpacity(0.4)
                                 : theme.dividerColor.withOpacity(0.5),
                           ),
                         ),
@@ -169,7 +169,7 @@ class PollDetailScreen extends StatelessWidget {
                                   style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF00B2FF),
+                                    color: Color(0xFF00B4F5),
                                   ),
                                 ),
                               ],
@@ -198,7 +198,7 @@ class PollDetailScreen extends StatelessWidget {
                             LinearProgressIndicator(
                               value: poll.totalVotes > 0 ? optionVotes / poll.totalVotes : 0,
                               backgroundColor: theme.dividerColor.withOpacity(0.3),
-                              color: const Color(0xFF00B2FF),
+                              color: const Color(0xFF00B4F5),
                               minHeight: 8,
                               borderRadius: BorderRadius.circular(4),
                             ),

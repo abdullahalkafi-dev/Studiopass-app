@@ -41,7 +41,7 @@ class StatementDetailScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [const Color(0xFF00B2FF), const Color(0xFF00B2FF).withOpacity(0.7)],
+                    colors: [const Color(0xFF00B4F5), const Color(0xFF00B4F5).withOpacity(0.7)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),

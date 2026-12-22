@@ -572,7 +572,7 @@ class CallController extends GetxController with WidgetsBindingObserver {
                     child: ElevatedButton(
                       onPressed: () => Get.back(),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00B2FF),
+                        backgroundColor: const Color(0xFF00B4F5),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(

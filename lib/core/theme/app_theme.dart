@@ -17,7 +17,8 @@ class AppTheme {
       onSurface: AppColorScheme.light.textPrimary,
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: AppColorScheme.light.surface,
+      backgroundColor: AppColorScheme.light.background,
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
       centerTitle: true,
       titleTextStyle: TextStyle(
@@ -104,6 +105,32 @@ class AppTheme {
         color: AppColorScheme.light.textSecondary,
       ),
     ),
+    // VA1 shared component look (client design: pill radii, thin borders)
+    dividerTheme: DividerThemeData(color: AppColorScheme.light.divider, thickness: 1, space: 1),
+    cardTheme: CardThemeData(
+      color: AppColorScheme.light.cardBackground,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(19),
+        side: BorderSide(color: AppColorScheme.light.cardBorder),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColorScheme.light.textOnPrimary,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((s) =>
+          s.contains(WidgetState.selected) ? Colors.white : AppColorScheme.light.textSecondary),
+      trackColor: WidgetStateProperty.resolveWith((s) =>
+          s.contains(WidgetState.selected) ? AppColors.primary : AppColorScheme.light.inputBackground),
+      trackOutlineColor: WidgetStateProperty.resolveWith((s) =>
+          s.contains(WidgetState.selected) ? AppColors.primary : AppColorScheme.light.border),
+    ),
     extensions: const [AppColorScheme.light],
   );
 
@@ -122,7 +149,8 @@ class AppTheme {
       onSurface: AppColorScheme.dark.textPrimary,
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: AppColorScheme.dark.surface,
+      backgroundColor: AppColorScheme.dark.background,
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
       centerTitle: true,
       titleTextStyle: TextStyle(
@@ -208,6 +236,32 @@ class AppTheme {
         fontWeight: FontWeight.w400,
         color: AppColorScheme.dark.textSecondary,
       ),
+    ),
+    // VA1 shared component look (client design: pill radii, thin borders)
+    dividerTheme: DividerThemeData(color: AppColorScheme.dark.divider, thickness: 1, space: 1),
+    cardTheme: CardThemeData(
+      color: AppColorScheme.dark.cardBackground,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(19),
+        side: BorderSide(color: AppColorScheme.dark.cardBorder),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColorScheme.dark.textOnPrimary,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((s) =>
+          s.contains(WidgetState.selected) ? Colors.white : AppColorScheme.dark.textSecondary),
+      trackColor: WidgetStateProperty.resolveWith((s) =>
+          s.contains(WidgetState.selected) ? AppColors.primary : AppColorScheme.dark.inputBackground),
+      trackOutlineColor: WidgetStateProperty.resolveWith((s) =>
+          s.contains(WidgetState.selected) ? AppColors.primary : AppColorScheme.dark.border),
     ),
     extensions: const [AppColorScheme.dark],
   );

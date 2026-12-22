@@ -15,6 +15,10 @@ class AppColorScheme extends ThemeExtension<AppColorScheme> {
     required this.navBackground,
     required this.inputBackground,
     required this.skeleton,
+    required this.accentText,
+    required this.chip,
+    required this.chipText,
+    required this.cardBorder,
   });
 
   final Color background;
@@ -29,34 +33,53 @@ class AppColorScheme extends ThemeExtension<AppColorScheme> {
   final Color inputBackground;
   final Color skeleton;
 
-  // Dark theme (current)
+  /// VA1: accent-coloured text and icons (links, selected labels)
+  final Color accentText;
+
+  /// VA1: tinted pill (selected chip, active nav item, badges)
+  final Color chip;
+  final Color chipText;
+
+  /// VA1: thin border of row cards and grouped lists
+  final Color cardBorder;
+
+  // Dark theme. VA1: client dark spec (page #090C0E, surface #171C20, text #F6F8FA)
   static const dark = AppColorScheme(
-    background: Color(0xFF0D0D0D),
-    surface: Color(0xFF181818),
-    cardBackground: Color(0xFF121212),
-    textPrimary: Color(0xFFF3F3F3),
-    textSecondary: Color(0xFFB0B0B0),
-    textOnPrimary: Colors.white,
-    border: Color(0xFF2A2D3E),
-    divider: Color(0x1AFFFFFF),
-    navBackground: Color(0xFF0D0D0D),
-    inputBackground: Color(0xFF1A1D2E),
-    skeleton: Color(0xFF2A2D3E),
+    background: Color(0xFF090C0E),
+    surface: Color(0xFF171C20),
+    cardBackground: Color(0xFF12171B),
+    textPrimary: Color(0xFFF6F8FA),
+    textSecondary: Color(0xFF9AA7B4),
+    textOnPrimary: Color(0xFF021320),
+    border: Color(0xFF242C33),
+    divider: Color(0x14FFFFFF),
+    navBackground: Color(0xFF0E1215),
+    inputBackground: Color(0xFF171C20),
+    skeleton: Color(0xFF242C33),
+    accentText: Color(0xFF43CAFF),
+    chip: Color(0xFF13262F),
+    chipText: Color(0xFF7FD8FF),
+    cardBorder: Color(0xFF20282E),
   );
 
-  // Light theme
+  // Light theme. VA1: client tokens (ink #081526, muted #51667a, line #d9e6ef,
+  // surface #f0f6fa, accent text #006e9e, card border #dcebf4)
   static const light = AppColorScheme(
-    background: Color(0xFFF5F5F5),
+    background: Color(0xFFFBFDFE),
     surface: Colors.white,
     cardBackground: Colors.white,
-    textPrimary: Color(0xFF1A1A1A),
-    textSecondary: Color(0xFF6B6B6B),
-    textOnPrimary: Colors.white,
-    border: Color(0xFFE0E0E0),
-    divider: Color(0x1A000000),
+    textPrimary: Color(0xFF081526),
+    textSecondary: Color(0xFF51667A),
+    textOnPrimary: Color(0xFF021320),
+    border: Color(0xFFD9E6EF),
+    divider: Color(0xFFE3EDF3),
     navBackground: Colors.white,
-    inputBackground: Color(0xFFF0F0F0),
-    skeleton: Color(0xFFE0E0E0),
+    inputBackground: Color(0xFFF0F6FA),
+    skeleton: Color(0xFFE3EDF3),
+    accentText: Color(0xFF006E9E),
+    chip: Color(0xFFE8F6FE),
+    chipText: Color(0xFF006794),
+    cardBorder: Color(0xFFDCEBF4),
   );
 
   @override
@@ -72,6 +95,10 @@ class AppColorScheme extends ThemeExtension<AppColorScheme> {
     Color? navBackground,
     Color? inputBackground,
     Color? skeleton,
+    Color? accentText,
+    Color? chip,
+    Color? chipText,
+    Color? cardBorder,
   }) {
     return AppColorScheme(
       background: background ?? this.background,
@@ -85,6 +112,10 @@ class AppColorScheme extends ThemeExtension<AppColorScheme> {
       navBackground: navBackground ?? this.navBackground,
       inputBackground: inputBackground ?? this.inputBackground,
       skeleton: skeleton ?? this.skeleton,
+      accentText: accentText ?? this.accentText,
+      chip: chip ?? this.chip,
+      chipText: chipText ?? this.chipText,
+      cardBorder: cardBorder ?? this.cardBorder,
     );
   }
 
@@ -103,19 +134,26 @@ class AppColorScheme extends ThemeExtension<AppColorScheme> {
       navBackground: Color.lerp(navBackground, other.navBackground, t)!,
       inputBackground: Color.lerp(inputBackground, other.inputBackground, t)!,
       skeleton: Color.lerp(skeleton, other.skeleton, t)!,
+      accentText: Color.lerp(accentText, other.accentText, t)!,
+      chip: Color.lerp(chip, other.chip, t)!,
+      chipText: Color.lerp(chipText, other.chipText, t)!,
+      cardBorder: Color.lerp(cardBorder, other.cardBorder, t)!,
     );
   }
 
   // Helper to get AppColorScheme from context
   static AppColorScheme of(BuildContext context) {
-    return Theme.of(context).extension<AppColorScheme>() ?? dark;
+    return Theme.of(context).extension<AppColorScheme>() ?? light;
   }
 }
 
 // Static color constants for use outside of context (e.g., controllers)
 class AppColors {
   // Primary & Secondary
-  static const Color primary = Color(0xFF00B2FF);
+  static const Color primary = Color(0xFF00B4F5); // VA1 client primary
+  /// VA1: pink-orange gradient for main calls to action
+  static const LinearGradient ctaGradient = LinearGradient(colors: [Color(0xFFFF911D), Color(0xFFFF316C)]);
+  static const Color live = Color(0xFFF22659);
   static const Color secondary = Color(0xFF2A2D3E);
   static const Color accent = Color(0xFF15E400);
 

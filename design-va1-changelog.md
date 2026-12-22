@@ -17,7 +17,12 @@ Client reference screens are kept locally (not in git): `dev/client/va1-design-f
 | D8 | Keep our extra features (My Wallet, QR scanner, stickers, camera, statements, payment history) in the new style | System needs; client design simply does not show them |
 
 ## Phase 1: foundation (theme tokens, shared widgets)
-_No entries yet._
+### 1.1 Colour palette and light default (2026-12-22 13:20 BST)
+- **What:** New light palette from the client tokens: text #081526, muted #51667A, lines #D9E6EF, input/surface #F0F6FA, accent text #006E9E, card border #DCEBF4. Primary changes from #00B2FF to the client #00B4F5, and text on primary is now dark (#021320) as in his buttons. New dark palette from the client spec: page #090C0E, surface #171C20, text #F6F8FA, accent #43CAFF. New tokens `accentText`, `chip`, `chipText`, `cardBorder` and `AppColors.ctaGradient` / `AppColors.live` for the later screens. Chat colours: my bubble #00699A and light blue date chips, as in his chat. App bars now use the page colour. Shared defaults for cards (radius 19, thin border), dividers, switches and elevated buttons. The app now starts in **light mode** when the user has not picked a theme; a saved choice is still respected.
+- **Files:** `lib/core/theme/app_colors.dart`, `lib/core/theme/app_theme.dart`, `lib/core/theme/chat_style.dart`, `lib/core/controllers/theme_controller.dart`, and 21 hard-coded `0xFF00B2FF` values replaced with `0xFF00B4F5` across screens.
+- **Why:** The client design is light-first with a calm blue and thin blue-grey lines; everything else builds on these tokens. A global text-field style was tried and dropped, because 12 fields set their own look and would have changed shape.
+- **Undo:** revert this commit.
+
 
 ## Phase 2: screens
 _No entries yet._

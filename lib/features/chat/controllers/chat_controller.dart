@@ -300,7 +300,7 @@ class ChatController extends GetxController with WidgetsBindingObserver {
           'Show Started',
           '${ShowService.to.showName ?? "Show"} is now live!',
           duration: const Duration(seconds: 3),
-          backgroundColor: const Color(0xFF00B2FF).withValues(alpha: 0.9),
+          backgroundColor: const Color(0xFF00B4F5).withValues(alpha: 0.9),
           colorText: Colors.white,
           snackPosition: SnackPosition.BOTTOM,
         );
@@ -1621,12 +1621,12 @@ class ChatController extends GetxController with WidgetsBindingObserver {
                 width: 56,
                 height: 56,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF00B2FF).withValues(alpha: 0.15),
+                  color: const Color(0xFF00B4F5).withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.account_balance_wallet_outlined,
-                  color: Color(0xFF00B2FF),
+                  color: Color(0xFF00B4F5),
                   size: 28,
                 ),
               ),
@@ -1662,7 +1662,7 @@ class ChatController extends GetxController with WidgetsBindingObserver {
                     Get.toNamed('/profile/subscriptions');
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00B2FF),
+                    backgroundColor: const Color(0xFF00B4F5),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(
