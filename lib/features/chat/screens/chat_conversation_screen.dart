@@ -74,10 +74,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColorScheme.of(context);
-
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: ChatStyle.of(context).background,
       body: SafeArea(
         child: Column(
           children: [

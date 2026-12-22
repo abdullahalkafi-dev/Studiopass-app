@@ -20,6 +20,7 @@ class ChatStyle {
     required this.panel,
     required this.waveRest,
     required this.waveRestOnSent,
+    required this.background,
   });
 
   final Color sentBubble;
@@ -47,6 +48,9 @@ class ChatStyle {
   final Color waveRest;
   final Color waveRestOnSent;
 
+  /// VA1: page colour behind the messages (client: soft blue-grey #E9F2F7 in light mode)
+  final Color background;
+
   static const Color brand = Color(0xFF00B4F5);
   static const Color action = Color(0xFF0A84FF);
   static const Color live = Color(0xFFF22659);
@@ -70,6 +74,7 @@ class ChatStyle {
     panel: Color(0xFF161B21),
     waveRest: Color(0x59E9EDF1),
     waveRestOnSent: Color(0x73FFFFFF),
+    background: Color(0xFF090C0E),
   );
 
   static const light = ChatStyle(
@@ -89,6 +94,7 @@ class ChatStyle {
     panel: Colors.white,
     waveRest: Color(0x40000000),
     waveRestOnSent: Color(0x73FFFFFF),
+    background: Color(0xFFE9F2F7),
   );
 
   static ChatStyle of(BuildContext context) =>

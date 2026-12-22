@@ -112,3 +112,9 @@ Client reference screens are kept locally (not in git): `dev/client/va1-design-f
   - His "⋮" menu is not added: it has no defined action.
 - **Undo:** revert this commit.
 
+### 2.9 Chat conversation background (2026-12-22 13:40 BST)
+- **What:** In light mode the conversation now sits on his soft blue-grey (#E9F2F7), so the white incoming bubbles and the #00699A sent bubbles (set in 1.1) stand out as they do in his chat. In dark mode it uses the new dark page colour. Header, composer and bubbles keep their current layout; that design was already close to his.
+- **Files:** `lib/core/theme/chat_style.dart` (new `background` colour), `lib/features/chat/screens/chat_conversation_screen.dart`.
+- **Why:** Client chat design.
+- **Undo:** revert this commit.
+
