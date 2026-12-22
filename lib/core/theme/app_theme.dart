@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'app_colors.dart';
 
 /// VA1 font families (bundled in assets/fonts, SIL Open Font License)
@@ -27,6 +28,13 @@ class AppTheme {
     appBarTheme: AppBarTheme(
       // VA1: header sits on the page background (VaScaffold paints the gradient behind it)
       backgroundColor: Colors.transparent,
+      // Transparent bars make Flutter guess 'dark', which turned the status icons white on the
+      // light page; state the style explicitly.
+      systemOverlayStyle: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+      ),
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       centerTitle: false,
@@ -164,6 +172,11 @@ class AppTheme {
     appBarTheme: AppBarTheme(
       // VA1: header sits on the page background (VaScaffold paints the gradient behind it)
       backgroundColor: Colors.transparent,
+      systemOverlayStyle: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       centerTitle: false,
