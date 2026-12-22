@@ -1562,7 +1562,9 @@ class ChatController extends GetxController with WidgetsBindingObserver {
             ? '🎤 Voice note'
             : (message.imageUrl != null && message.imageUrl!.isNotEmpty)
                 ? '📷 Photo'
-                : '[Message]';
+                : (message.stickerUrl != null && message.stickerUrl!.isNotEmpty)
+                    ? 'Sticker'
+                    : '[Message]';
 
     final convIndex = conversations.indexWhere(
       (c) => c.stationId == message.conversationId,
