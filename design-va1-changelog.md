@@ -96,3 +96,12 @@ Client reference screens are kept locally (not in git): `dev/client/va1-design-f
   - His "Quick top-up" packs (5 / 10 / 20 credits with UGX prices) and the "1 credit per message" line are **not** copied: they are prices and pricing rules, which come from the server's packages, not from design. Buy still goes to our packages screen.
 - **Undo:** revert this commit (Home and chat go back to the wallet sheet).
 
+### 2.7 More menu (2026-12-22 13:36 BST)
+- **What:** Rebuilt as his More page: a large "More" title, a profile card (photo, name, "My profile", opens account information), then one card per entry. The entries are **Studio Credits** ("N available", opens the hub), **My challenges**, **Edit profile** (account information), **Settings** (our Preferences screen), **Customer care** and **About**, with a light **Sign out** pill at the bottom. "Logout" now reads "Sign out" in the button and its confirm dialog.
+  - "Buy Studio Credits", "Payment/Credit History" and "My Statements" are no longer separate entries; they live inside Studio Credits (D7).
+  - Pull-down refreshes the profile and the balance.
+- **Files:** `lib/features/profile/screens/profile_screen.dart`.
+- **Why:** D7 and the client More design. Every entry opens the same screen as before.
+  - His QR button on the profile card is **not** added: we have no personal QR code feature, and that would be new behaviour.
+- **Undo:** revert this commit.
+
