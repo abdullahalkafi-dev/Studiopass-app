@@ -41,9 +41,10 @@ class CustomBottomNavBar extends GetView<MainController> {
     );
   }
 
-  /// Number of chats with unread replies (from the chat list already loaded in the app)
+  /// Number of chats with unread replies (from the chat list already loaded in the app).
+  /// Does not create the chat controller: the badge appears once chats have been loaded.
   int _unreadChats() {
-    if (!Get.isRegistered<ChatController>()) return 0;
+    if (!Get.isRegistered<ChatController>() || Get.isPrepared<ChatController>()) return 0;
     return Get.find<ChatController>().conversations.where((c) => c.unreadCount > 0).length;
   }
 

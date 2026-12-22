@@ -38,6 +38,7 @@ Client reference screens are kept locally (not in git): `dev/client/va1-design-f
 - **What:** Flat white bar with a thin top line, in place of the rounded dark-tinted bar. The active tab has a light-blue pill behind its icon, a short orange-pink bar on top and a blue label. Labels are now **Home / Chats / Status / Calls / More**, as in his design (were Chat / Call). Chats shows a pink badge with the number of chats that have unread replies, taken from the chat list already loaded in the app.
 - **Files:** `lib/features/main/widgets/custom_bottom_nav_bar.dart`.
 - **Why:** Client design. Tab order and behaviour are unchanged.
+- **Follow-up fix (same day):** the badge first created the chat controller at start-up, which would load chats earlier than before. It now only reads the chat list once it has been loaded, so start-up requests are unchanged.
 - **Undo:** revert this commit.
 
 ## Phase 2: screens
