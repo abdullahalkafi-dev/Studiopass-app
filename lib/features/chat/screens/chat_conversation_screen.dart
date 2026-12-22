@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:studiopass/features/chat/widgets/chat_doodle_wallpaper.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/config/app_features.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -417,30 +418,13 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
   // ─── Timeline ──────────────────────────────────────────────────────────────
 
-  /// Width in pixels of the wallpaper tile images (both 1100 x 550)
-  static const double _wallpaperPixels = 1100;
-
   Widget _buildMessageList(BuildContext context) {
     final style = ChatStyle.of(context);
     return Stack(
       children: [
-        // VA1: the client's radio doodle tile, repeated at 680 px per tile under a soft veil
+        // VA1: radio/TV doodle wallpaper, drawn as sharp vector icons
         Positioned.fill(
-          child: RepaintBoundary(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: style.background,
-                image: DecorationImage(
-                  image: AssetImage(style.wallpaper),
-                  repeat: ImageRepeat.repeat,
-                  alignment: Alignment.topCenter,
-                  scale: _wallpaperPixels / ChatStyle.wallpaperTileWidth.w,
-                  colorFilter: ColorFilter.mode(style.wallpaperVeil, BlendMode.srcOver),
-                  onError: (_, _) {},
-                ),
-              ),
-            ),
-          ),
+          child: ChatDoodleWallpaper(background: style.background),
         ),
         Obx(() {
           final state = controller.threadState.value;
