@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -105,6 +106,16 @@ class MyApp extends StatelessWidget {
       builder: (context, child) {
         final themeController = Get.find<ThemeController>();
         return Obx(() => GetMaterialApp(
+          // VA1: clear status bar over the light page, dark icons in light mode (was a grey scrim)
+          builder: (context, child) {
+            final dark = Theme.of(context).brightness == Brightness.dark;
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+                statusBarColor: Colors.transparent,
+              ),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           title: 'StudioPass',
           debugShowCheckedModeBanner: false,
 

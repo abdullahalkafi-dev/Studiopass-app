@@ -7,6 +7,9 @@ import '../../../chat/controllers/chat_controller.dart';
 import '../../../profile/controllers/profile_controller.dart';
 import 'package:studiopass/core/config/app_features.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
+import 'package:studiopass/core/widgets/va_background.dart';
+import 'package:studiopass/core/services/shared_prefs.dart';
+import '../../../notification/controllers/notification_controller.dart';
 import 'qr_scanner_modal.dart';
 
 class HomeHeader extends StatelessWidget {
@@ -191,42 +194,41 @@ class HomeHeader extends StatelessWidget {
       final avatar = user?.avatar;
       final avatarUrl = ProfileController.resolveAvatarUrl(avatar);
 
+      // VA1: header sits on the page (no blue block): avatar, greeting, wallet pill, QR, bell
       return Row(
         children: [
-          AppAvatar(url: avatarUrl, radius: 20.r),
+          AppAvatar(url: avatarUrl, radius: 22.r),
           SizedBox(width: 10.w),
-          Text(
-            'Hi, $greetingName',
-            style: TextStyle(
-              color: colors.textOnPrimary,
-              fontSize: 17.sp,
-              fontWeight: FontWeight.w700,
+          Expanded(
+            child: Text(
+              'Hi, $greetingName',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: colors.textPrimary,
+                fontSize: 21.sp,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.3,
+              ),
             ),
           ),
-          const Spacer(),
+          SizedBox(width: 6.w),
           GestureDetector(
             onTap: () => HomeHeader.showWalletSheet(context),
             child: Container(
-              height: 32.h,
-              padding: EdgeInsets.symmetric(horizontal: 10.w),
-              decoration: BoxDecoration(
-                color: colors.textOnPrimary.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(8.r),
-              ),
+              height: 38.r,
+              padding: EdgeInsets.symmetric(horizontal: 11.w),
+              decoration: vaGlass(context, radius: 19.r),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.account_balance_wallet_outlined,
-                    color: colors.textOnPrimary,
-                    size: 17.sp,
-                  ),
-                  SizedBox(width: 6.w),
+                  Icon(Icons.account_balance_wallet_outlined, color: colors.accentText, size: 17.sp),
+                  SizedBox(width: 5.w),
                   Text(
                     'My Wallet',
                     style: TextStyle(
-                      color: colors.textOnPrimary,
-                      fontSize: 13.sp,
+                      color: colors.textPrimary,
+                      fontSize: 12.5.sp,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -234,25 +236,78 @@ class HomeHeader extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(width: 8.w),
-          GestureDetector(
+          SizedBox(width: 7.w),
+          _roundButton(
+            context,
+            icon: Icons.qr_code_scanner_rounded,
             onTap: () => QrScannerModal.show(context),
-            child: Container(
-              width: 32.h,
-              height: 32.h,
-              decoration: BoxDecoration(
-                color: colors.textOnPrimary.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(8.r),
-              ),
-              child: Icon(
-                Icons.qr_code_scanner_rounded,
-                color: colors.textOnPrimary,
-                size: 18.sp,
-              ),
-            ),
           ),
+          SizedBox(width: 7.w),
+          const HomeBellButton(),
         ],
       );
     });
+  }
+}
+
+Widget _roundButton(BuildContext context, {required IconData icon, required VoidCallback onTap}) {
+  final colors = AppColorScheme.of(context);
+  return GestureDetector(
+    onTap: onTap,
+    child: Container(
+      width: 38.r,
+      height: 38.r,
+      decoration: vaGlass(context, circle: true),
+      child: Icon(icon, color: colors.textPrimary, size: 19.sp),
+    ),
+  );
+}
+
+/// Bell with the client's orange dot when there are unread notifications
+class HomeBellButton extends StatelessWidget {
+  const HomeBellButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+    return GestureDetector(
+      onTap: () {
+        if (!SharedPrefs.isLoggedIn()) {
+          Get.toNamed(AppRoutes.login);
+        } else {
+          Get.toNamed(AppRoutes.notifications);
+        }
+      },
+      child: Container(
+        width: 38.r,
+        height: 38.r,
+        decoration: vaGlass(context, circle: true),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Icon(Icons.notifications_none_rounded, color: colors.textPrimary, size: 21.sp),
+            Obx(() {
+              if (!Get.isRegistered<NotificationController>()) return const SizedBox.shrink();
+              if (Get.find<NotificationController>().unreadCount.value <= 0) {
+                return const SizedBox.shrink();
+              }
+              return Positioned(
+                top: 7.r,
+                right: 8.r,
+                child: Container(
+                  width: 9.r,
+                  height: 9.r,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF7A1A),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
   }
 }

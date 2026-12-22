@@ -9,6 +9,7 @@ import 'package:studiopass/features/chat/controllers/chat_controller.dart';
 import 'package:studiopass/core/models/station_model.dart';
 import 'package:studiopass/features/channel_poll/screens/channel_poll_list_screen.dart';
 import 'package:studiopass/features/challenge/screens/challenge_list_screen.dart';
+import 'package:studiopass/core/widgets/va_background.dart';
 import 'home_header.dart';
 import 'home_search_bar.dart';
 import 'home_categories.dart';
@@ -49,36 +50,27 @@ class DashboardContent extends GetView<HomeController> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    // VA1: content sits on the client's soft gradient page; no blue header block
+    return VaBackground(
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Blue Header Section
-        Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.only(
-              bottomLeft: Radius.circular(20.r),
-              bottomRight: Radius.circular(20.r),
-            ),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(14.w, 4.h, 14.w, 10.h),
-              child: Column(
-                children: [
-                  const HomeHeader(),
-                  SizedBox(height: 8.h),
-                  const HomeSearchBar(),
-                ],
-              ),
+        SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 4.h),
+            child: Column(
+              children: [
+                const HomeHeader(),
+                SizedBox(height: 14.h),
+                const HomeSearchBar(),
+              ],
             ),
           ),
         ),
 
         Padding(
-          padding: EdgeInsets.fromLTRB(14.w, 8.h, 14.w, 8.h),
+          padding: EdgeInsets.fromLTRB(14.w, 12.h, 14.w, 10.h),
           child: const HomeCategories(),
         ),
 
@@ -117,6 +109,7 @@ class DashboardContent extends GetView<HomeController> {
           ),
         ),
       ],
+    ),
     );
   }
 

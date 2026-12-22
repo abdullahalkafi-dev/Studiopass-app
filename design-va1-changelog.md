@@ -24,6 +24,22 @@ Client reference screens are kept locally (not in git): `dev/client/va1-design-f
 - **Undo:** revert this commit.
 
 
+### 1.2 Shared VA1 pieces: page background, glass surface, pill tabs, status bar (2026-12-22 13:31 BST)
+- **What:**
+  - New `VaBackground`: his white page with soft blue (top right), pink (bottom left) and orange (right) glows. Dark mode uses faint glows.
+  - New `vaGlass()`: a frosted white surface with a white edge and soft shadow, for search, tab strips and round buttons.
+  - New `PillTabs`: his tab strip, where the selected tab is a solid #00B4F5 pill with dark text, with an optional count bubble.
+  - The status bar is now clear with dark icons in light mode and light icons in dark mode. It was a grey scrim, which looked wrong once Home lost its blue header.
+- **Files:** `lib/core/widgets/va_background.dart` (new), `lib/core/widgets/pill_tabs.dart` (new), `lib/main.dart` (status bar style only).
+- **Why:** These are reused by Home, Chats, Calls, Notifications and More, so every screen gets the same look from one place.
+- **Undo:** revert this commit. The new widgets are only used by the screens changed in 2.x.
+
+### 1.3 Bottom navigation (2026-12-22 13:31 BST)
+- **What:** Flat white bar with a thin top line, in place of the rounded dark-tinted bar. The active tab has a light-blue pill behind its icon, a short orange-pink bar on top and a blue label. Labels are now **Home / Chats / Status / Calls / More**, as in his design (were Chat / Call). Chats shows a pink badge with the number of chats that have unread replies, taken from the chat list already loaded in the app.
+- **Files:** `lib/features/main/widgets/custom_bottom_nav_bar.dart`.
+- **Why:** Client design. Tab order and behaviour are unchanged.
+- **Undo:** revert this commit.
+
 ## Phase 2: screens
 ### 2.1 Station row: one message action, name and logo taps, compact count (2026-12-22 13:23 BST)
 - **What:** Rebuilt the shared station row used on Home (Radios, TVs, Channels, Followed) and in Search, following his row card: radius 19, thin blue-grey border, soft shadow, 56 px logo, bold 16 px name with a verified tick, and under it a blue level icon with the show name when live, or "Off air". The "Message" and "Details" buttons are gone. On the right are the heart, with the follower count under it in small grey text (1.3K, 12K, 2.4M), and his light-blue chat tile.
@@ -35,4 +51,13 @@ Client reference screens are kept locally (not in git): `dev/client/va1-design-f
 - **Why:** Decisions D4 and D5. The client asked for one clear message action, and the chat tile in his design is that action. The tile does the same thing as tapping the row, so it is not a second "Message" button and needs no logic.
   - Only one request was added: the existing status feed is fetched earlier, a single call after a 2-second delay. The rest is layout and taps.
 - **Undo:** revert this commit. To drop only the chat tile, delete the last `GestureDetector` in the row.
+
+### 2.2 Home header, search and category tabs (2026-12-22 13:31 BST)
+- **What:** The blue header block is gone; Home now sits on the gradient page.
+  - Header row: avatar, a large "Hi, Aisha", then a glass "My Wallet" pill (kept, D8), a round QR button (kept, D8) and a round bell. The bell moved here from beside the search box, as in his design, and its unread dot is now his orange dot.
+  - Search is a full-width glass pill reading "Search stations or shows". His text says "creators"; we have no creators (D3).
+  - The category tabs use the new pill strip. Names stay Radios / TVs / Channels / Followed (D3).
+- **Files:** `lib/features/home/screens/widgets/dashboard_content.dart`, `home_header.dart`, `home_search_bar.dart`, `home_categories.dart`.
+- **Why:** Client Home design, with decisions D3 and D8.
+- **Undo:** revert this commit.
 

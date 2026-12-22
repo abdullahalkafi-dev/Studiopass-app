@@ -4,7 +4,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import '../controllers/main_controller.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../chat/controllers/chat_controller.dart';
 
+/// VA1 bottom navigation: flat bar with a thin top line; the active tab has a tinted pill behind
+/// its icon, a short orange-pink bar on top and a blue label. Chats shows an unread badge.
 class CustomBottomNavBar extends GetView<MainController> {
   const CustomBottomNavBar({super.key});
 
@@ -13,69 +16,108 @@ class CustomBottomNavBar extends GetView<MainController> {
     final colors = AppColorScheme.of(context);
 
     return Container(
-      height: 90.h,
       decoration: BoxDecoration(
         color: colors.navBackground,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(30.r),
-          topRight: Radius.circular(30.r),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: colors.divider,
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
-        ],
+        border: Border(top: BorderSide(color: colors.cardBorder, width: 1)),
       ),
-      child: Obx(
-        () => Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _buildNavItem(context, 0, 'Home', 'assets/svgs/bottom_navs/home_icon.svg'),
-            _buildNavItem(context, 1, 'Chat', 'assets/svgs/bottom_navs/chat_icon.svg'),
-            _buildNavItem(context, 2, 'Status', 'assets/svgs/bottom_navs/status_icon.svg'),
-            _buildNavItem(context, 3, 'Call', 'assets/svgs/bottom_navs/call_icon.svg'),
-            _buildNavItem(context, 4, 'More', 'assets/svgs/bottom_navs/more_icon.svg'),
-          ],
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 70.h,
+          child: Obx(
+            () => Row(
+              children: [
+                _buildNavItem(context, 0, 'Home', 'assets/svgs/bottom_navs/home_icon.svg'),
+                _buildNavItem(context, 1, 'Chats', 'assets/svgs/bottom_navs/chat_icon.svg',
+                    badge: _unreadChats()),
+                _buildNavItem(context, 2, 'Status', 'assets/svgs/bottom_navs/status_icon.svg'),
+                _buildNavItem(context, 3, 'Calls', 'assets/svgs/bottom_navs/call_icon.svg'),
+                _buildNavItem(context, 4, 'More', 'assets/svgs/bottom_navs/more_icon.svg'),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildNavItem(BuildContext context, int index, String label, String iconPath) {
-    final colors = AppColorScheme.of(context);
-    bool isSelected = controller.selectedIndex.value == index;
+  /// Number of chats with unread replies (from the chat list already loaded in the app)
+  int _unreadChats() {
+    if (!Get.isRegistered<ChatController>()) return 0;
+    return Get.find<ChatController>().conversations.where((c) => c.unreadCount > 0).length;
+  }
 
-    return GestureDetector(
-      onTap: () => controller.changeTabIndex(index),
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        width: 65.w,
-        padding: EdgeInsets.symmetric(vertical: 8.h),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.navSelectedBg.withOpacity(0.3) : Colors.transparent,
-          borderRadius: BorderRadius.circular(16.r),
-        ),
+  Widget _buildNavItem(BuildContext context, int index, String label, String iconPath, {int badge = 0}) {
+    final colors = AppColorScheme.of(context);
+    final isSelected = controller.selectedIndex.value == index;
+    final tint = isSelected ? colors.accentText : colors.textSecondary;
+
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => controller.changeTabIndex(index),
+        behavior: HitTestBehavior.opaque,
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.start,
           children: [
-            SvgPicture.asset(
-              iconPath,
-              colorFilter: ColorFilter.mode(
-                isSelected ? AppColors.primary : colors.textSecondary,
-                BlendMode.srcIn,
+            // Active marker on top
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: isSelected ? 26.w : 0,
+              height: 3.h,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFFFF911D), Color(0xFFFF316C)]),
+                borderRadius: BorderRadius.circular(2.r),
               ),
-              width: 24.w,
-              height: 24.h,
             ),
-            SizedBox(height: 4.h),
+            SizedBox(height: 6.h),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 54.w,
+                  height: 32.h,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: isSelected ? colors.chip : Colors.transparent,
+                    borderRadius: BorderRadius.circular(16.r),
+                  ),
+                  child: SvgPicture.asset(
+                    iconPath,
+                    colorFilter: ColorFilter.mode(tint, BlendMode.srcIn),
+                    width: 22.w,
+                    height: 22.h,
+                  ),
+                ),
+                if (badge > 0)
+                  Positioned(
+                    top: -4.h,
+                    right: 4.w,
+                    child: Container(
+                      constraints: BoxConstraints(minWidth: 18.r),
+                      height: 18.r,
+                      padding: EdgeInsets.symmetric(horizontal: 4.w),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AppColors.live,
+                        borderRadius: BorderRadius.circular(9.r),
+                        border: Border.all(color: colors.navBackground, width: 1.5),
+                      ),
+                      child: Text(
+                        badge > 99 ? '99+' : '$badge',
+                        style: TextStyle(color: Colors.white, fontSize: 10.sp, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            SizedBox(height: 3.h),
             Text(
               label,
               style: TextStyle(
-                color: isSelected ? AppColors.primary : colors.textSecondary,
+                color: tint,
                 fontSize: 12.sp,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
           ],
