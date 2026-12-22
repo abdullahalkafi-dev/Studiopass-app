@@ -3,7 +3,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
-import 'package:studiopass/features/profile/controllers/profile_controller.dart';
+import 'package:studiopass/core/widgets/pill_tabs.dart';
+import 'package:studiopass/core/widgets/va_background.dart';
 import '../controllers/chat_controller.dart';
 import '../widgets/chat_list_item.dart';
 
@@ -16,7 +17,8 @@ class ChatListScreen extends GetView<ChatController> {
 
     return Scaffold(
       backgroundColor: colors.background,
-      body: SafeArea(
+      body: VaBackground(
+        child: SafeArea(
         child: Column(
           children: [
             _buildHeader(context, colors),
@@ -39,38 +41,38 @@ class ChatListScreen extends GetView<ChatController> {
           ],
         ),
       ),
+      ),
     );
   }
 
+  /// VA1: large "Chats" title with a round glass search button (client design)
   Widget _buildHeader(BuildContext context, dynamic colors) {
-    final profileController = Get.find<ProfileController>();
-
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+      padding: EdgeInsets.fromLTRB(18.w, 12.h, 16.w, 10.h),
       child: Row(
         children: [
-          // Observed: the photo appears as soon as the profile has loaded
-          Obx(() {
-            final avatarUrl = ProfileController.resolveAvatarUrl(profileController.userProfile.value?.avatar);
-            return AppAvatar(url: avatarUrl, radius: 22.r);
-          }),
-          SizedBox(width: 12.w),
           Text(
             'Chats',
             style: TextStyle(
               color: colors.textPrimary,
-              fontSize: 24.sp,
-              fontWeight: FontWeight.bold,
+              fontSize: 28.sp,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.4,
             ),
           ),
           const Spacer(),
           GestureDetector(
             onTap: () => controller.toggleSearch(),
-            child: Obx(() => Icon(
-              controller.isSearchOpen.value ? Icons.close : Icons.search,
-              color: colors.textPrimary,
-              size: 26.r,
-            )),
+            child: Container(
+              width: 42.r,
+              height: 42.r,
+              decoration: vaGlass(context, circle: true),
+              child: Obx(() => Icon(
+                controller.isSearchOpen.value ? Icons.close_rounded : Icons.search_rounded,
+                color: colors.textPrimary,
+                size: 22.r,
+              )),
+            ),
           ),
         ],
       ),
@@ -95,11 +97,19 @@ class ChatListScreen extends GetView<ChatController> {
           ),
           prefixIcon: Icon(Icons.search, color: colors.textSecondary, size: 20.r),
           filled: true,
-          fillColor: colors.inputBackground,
-          contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
+          fillColor: colors.cardBackground,
+          contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12.r),
-            borderSide: BorderSide.none,
+            borderRadius: BorderRadius.circular(18.r),
+            borderSide: BorderSide(color: colors.cardBorder),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18.r),
+            borderSide: BorderSide(color: colors.cardBorder),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18.r),
+            borderSide: const BorderSide(color: AppColors.primary, width: 1.3),
           ),
         ),
         onChanged: (value) => controller.searchQuery.value = value,
@@ -107,43 +117,17 @@ class ChatListScreen extends GetView<ChatController> {
     );
   }
 
+  /// VA1: pill tabs; Unread shows how many chats have unread replies
   Widget _buildTabs(dynamic colors) {
-    final tabs = ['All', 'Unread', 'Favourites'];
-
-    return Obx(() => Container(
-      margin: EdgeInsets.symmetric(horizontal: 16.w),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(12.r),
-      ),
-      child: Row(
-        children: List.generate(tabs.length, (index) {
-          final isSelected = controller.selectedTab.value == index;
-          return Expanded(
-            child: GestureDetector(
-              onTap: () => controller.changeTab(index),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: EdgeInsets.symmetric(vertical: 10.h),
-                decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-                child: Text(
-                  tabs[index],
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : colors.textSecondary,
-                    fontSize: 14.sp,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                ),
-              ),
-            ),
-          );
-        }),
-      ),
-    ));
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16.w, 6.h, 16.w, 0),
+      child: Obx(() => PillTabs(
+            labels: const ['All', 'Unread', 'Favourites'],
+            selected: controller.selectedTab.value,
+            onChanged: controller.changeTab,
+            counts: [0, controller.conversations.where((c) => c.unreadCount > 0).length, 0],
+          )),
+    );
   }
 
   Widget _buildChatListForTab(int tabIndex, dynamic colors) {
@@ -230,11 +214,7 @@ class ChatListScreen extends GetView<ChatController> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: EdgeInsets.only(top: 8.h, bottom: 80.h),
                     itemCount: filtered.length + (loadingMore ? 1 : 0),
-                    separatorBuilder: (context, index) => Divider(
-                      height: 1,
-                      indent: 72.w,
-                      color: colors.divider,
-                    ),
+                    separatorBuilder: (context, index) => SizedBox(height: 10.h),
                     itemBuilder: (context, index) {
                       if (index == filtered.length) {
                         return Padding(

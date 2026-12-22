@@ -21,75 +21,65 @@ class ChatListItem extends StatelessWidget {
     final colors = AppColorScheme.of(context);
     final unread = conversation.unreadCount > 0;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        GestureDetector(
-          onTap: onTap,
-          child: Container(
-            color: Colors.transparent,
-            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
-            child: Row(
-              children: [
-                _buildAvatar(colors),
-                SizedBox(width: 12.w),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildNameRow(colors),
-                      SizedBox(height: 4.h),
-                      Text(
-                        conversation.lastMessage,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: unread
-                              ? colors.textPrimary
-                              : colors.textSecondary,
-                          fontWeight: unread
-                              ? FontWeight.w600
-                              : FontWeight.normal,
-                          fontSize: 13.5.sp,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(width: 8.w),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+    // VA1: each chat is a row card (client design) instead of a divider list
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 16.w),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(12.w, 12.h, 14.w, 12.h),
+          decoration: BoxDecoration(
+            color: colors.cardBackground,
+            borderRadius: BorderRadius.circular(19.r),
+            border: Border.all(color: colors.cardBorder),
+            boxShadow: isDark
+                ? null
+                : const [BoxShadow(color: Color(0x0D0D4769), blurRadius: 18, offset: Offset(0, 5))],
+          ),
+          child: Row(
+            children: [
+              _buildAvatar(colors),
+              SizedBox(width: 12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    _buildNameRow(colors),
+                    SizedBox(height: 4.h),
                     Text(
-                      _formatTime(conversation.lastMessageTime),
+                      conversation.lastMessage,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: unread
-                            ? AppColors.primary
-                            : colors.textSecondary,
-                        fontWeight: unread
-                            ? FontWeight.w600
-                            : FontWeight.normal,
-                        fontSize: 12.sp,
+                        color: unread ? colors.textPrimary : colors.textSecondary,
+                        fontWeight: unread ? FontWeight.w600 : FontWeight.normal,
+                        fontSize: 14.sp,
                       ),
                     ),
-                    SizedBox(height: 6.h),
-                    if (conversation.unreadCount > 0) _buildUnreadBadge(),
                   ],
                 ),
-              ],
-            ),
+              ),
+              SizedBox(width: 8.w),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    _formatTime(conversation.lastMessageTime),
+                    style: TextStyle(
+                      color: unread ? colors.accentText : colors.textSecondary,
+                      fontWeight: unread ? FontWeight.w600 : FontWeight.normal,
+                      fontSize: 12.5.sp,
+                    ),
+                  ),
+                  SizedBox(height: 8.h),
+                  if (conversation.unreadCount > 0) _buildUnreadBadge(colors),
+                ],
+              ),
+            ],
           ),
         ),
-        // Thin divider that starts after the avatar, like WhatsApp
-        Padding(
-          padding: EdgeInsets.only(left: 16.w + 56.r + 12.w),
-          child: Divider(
-            height: 1,
-            thickness: 0.5,
-            color: colors.border.withValues(alpha: 0.6),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -108,7 +98,7 @@ class ChatListItem extends StatelessWidget {
             conversation.stationName,
             style: TextStyle(
               color: colors.textPrimary,
-              fontSize: 16.sp,
+              fontSize: 16.5.sp,
               fontWeight: FontWeight.w600,
             ),
             overflow: TextOverflow.ellipsis,
@@ -116,25 +106,28 @@ class ChatListItem extends StatelessWidget {
         ),
         if (conversation.isActive) ...[
           SizedBox(width: 4.w),
-          Icon(Icons.verified, color: AppColors.primary, size: 18.r),
+          Icon(Icons.verified, color: AppColors.primary, size: 17.r),
         ],
       ],
     );
   }
 
-  Widget _buildUnreadBadge() {
+  Widget _buildUnreadBadge(AppColorScheme colors) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+      constraints: BoxConstraints(minWidth: 22.r),
+      height: 22.r,
+      padding: EdgeInsets.symmetric(horizontal: 6.w),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: AppColors.primary,
-        borderRadius: BorderRadius.circular(12.r),
+        borderRadius: BorderRadius.circular(11.r),
       ),
       child: Text(
         '${conversation.unreadCount}',
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: colors.textOnPrimary,
           fontSize: 12,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

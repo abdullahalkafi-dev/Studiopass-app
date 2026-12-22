@@ -61,3 +61,9 @@ Client reference screens are kept locally (not in git): `dev/client/va1-design-f
 - **Why:** Client Home design, with decisions D3 and D8.
 - **Undo:** revert this commit.
 
+### 2.3 Chats list (2026-12-22 13:33 BST)
+- **What:** Chats sits on the gradient page with a large "Chats" title and a round glass search button. The search field it opens is a white pill with a thin border. The tabs already existed (All / Unread / Favourites, D6) and now use the pill strip, with "Unread" showing how many chats have unread replies. Each chat is a row card (radius 19, thin border) instead of a divider list. Unread chats show the time in accent blue and a round blue count. The small avatar in the header was removed, as in his design; the avatar stays on Home.
+- **Files:** `lib/features/chat/screens/chat_list_screen.dart`, `lib/features/chat/widgets/chat_list_item.dart`.
+- **Why:** Client Chats design. Filtering, search and paging are unchanged.
+- **Undo:** revert this commit.
+
