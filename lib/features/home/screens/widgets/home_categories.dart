@@ -14,6 +14,7 @@ class HomeCategories extends GetView<HomeController> {
         labels: const ['Radios', 'TVs', 'Channels', 'Followed'],
         selected: controller.selectedCategoryIndex.value,
         onChanged: controller.changeCategoryIndex,
+        pageController: controller.pageController,
       ),
     );
   }

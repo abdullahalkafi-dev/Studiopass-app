@@ -396,6 +396,7 @@ class _ChallengeListScreenState extends State<ChallengeListScreen> {
           labels: const ['All', 'Active', 'Upcoming', 'Past'],
           selected: selected < 0 ? 0 : selected,
           onChanged: (i) => controller.setListFilter(tabs[i]),
+          pageController: controller.listPageController,
         ),
       );
     });

@@ -62,6 +62,7 @@ class CallListScreen extends GetView<CallHistoryController> {
                     selected: historyController.selectedFilter.value.index,
                     onChanged: (i) => historyController.setFilter(CallFilter.values[i]),
                     counts: [0, 0, historyController.missedCount],
+                    pageController: historyController.pageController,
                   )),
             ),
 

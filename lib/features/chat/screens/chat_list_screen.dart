@@ -193,6 +193,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
             labels: const ['All', 'Unread', 'Favourites'],
             selected: controller.selectedTab.value,
             onChanged: controller.changeTab,
+            pageController: controller.pageController,
             counts: [0, controller.conversations.where((c) => c.unreadCount > 0).length, 0],
           )),
     );

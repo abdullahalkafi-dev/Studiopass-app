@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -33,17 +35,63 @@ class CustomBottomNavBar extends GetView<MainController> {
         top: false,
         child: SizedBox(
           height: 70.h,
-          child: Obx(
-            () => Row(
-              children: [
-                _buildNavItem(context, 0, 'Home', LucideIcons.house),
-                _buildNavItem(context, 1, 'Chats', LucideIcons.messagesSquare, badge: _unreadChats()),
-                _buildNavItem(context, 2, 'Status', LucideIcons.circleDashed),
-                _buildNavItem(context, 3, 'Calls', LucideIcons.phone),
-                _buildNavItem(context, 4, 'More', LucideIcons.menu),
-              ],
-            ),
-          ),
+          child: Obx(() {
+            final selected = controller.selectedIndex.value;
+            final badge = _unreadChats();
+            // One marker and one icon pill slide between tabs; labels and icons cross-fade
+            return TweenAnimationBuilder<double>(
+              tween: Tween(end: selected.toDouble()),
+              duration: const Duration(milliseconds: 360),
+              curve: Curves.easeOutCubic,
+              builder: (context, pos, _) => LayoutBuilder(
+                builder: (context, box) {
+                  final itemW = box.maxWidth / 5;
+                  final frac = pos - pos.floorToDouble();
+                  final stretch = math.sin(frac * math.pi);
+                  final markerW = 26.w + stretch * 18.w;
+                  final pillW = 54.w + stretch * 10.w;
+                  final center = (pos + 0.5) * itemW;
+                  return Stack(
+                    children: [
+                      Positioned(
+                        top: 0,
+                        left: center - markerW / 2,
+                        width: markerW,
+                        height: 3.h,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: AppColors.fireGradient,
+                            borderRadius: BorderRadius.circular(2.r),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 9.h,
+                        left: center - pillW / 2,
+                        width: pillW,
+                        height: 32.h,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: dark ? const Color(0xFF183744) : const Color(0xFFDEF3FF),
+                            borderRadius: BorderRadius.circular(16.r),
+                          ),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          _buildNavItem(context, 0, 'Home', LucideIcons.house, pos),
+                          _buildNavItem(context, 1, 'Chats', LucideIcons.messagesSquare, pos, badge: badge),
+                          _buildNavItem(context, 2, 'Status', LucideIcons.circleDashed, pos),
+                          _buildNavItem(context, 3, 'Calls', LucideIcons.phone, pos),
+                          _buildNavItem(context, 4, 'More', LucideIcons.menu, pos),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
+            );
+          }),
         ),
       ),
     );
@@ -56,11 +104,13 @@ class CustomBottomNavBar extends GetView<MainController> {
     return Get.find<ChatController>().conversations.where((c) => c.unreadCount > 0).length;
   }
 
-  Widget _buildNavItem(BuildContext context, int index, String label, IconData icon, {int badge = 0}) {
+  Widget _buildNavItem(BuildContext context, int index, String label, IconData icon, double pos, {int badge = 0}) {
     final colors = AppColorScheme.of(context);
-    final isSelected = controller.selectedIndex.value == index;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final tint = isSelected ? colors.accentText : (dark ? const Color(0xFFBEC8CE) : const Color(0xFF51667A));
+    final idle = dark ? const Color(0xFFBEC8CE) : const Color(0xFF51667A);
+    // 1 when the sliding highlight sits on this tab, fading to 0 one tab away
+    final t = (1 - (index - pos).abs()).clamp(0.0, 1.0);
+    final tint = Color.lerp(idle, colors.accentText, t)!;
 
     return Expanded(
       child: GestureDetector(
@@ -69,30 +119,15 @@ class CustomBottomNavBar extends GetView<MainController> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.start,
           children: [
-            // Active marker on top
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: isSelected ? 26.w : 0,
-              height: 3.h,
-              decoration: BoxDecoration(
-                gradient: AppColors.fireGradient,
-                borderRadius: BorderRadius.circular(2.r),
-              ),
-            ),
-            SizedBox(height: 6.h),
+            // Marker and pill are drawn by the sliding layer in build()
+            SizedBox(height: 9.h),
             Stack(
               clipBehavior: Clip.none,
               children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                SizedBox(
                   width: 54.w,
                   height: 32.h,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: isSelected ? (dark ? const Color(0xFF183744) : const Color(0xFFDEF3FF)) : Colors.transparent,
-                    borderRadius: BorderRadius.circular(16.r),
-                  ),
-                  child: Icon(icon, color: tint, size: 22.r),
+                  child: Center(child: Icon(icon, color: tint, size: 22.r)),
                 ),
                 if (badge > 0)
                   Positioned(
