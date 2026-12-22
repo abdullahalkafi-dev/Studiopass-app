@@ -153,3 +153,209 @@ Audit: the owner found pass 1 looked like a rough copy. A component-by-component
 - **Files:** `pubspec.yaml`, `pubspec.lock`, `assets/fonts/*`, `lib/main.dart`, `lib/core/theme/app_theme.dart`, `lib/core/theme/app_colors.dart`, `lib/core/theme/chat_style.dart`, `lib/core/widgets/va_background.dart`, `lib/core/widgets/pill_tabs.dart`, `lib/features/main/screens/main_screen.dart`, `lib/features/main/widgets/custom_bottom_nav_bar.dart`, tab screens (transparent scaffolds): `home_screen.dart`, `chat_list_screen.dart`, `call_list_screen.dart`, `status_list_screen.dart`, `profile_screen.dart`.
 - **Why:** Owner review of pass 1: "the colour, the visuals is not matching"; these were the shared causes.
 - **Undo:** revert this commit (and run `flutter pub get`).
+
+Screens 4.2–4.20 were restyled in parallel, each in its own copy of the repo with its own files, then brought onto this branch one commit at a time. Times are local (UTC+6). Each entry's "Undo" means reverting that commit (hash in brackets).
+
+### 4.2 Station row and TV row, Home + Search (2026-12-22 14:49) [582c971]
+- **What:**
+  - **Card:** opaque white radius 19 → client glass, radius 22, padding 12/10, min height 85.
+  - **Logo:** 54 with a 3 px ring: ring gradient when a status is unseen, grey #98A5B8 when seen, none otherwise, then a 2 px page-colour gap. The logo sits on white.
+  - **Name:** w700 16 → w600 15, letter-spacing −0.4 (the client's 550 can't be drawn with static fonts; 600 is the nearest).
+  - **Now-playing line:** his five small blue level bars + 12 px muted text.
+  - **Heart:** Lucide line heart; when liked, filled #FF3973. The compact count under it stays (D4).
+  - **Chat button:** 39×40, radius 15, #DEF3FF with a round Lucide chat bubble in ink. Dark: #20353F with a #6ED8FF icon.
+  - **TV rows:** a soft blue→pink wash, min height 100, rounded-square logo (radius 16).
+  - All taps unchanged (D5).
+- **Files:** `lib/core/widgets/broadcast_item_card.dart`
+- **Why:** Audit C2–C8: the row was the most visible mismatch.
+- **Undo:** revert 582c971.
+
+### 4.3 Home header, search field, spacing (14:49) [4d5e4c5]
+- **What:**
+  - **Greeting:** avatar 42; "Hi, Name" in Space Grotesk 600 20.
+  - **Header buttons:** wallet pill, QR and bell are 38 round glass buttons with Lucide icons (kept per D8). The unread dot is #FF7622.
+  - **Search:** radius 14 glass rectangle, 45 high (was a full pill).
+  - **Spacing:** page padding 18, 8 between rows.
+- **Files:** `home_header.dart`, `home_search_bar.dart`, `dashboard_content.dart` (in `lib/features/home/screens/widgets/`)
+- **Why:** Audit C1, B3, B4.
+- **Undo:** revert 4d5e4c5.
+
+### 4.4 Search page (14:49) [938eef8]
+- **What:**
+  - **Header:** page background, Lucide back arrow, left "Search" title.
+  - **Search field:** the same glass field as Home.
+  - **Filters:** PillTabs (was Material chips).
+  - **Results:** the same rows as Home, 8 apart.
+  - **Empty state:** Lucide icon.
+- **Files:** `lib/features/search/screens/search_screen.dart`
+- **Why:** Audit K: his Search uses the Home rows.
+- **Undo:** revert 938eef8.
+
+### 4.5 Station profile (14:50) [c183b7f]
+- **What:**
+  - **Cover:** full-width cover (210 + status bar) with a round glass back button. Stations without a cover image get a navy-to-blue fallback with soft glows and the blurred logo.
+  - **Logo and name:** 78 ring logo overlapping the cover; name in Space Grotesk 26; "Radio station · Uganda" line.
+  - **Follow:** heart + full follower count pill (D4); tapping it follows or unfollows, as before.
+  - **On-air card:** dark card with a LIVE badge, show name and animated orange level bars. Off air shows "Off air · Messages are open".
+  - **Message button:** full-width with the client gradient; it still opens the chat.
+  - **Followers line:** "N StudioPass followers".
+  - **Other sections:** polls, About and channel sections restyled as glass cards with Space Grotesk titles.
+  - **Logo tap:** opens the status when the station has one (as on Home), otherwise the full-screen logo.
+  - Social profiles and challenges cards are left out: we have no data for them.
+- **Files:** `lib/features/station/screens/station_detail_screen.dart`
+- **Why:** Audit K: this page was still the old plain layout.
+- **Undo:** revert c183b7f.
+
+### 4.6 Chat screen (14:51) [a8e3064]
+- **What:**
+  - **Header:** one flat glass bar (was three capsules): back arrow, 42 logo, name in Space Grotesk 17 + verified, "● On air · show" in 13 muted text, plain phone icon. Tapping it still opens station details (D5).
+  - **Wallpaper:** the client's radio doodle tile, repeated at ~680 px (light: #E9F2F7 under an 84% veil; dark: #070A0C under 91%). Replaces our splash art at 6%.
+  - **Own bubbles:** gradient #0273A5 → #06457B (dark #006997 → #00547D).
+  - **Station bubbles:** frosted white (dark #20272B).
+  - **Bubble shape:** radius 16 with a 4 px corner on the sender's side; text 15.
+  - **Day chips:** white chip with a shadow, no side lines.
+  - **Credits:** a full-width bar "N credits left … + Top up", opening the wallet as before ("Wallet" when payments are off).
+  - **Composer:** round #00B4F5 attach button, borderless grey field with sticker and camera inside (kept, D8), round #00B4F5 mic/send with dark icons.
+  - The ⋮ menu is not added: there are no actions for it. "1 per message" is not shown: the app has no per-message price value.
+- **Files:** `chat_style.dart`, `chat_conversation_screen.dart`, `chat_bubble.dart`, `chat_input_bar.dart`, `voice_note_player.dart`, `call_card.dart`, `assets/images/chat_doodle_light.png`, `assets/images/chat_doodle_dark.png` (the client's own wallpaper tiles)
+- **Why:** Audit E1–E8.
+- **Undo:** revert a8e3064.
+
+### 4.7 Status list (14:51) [573a6d2]
+- **What:**
+  - **Title:** Space Grotesk 28; "Latest" with the gradient bar.
+  - **Latest tiles:** 111×164, radius 18, his dark fade, 31 logo with an orange outline when unseen.
+  - **Rows:** glass, solid ring #FF7622 (unseen) or #98A5B8 (seen), photo 48, name 16 w500.
+  - **Groups:** "Recent updates" and "Viewed updates", as in his layout.
+  - The ⋮ and "›" buttons are left out: there are no actions behind them.
+- **Files:** `lib/features/status/screens/status_list_screen.dart`
+- **Why:** Audit F1–F4.
+- **Undo:** revert 573a6d2.
+
+### 4.8 Chats list (14:53) [e6b6920]
+- **What:**
+  - **Title:** "Chats" in Space Grotesk 30.
+  - **Search:** always visible (radius 14 glass; was hidden behind a toggle). Same filtering.
+  - **Rows:** glass radius 20, avatar 52, name 17 w500, preview 15.5. The time is accent-coloured when unread; round #00B4F5 unread badge.
+  - **New-chat button:** floating #00B4F5 button that opens station search (navigation only).
+- **Files:** `chat_list_screen.dart`, `chat_list_item.dart`
+- **Why:** Audit D1–D3.
+- **Undo:** revert e6b6920.
+
+### 4.9 More page and Studio Credits hub (14:49) [adbdd00]
+- **What:**
+  - **More:** title in Space Grotesk 28. Profile card: glass, avatar 48, QR round button (opens the existing QR scanner). Rows: glass radius 18, 36 wash icon circle with Lucide icons, label 17 w500, Lucide chevron. Sign out is a light 42-high pill.
+  - **Studio Credits:** balance card is now his: navy → royal blue → purple with pink and orange glows and the concentric ring-line pattern. Number in Space Grotesk 46. A "1 credit per message" chip is shown, which is true: each message and sticker costs 1 credit.
+  - **Buy credits:** the client's dark magenta gradient, 50 high. Still shown only when payments are on (D7).
+- **Files:** `profile_screen.dart`, `studio_credits_screen.dart`, new `lib/features/profile/widgets/va_rows.dart` (shared inner header, round button, row card, empty state)
+- **Why:** Audit H1–H3, I1–I2.
+- **Undo:** revert adbdd00.
+
+### 4.10 Calls (14:50) [6c49f96]
+- **What:**
+  - **Header:** title in Space Grotesk 28; refresh as a round glass button.
+  - **Rows:** glass, avatar 46, name 17 w500, Lucide arrow (pink for no answer or declined) + "3 min 42 sec" (was "03:42"), short time on the right, 36 wash call button.
+  - Quick call and "+" are not added (not decided).
+- **Files:** `lib/features/call/screens/call_list_screen.dart`
+- **Why:** Audit G1–G2.
+- **Undo:** revert 6c49f96.
+
+### 4.11 Notifications (14:51) [252b0d4]
+- **What:**
+  - **Header:** left title; "Mark all read" on the right (uses the existing `markAllAsRead`, only shown when something is unread).
+  - **Rows:** glass, Lucide icon by type in a faint circle, title 17 w500, body 15 muted, "8 min ago", blue unread dot.
+  - **Empty state:** Lucide bell.
+- **Files:** `lib/features/notification/screens/notification_screen.dart`
+- **Why:** Audit J1, J3, A8.
+- **Undo:** revert 252b0d4.
+
+### 4.12 Statements (14:51) [685877b]
+- **What:**
+  - **Header:** inner header "Statements".
+  - **List:** glass KPI tiles and rows (were purple/green).
+  - **Detail page:** balance-card style header and one glass details card.
+- **Files:** `statement_list_screen.dart`, `statement_detail_screen.dart`
+- **Why:** Off-brand colours and white headers; same row system as the hub.
+- **Undo:** revert 685877b.
+
+### 4.13 Payment / credit history (14:52) [af150a6]
+- **What:**
+  - **Header:** inner header.
+  - **Rows:** glass with Lucide icons and signed amounts (were green/orange Material icons).
+- **Files:** `payment_history_screen.dart`
+- **Why:** Matches his Recent activity rows.
+- **Undo:** revert af150a6.
+
+### 4.14 Settings (14:53) [c9b4c59]
+- **What:**
+  - **Title:** "Preferences" → "Settings" (his name).
+  - **Layout:** one glass card with dark mode and language, and his switch (#0077B5 on).
+  - **Done button:** removed; it only went back.
+- **Files:** `preferences_screen.dart`
+- **Why:** A8, his Settings page.
+- **Undo:** revert c9b4c59.
+
+### 4.15 About (14:53) [76d3d8a]
+- **What:**
+  - **Header:** inner header.
+  - **Content:** Space Grotesk headings and one glass card.
+  - **Contacts:** platforms and phone numbers as glass rows, plus a Customer care link.
+- **Files:** `about_screen.dart`
+- **Why:** His About page.
+- **Undo:** revert 76d3d8a.
+
+### 4.16 Edit profile (14:54) [8b3d7fe]
+- **What:**
+  - **Title:** "Account Information" → "Edit profile".
+  - **Avatar:** ringed avatar with a camera badge.
+  - **Fields:** one glass card.
+  - **Save:** "Save changes" gradient pill. Delete account unchanged.
+- **Files:** `account_information_screen.dart`
+- **Why:** His My profile page; B6.
+- **Undo:** revert 8b3d7fe.
+
+### 4.17 Buy credits (packages) (14:55) [0380107]
+- **What:**
+  - **Header:** inner header.
+  - **Banner:** balance-card style.
+  - **Packs:** his pack card style; best value gets a blue edge. Our packages and prices are unchanged (D7).
+- **Files:** `subscriptions_screen.dart`
+- **Why:** Matches his top-up look without his fixed prices.
+- **Undo:** revert 0380107.
+
+### 4.18 Customer care chat (14:56) [6828ac2]
+- **What:**
+  - **Header:** glass chat header with a headphones icon.
+  - **Bubbles:** client bubbles.
+  - **Footer:** glass composer.
+  - **Start-ticket view:** restyled.
+- **Files:** `lib/features/support/screens/support_chat_screen.dart`
+- **Why:** His Customer care page.
+- **Undo:** revert 6828ac2.
+
+### 4.19 Leftover Material blues (14:57) [29816b9]
+- **What:** `Colors.blue` and its shades in the challenge and poll screens → brand #00B4F5 / accent #006E9E.
+- **Files:** 6 challenge screens and `poll_detail_screen.dart`
+- **Why:** Audit B8.
+- **Undo:** revert 29816b9.
+
+### 4.20 Fixes found in the emulator test (15:07) [1a6aaf4, 26233b2]
+- **What:**
+  - **Status-bar icons:** with transparent headers Android guessed "dark" and drew white icons on light pages; the theme now sets them explicitly (dark icons in light mode, light icons in dark mode). The welcome screen gets light icons over its dark artwork.
+  - **Call card:** a gap between "Cancelled · refunded" and the time.
+  - **Followers text:** "1 StudioPass follower" (singular).
+  - **Status rows:** stations without a logo show a radio icon (was a dashed circle that looked like the Status tab icon).
+  - **More:** the QR round button's circle is visible.
+- **Files:** `app_theme.dart`, `onboarding_screen.dart`, `call_card.dart`, `station_detail_screen.dart`, `status_list_screen.dart`, `va_rows.dart`
+- **Why:** Seen on screen during the test run.
+- **Undo:** revert those two commits.
+
+## Phase 5: test run, pass 2 (2026-12-22 15:00–15:07)
+- **Setup:** debug APK against the local backend (Docker Mongo + Redis, payment and SMS keys blank), Pixel 7 emulator, demo listener Aisha N. The app `.env` was pointed at the local backend for the build and restored afterwards (matches git). Local-only demo data added: 3 notifications.
+- **Compared side by side at full resolution with the client screenshots:** Home (Radios, TVs), Chats, chat screen, station profile, Status, Calls, More, Studio Credits, Notifications, Search, Settings; dark mode: Home, Chats, chat screen, More. All now match his colours, glass, fonts, icons and layout closely.
+- **Behaviour checked:**
+  - **Login:** phone + OTP.
+  - **Taps:** tab switching; row tap → chat; name tap → station; chat header → station.
+  - **Navigation:** wallet → Studio Credits; bell → Notifications; search typing and filtering; dark mode toggle both ways.
+- **Not changed:** login/OTP screens (D2, colours only). Client items with no data or not decided: Quick call strip, Creators tab, fixed top-up prices, social profiles card, challenge cards on the station page, status ⋮ / "›".
+- **Tablets:** the layout rule (a centred 600-wide column on screens 700+ wide) is built in 4.1 but was not tested on a tablet emulator.
