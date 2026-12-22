@@ -9,6 +9,11 @@ import 'package:studiopass/core/services/api_service.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/features/chat/controllers/chat_controller.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:studiopass/core/theme/app_theme.dart';
+import 'package:studiopass/core/widgets/va_background.dart';
+import '../widgets/va_rows.dart';
+import 'studio_credits_screen.dart';
 
 class SubscriptionsScreen extends StatefulWidget {
   const SubscriptionsScreen({super.key});
@@ -117,7 +122,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
             children: [
               Text(
                 'Pay ${package.priceLabel}',
-                style: TextStyle(color: colors.textPrimary, fontSize: 18.sp, fontWeight: FontWeight.bold),
+                style: TextStyle(fontFamily: AppFonts.display, color: colors.textPrimary, fontSize: 20.sp, fontWeight: FontWeight.w600),
               ),
               SizedBox(height: 4.h),
               Text(
@@ -266,39 +271,23 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColorScheme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
-          onPressed: () => Get.back(),
-        ),
-        title: Text(
-          'Buy Studio Credits',
-          style: TextStyle(color: colors.textPrimary, fontSize: 18.sp, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-      ),
+    // VA1: client inner header, balance-card banner, left section title, packs15-style cards
+    return VaScaffold(
+      appBar: vaInnerAppBar(context, title: 'Buy Studio Credits'),
       body: RefreshIndicator(
         onRefresh: _fetchPackages,
+        color: AppColors.primary,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
+          padding: EdgeInsets.fromLTRB(19.w, 10.h, 19.w, 32.h),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildBanner(context),
-              SizedBox(height: 24.h),
-              Text(
-                'Select Package',
-                style: TextStyle(
-                  color: colors.textPrimary,
-                  fontSize: 20.sp,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              SizedBox(height: 24.h),
+              SizedBox(height: 22.h),
+              const VaSectionTitle('Choose a pack', marker: false),
+              SizedBox(height: 12.h),
               _buildBody(context),
             ],
           ),
@@ -313,16 +302,18 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     if (_isLoading) {
       return Padding(
         padding: EdgeInsets.only(top: 40.h),
-        child: const CircularProgressIndicator(),
+        child: const Center(child: CircularProgressIndicator(color: AppColors.primary)),
       );
     }
     if (_error != null) {
-      return Column(
-        children: [
-          Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: colors.textSecondary, fontSize: 14.sp)),
-          SizedBox(height: 12.h),
-          TextButton(onPressed: _fetchPackages, child: const Text('Retry')),
-        ],
+      return Padding(
+        padding: EdgeInsets.only(top: 24.h),
+        child: VaEmptyState(
+          icon: LucideIcons.wifiOff,
+          title: 'Could not load packs',
+          message: _error,
+          action: VaTextPill('Retry', onTap: _fetchPackages),
+        ),
       );
     }
     if (_packages.isEmpty) {
@@ -331,54 +322,63 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     return _buildPackageGrid(context);
   }
 
+  /// VA1: same card as the Studio Credits balance (client bal15)
   Widget _buildBanner(BuildContext context) {
-    final colors = AppColorScheme.of(context);
-
     return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(vertical: 24.h, horizontal: 20.w),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppColors.primary, AppColors.primary.withValues(alpha: 0.7)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20.r),
+        borderRadius: BorderRadius.circular(24.r),
+        boxShadow: const [BoxShadow(color: Color(0x2617377A), blurRadius: 20, offset: Offset(0, 9))],
       ),
-      child: Column(
-        children: [
-          Text(
-            'STUDIO PASS',
-            style: TextStyle(
-              color: colors.textOnPrimary,
-              fontSize: 24.sp,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 2,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24.r),
+        child: CustomPaint(
+          painter: VaBalancePainter(unit: 1.w),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 19.w, vertical: 17.h),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Studio Credits',
+                  style: TextStyle(
+                    fontFamily: AppFonts.display,
+                    color: Colors.white,
+                    fontSize: 26.sp,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.8,
+                  ),
+                ),
+                SizedBox(height: 4.h),
+                Text(
+                  'Pay with MTN or Airtel Mobile Money',
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 14.sp),
+                ),
+                if (Get.isRegistered<ChatController>()) ...[
+                  SizedBox(height: 12.h),
+                  Obx(() => Container(
+                        padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+                        decoration: BoxDecoration(
+                          color: const Color(0x20FFFFFF),
+                          borderRadius: BorderRadius.circular(24.r),
+                          border: Border.all(color: const Color(0x40FFFFFF)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(LucideIcons.wallet, color: Colors.white, size: 15.r),
+                            SizedBox(width: 6.w),
+                            Text(
+                              'Your balance: ${Get.find<ChatController>().remainingMessages.value} Studio Credits',
+                              style: TextStyle(color: Colors.white, fontSize: 12.5.sp, fontWeight: FontWeight.w500),
+                            ),
+                          ],
+                        ),
+                      )),
+                ],
+              ],
             ),
           ),
-          SizedBox(height: 4.h),
-          Text(
-            'Pay with MTN or Airtel Mobile Money',
-            style: TextStyle(
-              color: colors.textOnPrimary.withValues(alpha: 0.9),
-              fontSize: 14.sp,
-            ),
-          ),
-          if (Get.isRegistered<ChatController>()) ...[
-            SizedBox(height: 12.h),
-            Obx(() => Container(
-                  padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 5.h),
-                  decoration: BoxDecoration(
-                    color: colors.textOnPrimary.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(14.r),
-                  ),
-                  child: Text(
-                    'Your balance: ${Get.find<ChatController>().remainingMessages.value} Studio Credits',
-                    style: TextStyle(color: colors.textOnPrimary, fontSize: 13.sp, fontWeight: FontWeight.w600),
-                  ),
-                )),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -395,12 +395,12 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     final hasDifference = bestRate != null && baseRate != null && bestRate < baseRate * 0.99;
 
     return LayoutBuilder(builder: (context, c) {
-      final gap = 12.w;
+      final gap = 8.w;
       final half = (c.maxWidth - gap) / 2;
       final oddLast = _packages.length.isOdd;
       return Wrap(
         spacing: gap,
-        runSpacing: 12.h,
+        runSpacing: 8.h,
         children: [
           for (var i = 0; i < _packages.length; i++)
             SizedBox(
@@ -423,12 +423,24 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     final colors = AppColorScheme.of(context);
     final perCredit = _perCredit(package);
 
+    // VA1: client packs15 card; the best pack gets the sel15 look (2 px #00AEEF edge, wash-to-pink tint)
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 16.h),
+      padding: EdgeInsets.fromLTRB(15.w, 13.h, 15.w, 15.h),
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(20.r),
-        border: Border.all(color: isBest ? AppColors.primary : colors.border, width: isBest ? 1.6 : 1),
+        color: isBest ? null : (dark ? const Color(0xFF171C20) : Colors.white.withValues(alpha: 0.72)),
+        gradient: isBest
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [dark ? const Color(0xFF183744) : const Color(0xFFDEF3FF), const Color(0x1FFF5684)],
+              )
+            : null,
+        borderRadius: BorderRadius.circular(17.r),
+        border: Border.all(
+          color: isBest ? const Color(0xFF00AEEF) : (dark ? const Color(0xFF2A3136) : colors.border),
+          width: isBest ? 2 : 1,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -447,25 +459,25 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                     ),
                     child: Text(
                       'Best value',
-                      style: TextStyle(color: colors.textOnPrimary, fontSize: 11.sp, fontWeight: FontWeight.w700),
+                      style: TextStyle(color: colors.textOnPrimary, fontSize: 11.sp, fontWeight: FontWeight.w600),
                     ),
                   )
                 else if (savePercent >= 5)
                   Container(
                     padding: EdgeInsets.symmetric(horizontal: 9.w, vertical: 3.h),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.14),
+                      color: colors.chip,
                       borderRadius: BorderRadius.circular(10.r),
                     ),
                     child: Text(
                       'Save $savePercent%',
-                      style: TextStyle(color: AppColors.primary, fontSize: 11.sp, fontWeight: FontWeight.w700),
+                      style: TextStyle(color: colors.chipText, fontSize: 11.sp, fontWeight: FontWeight.w600),
                     ),
                   ),
                 if (isBest && savePercent >= 5) ...[
                   SizedBox(width: 6.w),
                   Text('Save $savePercent%',
-                      style: TextStyle(color: AppColors.primary, fontSize: 11.sp, fontWeight: FontWeight.w700)),
+                      style: TextStyle(color: colors.chipText, fontSize: 11.sp, fontWeight: FontWeight.w600)),
                 ],
               ],
             ),
@@ -477,7 +489,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
             children: [
               Text(
                 '${package.credits}',
-                style: TextStyle(color: colors.textPrimary, fontSize: 34.sp, fontWeight: FontWeight.w800, height: 1),
+                style: TextStyle(fontFamily: AppFonts.display, color: colors.textPrimary, fontSize: 32.sp, fontWeight: FontWeight.w600, letterSpacing: -1, height: 1),
               ),
               SizedBox(width: 6.w),
               Text('Studio Credits', style: TextStyle(color: colors.textSecondary, fontSize: 14.sp)),
@@ -490,7 +502,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
           SizedBox(height: 14.h),
           Text(
             package.priceLabel,
-            style: TextStyle(color: colors.textPrimary, fontSize: 17.sp, fontWeight: FontWeight.w700),
+            style: TextStyle(color: colors.textPrimary, fontSize: 16.sp, fontWeight: FontWeight.w600),
           ),
           if (perCredit.isFinite)
             Text(
@@ -506,11 +518,11 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                 backgroundColor: AppColors.primary,
                 elevation: 0,
                 padding: EdgeInsets.symmetric(vertical: 12.h),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24.r)),
+                shape: const StadiumBorder(),
               ),
               child: Text(
                 'Buy',
-                style: TextStyle(color: colors.textOnPrimary, fontSize: 14.sp, fontWeight: FontWeight.bold),
+                style: TextStyle(color: colors.textOnPrimary, fontSize: 15.sp, fontWeight: FontWeight.w500),
               ),
             ),
           ),
