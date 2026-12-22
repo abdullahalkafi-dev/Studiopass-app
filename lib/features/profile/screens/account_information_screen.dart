@@ -11,6 +11,9 @@ import 'package:studiopass/core/services/session_manager.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:studiopass/core/widgets/va_background.dart';
+import '../widgets/va_rows.dart';
 
 class AccountInformationScreen extends StatefulWidget {
   const AccountInformationScreen({super.key});
@@ -52,12 +55,7 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
 
   Future<void> _pickAndCropImage(BuildContext context) async {
     final picker = ImagePicker();
-    final picked = await picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 85,
-      maxWidth: 1024,
-      maxHeight: 1024,
-    );
+    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1024, maxHeight: 1024);
     if (picked == null) return;
 
     final cropped = await ImageCropper().cropImage(
@@ -71,18 +69,14 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
           activeControlsWidgetColor: AppColors.primary,
           initAspectRatio: CropAspectRatioPreset.square,
           lockAspectRatio: true,
-          aspectRatioPresets: [
-            CropAspectRatioPreset.square,
-          ],
+          aspectRatioPresets: [CropAspectRatioPreset.square],
           cropStyle: CropStyle.circle,
         ),
         IOSUiSettings(
           title: 'Crop Profile Picture',
           aspectRatioLockEnabled: true,
           resetAspectRatioEnabled: false,
-          aspectRatioPresets: [
-            CropAspectRatioPreset.square,
-          ],
+          aspectRatioPresets: [CropAspectRatioPreset.square],
           cropStyle: CropStyle.circle,
         ),
       ],
@@ -100,116 +94,100 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
     final phone = controller.userProfile.value?.phone ?? '';
     final country = controller.userProfile.value?.countryName ?? '';
 
-    return Scaffold(
-      appBar: AppBar(
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
-          onPressed: () => Get.back(),
-        ),
-        title: Text(
-          'Account Information',
-          style: TextStyle(color: colors.textPrimary, fontSize: 18.sp, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-      ),
+    // VA1: client Edit profile: inner header, ringed avatar, glass field card, main gradient button
+    return VaScaffold(
+      appBar: vaInnerAppBar(context, title: 'Edit profile'),
       body: SingleChildScrollView(
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 24.w),
+          padding: EdgeInsets.symmetric(horizontal: 19.w),
           child: Column(
             children: [
-              SizedBox(height: 32.h),
+              SizedBox(height: 16.h),
               // Avatar with camera icon & recommendation
               _buildAvatarSection(context),
               SizedBox(height: 8.h),
               Text(
                 'Recommended: 500 × 500 px (1:1)',
-                style: TextStyle(
-                  color: colors.textSecondary,
-                  fontSize: 12.sp,
-                ),
+                style: TextStyle(color: colors.textSecondary, fontSize: 13.sp),
               ),
               SizedBox(height: 24.h),
               // Form fields
               _buildInfoCard(context, [
                 // Name (editable)
-                _buildEditableField(
-                  context,
-                  label: 'Name',
-                  controller: nameController,
-                  editable: true,
-                ),
+                _buildEditableField(context, label: 'Name', controller: nameController, editable: true),
                 _buildDivider(context),
                 // Phone (read-only)
-                _buildReadonlyField(
-                  context,
-                  label: 'Phone Number',
-                  value: phone,
-                ),
+                _buildReadonlyField(context, label: 'Phone Number', value: phone),
                 _buildDivider(context),
                 // Country (read-only, no edit icon)
-                _buildReadonlyField(
-                  context,
-                  label: 'Country',
-                  value: country,
-                ),
+                _buildReadonlyField(context, label: 'Country', value: country),
               ]),
               SizedBox(height: 40.h),
               // Save Button (disabled until changes)
-              SizedBox(
-                width: double.infinity,
-                height: 56.h,
-                child: ElevatedButton(
-                  onPressed: _hasChanges ? () async {
-                    final success = await controller.updateProfile(
-                      fullName: nameController.text.isNotEmpty ? nameController.text : null,
-                      avatarFile: controller.selectedImageFile.value,
-                    );
-                    if (success) {
-                      if (mounted) {
-                        setState(() {
-                          _initialName = nameController.text;
-                          _hasChanges = false;
-                        });
-                      }
-                      Get.back();
-                    }
-                  } : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.4),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16.r),
+              Obx(() {
+                final saving = controller.isSaving.value;
+                return Opacity(
+                  opacity: _hasChanges || saving ? 1 : 0.45,
+                  child: GestureDetector(
+                    onTap: _hasChanges && !saving
+                        ? () async {
+                            final success = await controller.updateProfile(
+                              fullName: nameController.text.isNotEmpty ? nameController.text : null,
+                              avatarFile: controller.selectedImageFile.value,
+                            );
+                            if (success) {
+                              if (mounted) {
+                                setState(() {
+                                  _initialName = nameController.text;
+                                  _hasChanges = false;
+                                });
+                              }
+                              Get.back();
+                            }
+                          }
+                        : null,
+                    child: Container(
+                      height: 50.h,
+                      decoration: BoxDecoration(
+                        gradient: AppColors.ctaGradient,
+                        borderRadius: BorderRadius.circular(999),
+                        boxShadow: const [BoxShadow(color: Color(0x23EE3753), blurRadius: 16, offset: Offset(0, 6))],
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          saving
+                              ? SizedBox(
+                                  width: 22.r,
+                                  height: 22.r,
+                                  child: const CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                )
+                              : Text(
+                                  'Save changes',
+                                  style: TextStyle(color: Colors.white, fontSize: 16.sp, fontWeight: FontWeight.w500),
+                                ),
+                          Positioned(
+                            bottom: 6.h,
+                            child: Container(
+                              width: 36.w,
+                              height: 3.h,
+                              decoration: BoxDecoration(gradient: AppColors.fireGradient, borderRadius: BorderRadius.circular(3.r)),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  child: Obx(() => controller.isSaving.value
-                      ? SizedBox(
-                          width: 24.w,
-                          height: 24.w,
-                          child: CircularProgressIndicator(color: colors.textOnPrimary, strokeWidth: 2),
-                        )
-                      : Text(
-                          'Save',
-                          style: TextStyle(
-                            color: colors.textOnPrimary,
-                            fontSize: 18.sp,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        )),
-                ),
-              ),
+                );
+              }),
               SizedBox(height: 24.h),
               // Delete account (Google Play requires an in-app way to delete the account)
               TextButton.icon(
                 onPressed: _deleting ? null : () => _confirmDeleteAccount(context),
-                icon: Icon(Icons.delete_outline, color: AppColors.error, size: 20.r),
+                icon: Icon(LucideIcons.trash2, color: AppColors.error, size: 19.r),
                 label: Text(
                   'Delete account',
-                  style: TextStyle(
-                    color: AppColors.error,
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TextStyle(color: AppColors.error, fontSize: 15.sp, fontWeight: FontWeight.w500),
                 ),
               ),
               SizedBox(height: 40.h),
@@ -242,7 +220,10 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('Delete account', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
+            child: Text(
+              'Delete account',
+              style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -284,18 +265,23 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
           GestureDetector(
             onTap: () => _pickAndCropImage(context),
             child: Container(
-              width: 120.w,
-              height: 120.w,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.primary.withValues(alpha: 0.2),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: localFile != null
-                  ? Image.file(localFile, fit: BoxFit.cover)
-                  : avatarUrl.isNotEmpty
+              width: 128.r,
+              height: 128.r,
+              padding: EdgeInsets.all(3.r),
+              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: _avatarRing),
+              child: Container(
+                padding: EdgeInsets.all(3.r),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: colors.background),
+                child: Container(
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: colors.chip),
+                  clipBehavior: Clip.antiAlias,
+                  child: localFile != null
+                      ? Image.file(localFile, fit: BoxFit.cover)
+                      : avatarUrl.isNotEmpty
                       ? AppNetworkImage(url: avatarUrl, fit: BoxFit.cover, fallback: _buildDefaultAvatar(context))
                       : _buildDefaultAvatar(context),
+                ),
+              ),
             ),
           ),
           Positioned(
@@ -304,14 +290,14 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
             child: GestureDetector(
               onTap: () => _pickAndCropImage(context),
               child: Container(
-                width: 36.w,
-                height: 36.w,
+                width: 38.r,
+                height: 38.r,
                 decoration: BoxDecoration(
                   color: AppColors.primary,
                   shape: BoxShape.circle,
                   border: Border.all(color: colors.background, width: 3),
                 ),
-                child: Icon(Icons.camera_alt, color: colors.textOnPrimary, size: 18.w),
+                child: Icon(LucideIcons.camera, color: colors.textOnPrimary, size: 18.r),
               ),
             ),
           ),
@@ -324,24 +310,17 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
     final colors = AppColorScheme.of(context);
 
     return Container(
-      color: AppColors.primary.withValues(alpha: 0.3),
-      child: Icon(Icons.person, color: colors.textOnPrimary, size: 48.w),
+      color: colors.chip,
+      child: Icon(LucideIcons.user, color: colors.accentText, size: 44.r),
     );
   }
 
   Widget _buildInfoCard(BuildContext context, List<Widget> children) {
-    final colors = AppColorScheme.of(context);
 
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(20.r),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
-      ),
+      decoration: vaGlass(context, radius: 20.r),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
   }
 
@@ -360,36 +339,21 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
         children: [
           Text(
             label,
-            style: TextStyle(
-              color: colors.textSecondary,
-              fontSize: 14.sp,
-            ),
+            style: TextStyle(color: colors.textSecondary, fontSize: 14.sp),
           ),
           Row(
             children: [
               Expanded(
                 child: TextField(
                   controller: controller,
-                  style: TextStyle(
-                    color: colors.textPrimary,
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.zero,
-                  ),
+                  style: TextStyle(color: colors.textPrimary, fontSize: 16.sp, fontWeight: FontWeight.w500),
+                  decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.zero),
                 ),
               ),
               if (editable)
                 Padding(
                   padding: EdgeInsets.only(left: 8.w),
-                  child: Icon(
-                    Icons.edit_outlined,
-                    color: AppColors.primary,
-                    size: 18.sp,
-                  ),
+                  child: Icon(LucideIcons.pencil, color: AppColorScheme.of(context).accentText, size: 17.r),
                 ),
             ],
           ),
@@ -398,11 +362,7 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
     );
   }
 
-  Widget _buildReadonlyField(
-    BuildContext context, {
-    required String label,
-    required String value,
-  }) {
+  Widget _buildReadonlyField(BuildContext context, {required String label, required String value}) {
     final colors = AppColorScheme.of(context);
 
     return SizedBox(
@@ -414,19 +374,12 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
           children: [
             Text(
               label,
-              style: TextStyle(
-                color: colors.textSecondary,
-                fontSize: 14.sp,
-              ),
+              style: TextStyle(color: colors.textSecondary, fontSize: 14.sp),
             ),
             SizedBox(height: 4.h),
             Text(
               value,
-              style: TextStyle(
-                color: colors.textPrimary,
-                fontSize: 16.sp,
-                fontWeight: FontWeight.w500,
-              ),
+              style: TextStyle(color: colors.textPrimary, fontSize: 16.sp, fontWeight: FontWeight.w500),
             ),
           ],
         ),
@@ -437,11 +390,11 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
   Widget _buildDivider(BuildContext context) {
     final colors = AppColorScheme.of(context);
 
-    return Divider(
-      height: 1,
-      color: colors.divider,
-      indent: 16.w,
-      endIndent: 16.w,
-    );
+    return Divider(height: 1, color: colors.border, indent: 16.w, endIndent: 16.w);
   }
+
+  /// VA1 client avatar ring (orange -> pink -> blue)
+  static const _avatarRing = SweepGradient(
+    colors: [Color(0xFF00A3FF), Color(0xFFFF6B3D), Color(0xFFFF2E7A), Color(0xFF7B5CFF), Color(0xFF00A3FF)],
+  );
 }
