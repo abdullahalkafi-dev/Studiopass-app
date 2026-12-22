@@ -429,3 +429,33 @@ Owner decisions for this phase: Quick call is skipped (same as the existing call
   - 4 status photos
   - 1 listener avatar
 - **Where:** converted to JPEG and served from the local demo media server (stand-in for MinIO, which could not be pulled). Linked in the local database only: station logo/coverImage, challenge coverImage, status media, demo user avatar. Not in any repo; not on production.
+
+### 4.27 Station page: schedule and links (16:33) [114f03b]
+- **What:**
+  - **Schedule** (radio and TV): day chips Mon–Sun (today first selected, shown as "Today"), each programme with start/end time, description and presenter photo and name; the programme on air now gets an "On air" badge. Times are East Africa Time. Hidden when a station has no programmes.
+  - **Links:** website, Facebook and Instagram rows under About. Tapping a row copies the link ("Link copied"); opening it in the browser needs the `url_launcher` package, not added yet.
+  - `StationModel` reads `website` and `socialLinks`.
+- **Backend (branch `design/va1-station-profile`, d3bb0fc):** `GET /show/station/:stationId/schedule` for listeners; the public station list now includes website and social links.
+- **Files:** `station_model.dart`, `station_detail_screen.dart`, `widgets/station_schedule_section.dart` (new)
+- **Why:** owner feedback: station profiles looked empty and did not feel like real stations.
+- **Undo:** revert the commit (and the backend commit).
+
+### 4.28 Status viewer: pause/play and close (16:35) [03f9eee]
+- **What:** the header now matches the client viewer: × close on the left, and a frosted round pause/play button on the right (mute sits next to it for videos). Pause stops both the progress bar and the video; each new update starts playing again. Hold-to-pause, tap left/right, double-tap like and swipe-down close are unchanged.
+- **Compared with the client viewer, still different on purpose or for later:** the client has a "Reply to status" field with send button, and a ⋮ menu (Safety). Both need backend support and are not built.
+- **Files:** `status_viewer_screen.dart`
+- **Why:** owner feedback: the client's pause/play button is better for users.
+- **Undo:** revert the commit.
+
+### 4.29 Chat wallpaper redrawn as vectors (16:40) [a1a635a]
+- **What:** the doodle tile (an 1100 px picture stretched to about 1800 device pixels, so it looked soft) is replaced by radio/TV line icons drawn in code: mic, headphones, TV, radio tower, music, heart, star, trophy and more. Icons are larger (about 27 px) and sharp on every screen; the pattern is staggered and slightly rotated, like WhatsApp's. Light: soft blue-grey on #E9F2F7; dark: faint white on #070A0C.
+- **Files:** `chat_conversation_screen.dart`, `widgets/chat_doodle_wallpaper.dart` (new). The two doodle PNGs stay in assets for now (unused).
+- **Why:** owner feedback: the wallpaper was blurry and the icons too small to read.
+- **Undo:** revert the commit.
+
+## Phase 9: fuller local data (2026-12-22, local only)
+- **Stations:** full descriptions, website and social links (`*.studiopass.demo`), realistic follower counts for all stations; 6 more stations (3 radio, 2 TV, 1 channel).
+- **Programmes:** complete weekly line-ups (41 shows) with 10 presenters for every radio and TV station.
+- **Activity:** show polls with votes, statuses with realistic captions, view and like counts, and chat threads with station replies for the demo listener.
+- **Images:** 21 more generated images (logos, covers, presenter photos, status photos); no text, no real brands, fictional people.
+- All records tagged `va1demo: true`. Local database and demo media server only; not in any repo, not on production.
