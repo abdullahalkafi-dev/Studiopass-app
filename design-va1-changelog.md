@@ -83,3 +83,15 @@ Client reference screens are kept locally (not in git): `dev/client/va1-design-f
 - **Why:** D6 and client design. Unread filters the notifications already loaded; tapping, marking read and paging work as before.
 - **Undo:** revert this commit.
 
+### 2.6 Studio Credits hub (2026-12-22 13:35 BST)
+- **What:** A new page, **Studio Credits**, gathers everything about money in one place:
+  - A header with a back button and a round history button.
+  - A dark-blue balance card with his pink-orange glow, showing "Available balance" and the number of credits. The balance refreshes when the page opens and on pull-down.
+  - A pink-orange **Buy credits** button that opens the existing Buy Credits screen. It is shown only when `PAYMENTS_ENABLED=true`; the Play build keeps it hidden.
+  - Link cards to **Payment history** (called "Credit history" when payments are off) and **Statements**.
+  - Home "My Wallet" and the balance chip inside a chat now open this page instead of the old wallet bottom sheet. More > Studio Credits opens it too (see 2.7).
+- **Files:** `lib/features/profile/screens/studio_credits_screen.dart` (new, also holds the shared `vaLinkCard`), `lib/core/routes/app_routes.dart` + `app_pages.dart` (route `/profile/studio-credits`), `lib/features/home/screens/widgets/home_header.dart` (`showWalletSheet` now opens the hub; the sheet UI was removed).
+- **Why:** D7 and D8. The client groups balance, top-up and activity on one screen.
+  - His "Quick top-up" packs (5 / 10 / 20 credits with UGX prices) and the "1 credit per message" line are **not** copied: they are prices and pricing rules, which come from the server's packages, not from design. Buy still goes to our packages screen.
+- **Undo:** revert this commit (Home and chat go back to the wallet sheet).
+

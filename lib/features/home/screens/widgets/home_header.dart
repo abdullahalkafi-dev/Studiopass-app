@@ -3,9 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import '../../../../core/routes/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../chat/controllers/chat_controller.dart';
 import '../../../profile/controllers/profile_controller.dart';
-import 'package:studiopass/core/config/app_features.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
 import 'package:studiopass/core/widgets/va_background.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
@@ -15,170 +13,10 @@ import 'qr_scanner_modal.dart';
 class HomeHeader extends StatelessWidget {
   const HomeHeader({super.key});
 
-  /// The wallet sheet; also opened from the chat's balance chip
+  /// VA1 (D7): "My Wallet" (Home) and the chat's balance chip open the Studio Credits hub.
+  /// It replaced the old wallet bottom sheet; the hub shows the same balance and links.
   static void showWalletSheet(BuildContext context) {
-    final colors = AppColorScheme.of(context);
-    final chatController = Get.isRegistered<ChatController>()
-        ? Get.find<ChatController>()
-        : Get.put(ChatController());
-
-    // Refresh balance when opening modal
-    chatController.fetchCreditBalance();
-
-    Get.bottomSheet(
-      Container(
-        padding: EdgeInsets.all(24.w),
-        decoration: BoxDecoration(
-          color: colors.cardBackground,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-          border: Border.all(color: colors.border, width: 0.5),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Handle bar
-            Center(
-              child: Container(
-                width: 40.w,
-                height: 4.h,
-                decoration: BoxDecoration(
-                  color: colors.textSecondary.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2.r),
-                ),
-              ),
-            ),
-            SizedBox(height: 20.h),
-
-            // Header Title & Close
-            Row(
-              children: [
-                Container(
-                  padding: EdgeInsets.all(10.r),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.account_balance_wallet_outlined,
-                    color: AppColors.primary,
-                    size: 24.r,
-                  ),
-                ),
-                SizedBox(width: 12.w),
-                Text(
-                  'My Wallet',
-                  style: TextStyle(
-                    color: colors.textPrimary,
-                    fontSize: 20.sp,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  icon: Icon(Icons.close, color: colors.textSecondary, size: 22.r),
-                  onPressed: () => Get.back(),
-                ),
-              ],
-            ),
-            SizedBox(height: 20.h),
-
-            // Current Balance Box
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.all(16.w),
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(16.r),
-                border: Border.all(color: colors.border, width: 0.5),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Available Studio Credits',
-                    style: TextStyle(
-                      color: colors.textSecondary,
-                      fontSize: 13.sp,
-                    ),
-                  ),
-                  SizedBox(height: 6.h),
-                  Obx(() => Text(
-                        '${chatController.remainingMessages.value} Studio Credits',
-                        style: TextStyle(
-                          color: colors.textPrimary,
-                          fontSize: 26.sp,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      )),
-                ],
-              ),
-            ),
-            SizedBox(height: 24.h),
-
-            // Buy Credits Button (hidden in the Play build)
-            if (AppFeatures.paymentsEnabled) ...[
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  Get.back();
-                  Get.toNamed(AppRoutes.subscriptions);
-                },
-                icon: Icon(Icons.add_shopping_cart, size: 20.r),
-                label: Text(
-                  'Buy Credits',
-                  style: TextStyle(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding: EdgeInsets.symmetric(vertical: 14.h),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14.r),
-                  ),
-                  elevation: 0,
-                ),
-              ),
-            ),
-            SizedBox(height: 12.h),
-            ],
-
-            // Payment History Button
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  Get.back();
-                  Get.toNamed(AppRoutes.paymentHistory);
-                },
-                icon: Icon(Icons.history, size: 20.r),
-                label: Text(
-                  AppFeatures.paymentsEnabled ? 'Payment History' : 'Credit History',
-                  style: TextStyle(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.textPrimary,
-                  padding: EdgeInsets.symmetric(vertical: 14.h),
-                  side: BorderSide(color: colors.border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14.r),
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(height: 12.h),
-          ],
-        ),
-      ),
-      isScrollControlled: true,
-    );
+    Get.toNamed(AppRoutes.studioCredits);
   }
 
   @override

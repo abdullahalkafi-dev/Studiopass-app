@@ -24,6 +24,7 @@ import '../../features/profile/screens/preferences_screen.dart';
 import '../../features/profile/screens/about_screen.dart';
 import '../../features/profile/screens/payment_history_screen.dart';
 import '../../features/profile/screens/subscriptions_screen.dart';
+import '../../features/profile/screens/studio_credits_screen.dart';
 import '../../features/profile/bindings/profile_binding.dart';
 import '../../features/support/screens/support_chat_screen.dart';
 import '../../features/chat/screens/chat_conversation_screen.dart';
@@ -149,6 +150,11 @@ class AppPages {
     GetPage(
       name: AppRoutes.subscriptions,
       page: () => const SubscriptionsScreen(),
+      transition: Transition.rightToLeft,
+    ),
+    GetPage(
+      name: AppRoutes.studioCredits,
+      page: () => const StudioCreditsScreen(),
       transition: Transition.rightToLeft,
     ),
     // Calls

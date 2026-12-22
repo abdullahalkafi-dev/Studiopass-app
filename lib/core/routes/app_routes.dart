@@ -43,6 +43,7 @@ abstract class AppRoutes {
   static const String about = '/profile/about';
   static const String paymentHistory = '/profile/payment-history';
   static const String subscriptions = '/profile/subscriptions';
+  static const String studioCredits = '/profile/studio-credits'; // VA1 (D7) money hub
   static const String supportChat = '/support-chat';
 
   // Calls
