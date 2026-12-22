@@ -168,7 +168,12 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
       _amplitudeSub?.cancel();
       _amplitudeSub = _audioRecorder
           .onAmplitudeChanged(const Duration(milliseconds: 100))
-          .listen((amp) => _levels.add(_normalizeLevel(amp.current)));
+          .listen((amp) {
+        _levels.add(_normalizeLevel(amp.current));
+        // The locked panel shows the live waveform: redraw on every reading (10/s)
+        // so it moves smoothly instead of jumping with the 250 ms timer.
+        if (_isLocked && mounted) setState(() {});
+      });
 
       HapticFeedback.mediumImpact();
 
