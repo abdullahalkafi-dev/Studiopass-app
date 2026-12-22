@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/routes/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../profile/controllers/profile_controller.dart';
@@ -32,10 +34,11 @@ class HomeHeader extends StatelessWidget {
       final avatar = user?.avatar;
       final avatarUrl = ProfileController.resolveAvatarUrl(avatar);
 
-      // VA1: header sits on the page (no blue block): avatar, greeting, wallet pill, QR, bell
+      // VA1 client greeting: avatar 42, "Hi, Name" in Space Grotesk 600 20 (-0.7 tracking).
+      // Our extras (D8) sit before the bell as the same glass round buttons: wallet pill and QR.
       return Row(
         children: [
-          AppAvatar(url: avatarUrl, radius: 22.r),
+          AppAvatar(url: avatarUrl, radius: 21.r),
           SizedBox(width: 10.w),
           Expanded(
             child: Text(
@@ -43,10 +46,11 @@ class HomeHeader extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
+                fontFamily: AppFonts.display,
                 color: colors.textPrimary,
-                fontSize: 21.sp,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.3,
+                fontSize: 20.sp,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.7,
               ),
             ),
           ),
@@ -54,33 +58,34 @@ class HomeHeader extends StatelessWidget {
           GestureDetector(
             onTap: () => HomeHeader.showWalletSheet(context),
             child: Container(
-              height: 38.r,
-              padding: EdgeInsets.symmetric(horizontal: 11.w),
-              decoration: vaGlass(context, radius: 19.r),
+              height: _kRound,
+              padding: EdgeInsets.symmetric(horizontal: 12.w),
+              decoration: vaGlass(context, radius: _kRound / 2),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.account_balance_wallet_outlined, color: colors.accentText, size: 17.sp),
-                  SizedBox(width: 5.w),
+                  Icon(LucideIcons.wallet, color: colors.accentText, size: 16.sp),
+                  SizedBox(width: 6.w),
                   Text(
                     'My Wallet',
                     style: TextStyle(
                       color: colors.textPrimary,
                       fontSize: 12.5.sp,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: -0.2,
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          SizedBox(width: 7.w),
+          SizedBox(width: 6.w),
           _roundButton(
             context,
-            icon: Icons.qr_code_scanner_rounded,
+            icon: LucideIcons.scanQrCode,
             onTap: () => QrScannerModal.show(context),
           ),
-          SizedBox(width: 7.w),
+          SizedBox(width: 6.w),
           const HomeBellButton(),
         ],
       );
@@ -88,15 +93,18 @@ class HomeHeader extends StatelessWidget {
   }
 }
 
+/// Client header round glass button (.chips .round) - the bell is ~38 px on his screen
+double get _kRound => 38.r;
+
 Widget _roundButton(BuildContext context, {required IconData icon, required VoidCallback onTap}) {
   final colors = AppColorScheme.of(context);
   return GestureDetector(
     onTap: onTap,
     child: Container(
-      width: 38.r,
-      height: 38.r,
+      width: _kRound,
+      height: _kRound,
       decoration: vaGlass(context, circle: true),
-      child: Icon(icon, color: colors.textPrimary, size: 19.sp),
+      child: Icon(icon, color: colors.textPrimary, size: 18.sp),
     ),
   );
 }
@@ -117,28 +125,31 @@ class HomeBellButton extends StatelessWidget {
         }
       },
       child: Container(
-        width: 38.r,
-        height: 38.r,
+        width: _kRound,
+        height: _kRound,
         decoration: vaGlass(context, circle: true),
         child: Stack(
           alignment: Alignment.center,
           children: [
-            Icon(Icons.notifications_none_rounded, color: colors.textPrimary, size: 21.sp),
+            Icon(LucideIcons.bell, color: colors.textPrimary, size: 19.sp),
             Obx(() {
               if (!Get.isRegistered<NotificationController>()) return const SizedBox.shrink();
               if (Get.find<NotificationController>().unreadCount.value <= 0) {
                 return const SizedBox.shrink();
               }
               return Positioned(
-                top: 7.r,
-                right: 8.r,
+                top: 6.r,
+                right: 7.r,
                 child: Container(
-                  width: 9.r,
-                  height: 9.r,
+                  width: 10.r,
+                  height: 10.r,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFF7A1A),
+                    color: const Color(0xFFFF7622),
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 1.5),
+                    border: Border.all(
+                      color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF171C20) : Colors.white,
+                      width: 1.5,
+                    ),
                   ),
                 ),
               );

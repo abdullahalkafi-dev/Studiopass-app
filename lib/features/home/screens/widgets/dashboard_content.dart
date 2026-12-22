@@ -14,6 +14,8 @@ import 'home_header.dart';
 import 'home_search_bar.dart';
 import 'home_categories.dart';
 import 'package:get/get.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:studiopass/core/theme/app_theme.dart';
 
 class DashboardContent extends GetView<HomeController> {
   const DashboardContent({super.key});
@@ -58,11 +60,12 @@ class DashboardContent extends GetView<HomeController> {
         SafeArea(
           bottom: false,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 4.h),
+            // Client page padding is 4.5vw = 18 at his 400 px width
+            padding: EdgeInsets.fromLTRB(18.w, 10.h, 18.w, 0),
             child: Column(
               children: [
                 const HomeHeader(),
-                SizedBox(height: 14.h),
+                SizedBox(height: 12.h),
                 const HomeSearchBar(),
               ],
             ),
@@ -70,7 +73,8 @@ class DashboardContent extends GetView<HomeController> {
         ),
 
         Padding(
-          padding: EdgeInsets.fromLTRB(14.w, 12.h, 14.w, 10.h),
+          // Client tab strip sits 4 px wider than the page padding (top11 margin -4px)
+          padding: EdgeInsets.fromLTRB(14.w, 12.h, 14.w, 12.h),
           child: const HomeCategories(),
         ),
 
@@ -138,7 +142,7 @@ class DashboardContent extends GetView<HomeController> {
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
               SizedBox(height: 80.h),
-              EmptyState(icon: Icons.podcasts, title: emptyText),
+              EmptyState(icon: LucideIcons.radio, title: emptyText),
             ],
           ),
         ),
@@ -148,7 +152,7 @@ class DashboardContent extends GetView<HomeController> {
           backgroundColor: colors.surface,
           child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(14.w, 0, 14.w, 90.h),
+            padding: EdgeInsets.fromLTRB(18.w, 0, 18.w, 90.h),
             itemCount: stations.length,
             separatorBuilder: (context, index) => SizedBox(height: 8.h),
             itemBuilder: (context, index) {
@@ -206,8 +210,8 @@ class DashboardContent extends GetView<HomeController> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.favorite_border,
-                            size: 48.sp,
+                            LucideIcons.heart,
+                            size: 44.sp,
                             color: colors.textSecondary.withValues(alpha: 0.4),
                           ),
                           SizedBox(height: 12.h),
@@ -215,8 +219,9 @@ class DashboardContent extends GetView<HomeController> {
                             "No followed stations yet",
                             style: TextStyle(
                               color: colors.textPrimary,
-                              fontSize: 16.sp,
-                              fontWeight: FontWeight.bold,
+                              fontFamily: AppFonts.display,
+                              fontSize: 17.sp,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           SizedBox(height: 6.h),
@@ -236,7 +241,7 @@ class DashboardContent extends GetView<HomeController> {
               )
             : ListView.separated(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(14.w, 0, 14.w, 90.h),
+                padding: EdgeInsets.fromLTRB(18.w, 0, 18.w, 90.h),
                 itemCount: followed.length,
                 separatorBuilder: (context, index) => SizedBox(height: 8.h),
                 itemBuilder: (context, index) {
