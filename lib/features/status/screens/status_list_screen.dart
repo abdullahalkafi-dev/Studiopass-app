@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:get/get.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:studiopass/core/theme/app_theme.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
@@ -36,17 +38,23 @@ class StatusListScreen extends GetView<StatusController> {
       body: VaBackground(
         child: Column(
         children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(18.w, 12.h, 16.w, 6.h),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Status',
-                style: TextStyle(
-                  fontSize: 28.sp,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.4,
-                  color: colors.textPrimary,
+          // Client header: "Status" in Space Grotesk 600 28. (His round kebab button opens status
+          // settings, which we don't have, so it is left out.)
+          SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(18.w, 12.h, 18.w, 4.h),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Status',
+                  style: TextStyle(
+                    fontFamily: AppFonts.display,
+                    fontSize: 28.sp,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.6,
+                    color: colors.textPrimary,
+                  ),
                 ),
               ),
             ),
@@ -71,7 +79,7 @@ class StatusListScreen extends GetView<StatusController> {
                           SizedBox(height: MediaQuery.of(context).size.height * 0.25),
                           Column(
                             children: [
-                              Icon(Icons.radio_button_checked, size: 48.w, color: colors.textSecondary),
+                              Icon(LucideIcons.circleDashed, size: 44.w, color: colors.textSecondary),
                               SizedBox(height: 12.h),
                               Text(
                                 'No status updates',
@@ -93,31 +101,7 @@ class StatusListScreen extends GetView<StatusController> {
                           ),
                         ],
                       )
-                    : ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: EdgeInsets.only(bottom: 24.h),
-                        children: [
-                          _sectionLabel(colors, 'Latest', accent: true),
-                          SizedBox(
-                            height: 184.h,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              padding: EdgeInsets.symmetric(horizontal: 16.w),
-                              itemCount: controller.stationStatuses.length,
-                              separatorBuilder: (_, __) => SizedBox(width: 10.w),
-                              itemBuilder: (context, index) =>
-                                  _buildLatestTile(context, colors, controller.stationStatuses[index], index),
-                            ),
-                          ),
-                          SizedBox(height: 8.h),
-                          _sectionLabel(colors, 'Recent updates'),
-                          for (var i = 0; i < controller.stationStatuses.length; i++)
-                            Padding(
-                              padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 10.h),
-                              child: _buildStationItem(context, colors, controller.stationStatuses[i], i),
-                            ),
-                        ],
-                      ),
+                    : _buildFeed(context, colors),
                 ),
               );
             }),
@@ -128,33 +112,61 @@ class StatusListScreen extends GetView<StatusController> {
     );
   }
 
-  Widget _sectionLabel(AppColorScheme colors, String text, {bool accent = false}) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(18.w, 10.h, 16.w, 10.h),
-      child: Row(
-        children: [
-          if (accent) ...[
-            Container(
-              width: 4.w,
-              height: 20.h,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFFFF911D), Color(0xFFFF316C)],
-                ),
-                borderRadius: BorderRadius.circular(2.r),
+  /// Client feed: "Latest" title (gradient bar), a strip of 111x164 tiles, then
+  /// "Recent updates" (something unseen) and "Viewed updates" (all seen) as glass rows.
+  Widget _buildFeed(BuildContext context, AppColorScheme colors) {
+    final all = controller.stationStatuses;
+    final recent = <int>[];
+    final viewed = <int>[];
+    for (var i = 0; i < all.length; i++) {
+      (all[i].hasUnviewed ? recent : viewed).add(i);
+    }
+    Widget rows(List<int> indexes) => Column(
+          children: [
+            for (final i in indexes)
+              Padding(
+                padding: EdgeInsets.fromLTRB(18.w, 0, 18.w, 8.h),
+                child: _buildStationItem(context, colors, all[i], i),
               ),
-            ),
-            SizedBox(width: 10.w),
           ],
-          Text(
-            text,
-            style: accent
-                ? TextStyle(fontSize: 19.sp, fontWeight: FontWeight.w700, color: colors.textPrimary)
-                : TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w500, color: colors.textSecondary),
+        );
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.only(top: 8.h, bottom: 24.h),
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(18.w, 6.h, 18.w, 12.h),
+          child: const VaSectionTitle('Latest'),
+        ),
+        SizedBox(
+          height: 164.w,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(horizontal: 18.w),
+            itemCount: all.length,
+            separatorBuilder: (context, index) => SizedBox(width: 10.w),
+            itemBuilder: (context, index) => _buildLatestTile(context, colors, all[index], index),
           ),
+        ),
+        if (recent.isNotEmpty) ...[
+          _sectionLabel(colors, 'Recent updates'),
+          rows(recent),
         ],
+        if (viewed.isNotEmpty) ...[
+          _sectionLabel(colors, 'Viewed updates'),
+          rows(viewed),
+        ],
+      ],
+    );
+  }
+
+  /// Client head11: 14 px, weight 500, muted, 21 px above and 8 px below.
+  Widget _sectionLabel(AppColorScheme colors, String text) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(18.w, 21.h, 18.w, 8.h),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w500, color: colors.textSecondary),
       ),
     );
   }
@@ -168,8 +180,9 @@ class StatusListScreen extends GetView<StatusController> {
     );
   }
 
-  /// VA1 "Latest" tile: the status picture (or its text on a dark-blue card), the station logo
-  /// in a ring at the top, and the name and time at the bottom.
+  /// Client story15 tile: 111x164, radius 18, the status picture (or its text on the blue
+  /// #12669D -> #171446 card) under a dark top-and-bottom fade, a 31 px logo with a 2 px white
+  /// border (orange outline while unseen) at the top, the name (13) and time (11) at the bottom.
   Widget _buildLatestTile(BuildContext context, AppColorScheme colors, StationWithStatuses item, int index) {
     final latest = item.latestStatus;
     final picture = (latest?.thumbnail != null && latest!.thumbnail!.isNotEmpty)
@@ -178,17 +191,18 @@ class StatusListScreen extends GetView<StatusController> {
             ? latest.media!
             : null;
     final logo = item.station.logo;
+    final width = 111.w;
     return GestureDetector(
       onTap: () => _open(index),
       child: Container(
-        width: 128.w,
+        width: width,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(17.r),
+          borderRadius: BorderRadius.circular(18.r),
           gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF0B1E4F), Color(0xFF1B3A9A)],
+            begin: Alignment(-0.5, -1),
+            end: Alignment(0.5, 1),
+            colors: [Color(0xFF12669D), Color(0xFF171446)],
           ),
         ),
         child: Stack(
@@ -198,63 +212,63 @@ class StatusListScreen extends GetView<StatusController> {
               CachedNetworkImage(
                 imageUrl: _resolveMinioUrl(picture),
                 fit: BoxFit.cover,
-                memCacheWidth: (128.w * MediaQuery.of(context).devicePixelRatio).round(),
+                memCacheWidth: (width * MediaQuery.of(context).devicePixelRatio).round(),
                 errorWidget: (context, url, error) => const SizedBox.shrink(),
               )
             else
               Padding(
-                padding: EdgeInsets.fromLTRB(12.w, 56.h, 12.w, 52.h),
+                padding: EdgeInsets.fromLTRB(11.w, 50.w, 11.w, 46.w),
                 child: Text(
                   latest?.content ?? '',
                   maxLines: 4,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.white, fontSize: 13.sp, fontWeight: FontWeight.w600, height: 1.25),
+                  style: TextStyle(color: Colors.white, fontSize: 13.sp, fontWeight: FontWeight.w500, height: 1.25),
                 ),
               ),
-            // Dark fade at the bottom so the name stays readable
+            // Client overlay: linear-gradient(180deg, #03091D44, transparent 35%, #020A1DEC)
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x00000000), Color(0x00000000), Color(0xB3000000)],
-                  stops: [0.0, 0.55, 1.0],
+                  colors: [Color(0x4403091D), Color(0x0003091D), Color(0xEC020A1D)],
+                  stops: [0.0, 0.35, 1.0],
                 ),
               ),
             ),
             Positioned(
-              top: 10.h,
-              left: 10.w,
+              top: 9.w,
+              left: 9.w,
               child: Container(
-                width: 40.r,
-                height: 40.r,
-                padding: EdgeInsets.all(2.r),
+                padding: EdgeInsets.all(item.hasUnviewed ? 2.w : 0),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: item.hasUnviewed
-                      ? const LinearGradient(colors: [Color(0xFFFF911D), Color(0xFFFF316C)])
-                      : null,
-                  color: item.hasUnviewed ? null : Colors.white54,
+                  color: item.hasUnviewed ? const Color(0xFFFF7622) : null,
                 ),
                 child: Container(
-                  padding: EdgeInsets.all(1.5.r),
-                  decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+                  width: 31.w,
+                  height: 31.w,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                    border: Border.all(color: Colors.white, width: 2.w),
+                  ),
                   child: ClipOval(
                     child: logo != null && logo.isNotEmpty
                         ? CachedNetworkImage(
                             imageUrl: _resolveMinioUrl(logo),
                             fit: BoxFit.cover,
-                            errorWidget: (context, url, error) => _buildDefaultAvatar(colors),
+                            errorWidget: (context, url, error) => _buildDefaultAvatar(colors, small: true),
                           )
-                        : _buildDefaultAvatar(colors),
+                        : _buildDefaultAvatar(colors, small: true),
                   ),
                 ),
               ),
             ),
             Positioned(
-              left: 12.w,
-              right: 10.w,
-              bottom: 10.h,
+              left: 11.w,
+              right: 9.w,
+              bottom: 11.w,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -263,14 +277,14 @@ class StatusListScreen extends GetView<StatusController> {
                     item.station.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Colors.white, fontSize: 14.sp, fontWeight: FontWeight.w700),
+                    style: TextStyle(color: Colors.white, fontSize: 13.sp, fontWeight: FontWeight.w500, height: 1.25),
                   ),
                   if (latest != null)
                     Text(
                       formatDayTime(latest.createdAt),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11.5.sp),
+                      style: TextStyle(color: const Color(0xFFEEF6FF), fontSize: 11.sp),
                     ),
                 ],
               ),
@@ -291,7 +305,7 @@ class StatusListScreen extends GetView<StatusController> {
         children: [
           SizedBox(height: MediaQuery.of(context).size.height * 0.2),
           const EmptyState(
-            icon: Icons.radio_button_checked,
+            icon: LucideIcons.circleDashed,
             title: 'No status updates',
             subtitle: 'Follow stations to see their updates here. Pull down to refresh.',
           ),
@@ -324,18 +338,14 @@ class StatusListScreen extends GetView<StatusController> {
             ? latestStatus.media!
             : (station.logo != null && station.logo!.isNotEmpty ? station.logo! : null);
 
+    // Client strow11: glass row radius 18, padding 11/13, gap 12; ring solid #FF7622 while
+    // something is unseen, #98A5B8 once all are seen, 3 px ring + 3 px page-colour gap, photo 48.
+    final paper = isDark ? const Color(0xFF090C0E) : Colors.white;
     return GestureDetector(
       onTap: () => _open(index),
       child: Container(
-        padding: EdgeInsets.fromLTRB(12.w, 11.h, 14.w, 11.h),
-        decoration: BoxDecoration(
-          color: colors.cardBackground,
-          borderRadius: BorderRadius.circular(19.r),
-          border: Border.all(color: colors.cardBorder),
-          boxShadow: isDark
-              ? null
-              : const [BoxShadow(color: Color(0x0D0D4769), blurRadius: 18, offset: Offset(0, 5))],
-        ),
+        padding: EdgeInsets.symmetric(horizontal: 13.w, vertical: 11.h),
+        decoration: vaGlass(context, radius: 18.r),
         child: Row(
           children: [
             // Avatar with ring and video badge
@@ -343,52 +353,45 @@ class StatusListScreen extends GetView<StatusController> {
               clipBehavior: Clip.none,
               children: [
                 Container(
-                  width: 58.w,
-                  height: 58.w,
-                  padding: EdgeInsets.all(2.5.w),
+                  width: 54.w,
+                  height: 54.w,
+                  padding: EdgeInsets.all(3.w),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: hasUnviewed
-                        ? const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFFFF911D), Color(0xFFFF316C)],
-                          )
-                        : null,
-                    color: hasUnviewed ? null : colors.textSecondary.withValues(alpha: 0.35),
+                    color: hasUnviewed ? const Color(0xFFFF7622) : const Color(0xFF98A5B8),
                   ),
                   child: Container(
-                    padding: EdgeInsets.all(2.w),
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: colors.cardBackground),
+                    padding: EdgeInsets.all(3.w),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: paper),
                     child: ClipOval(
-                    child: previewImage != null
-                        ? CachedNetworkImage(
-                            imageUrl: _resolveMinioUrl(previewImage),
-                            fit: BoxFit.cover,
-                            memCacheWidth: (64.w * MediaQuery.of(context).devicePixelRatio).round(),
-                            errorWidget: (context, url, error) => _buildDefaultAvatar(colors),
-                          )
-                        : _buildDefaultAvatar(colors),
-                  ),
+                      child: previewImage != null
+                          ? CachedNetworkImage(
+                              imageUrl: _resolveMinioUrl(previewImage),
+                              fit: BoxFit.cover,
+                              memCacheWidth: (48.w * MediaQuery.of(context).devicePixelRatio).round(),
+                              errorWidget: (context, url, error) => _buildDefaultAvatar(colors),
+                            )
+                          : _buildDefaultAvatar(colors),
+                    ),
                   ),
                 ),
                 if (isLatestVideo)
                   Positioned(
-                    right: 0,
-                    bottom: 0,
+                    right: -2.w,
+                    bottom: -2.w,
                     child: Container(
                       padding: EdgeInsets.all(3.w),
                       decoration: BoxDecoration(
                         color: AppColors.primary,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.5.w),
+                        border: Border.all(color: paper, width: 1.5.w),
                       ),
-                      child: Icon(Icons.play_arrow, size: 12.w, color: Colors.white),
+                      child: Icon(LucideIcons.play, size: 10.w, color: const Color(0xFF021320)),
                     ),
                   ),
               ],
             ),
-            SizedBox(width: 14.w),
+            SizedBox(width: 12.w),
             // Name and time
             Expanded(
               child: Column(
@@ -401,24 +404,28 @@ class StatusListScreen extends GetView<StatusController> {
                           station.name,
                           style: TextStyle(
                             fontSize: 16.sp,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
+                            letterSpacing: -0.3,
                             color: colors.textPrimary,
                           ),
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       if (station.isActive) ...[
                         SizedBox(width: 6.w),
-                        Icon(Icons.verified, size: 18.w, color: AppColors.primary),
+                        Icon(Icons.verified, size: 15.w, color: const Color(0xFF009FEB)),
                       ],
                     ],
                   ),
-                  SizedBox(height: 4.h),
+                  SizedBox(height: 3.h),
                   Text(
                     timeStr,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13.sp,
-                      color: colors.textSecondary,
+                      color: isDark ? const Color(0xFFC6D0D6) : colors.textSecondary,
                     ),
                   ),
                 ],
@@ -427,17 +434,14 @@ class StatusListScreen extends GetView<StatusController> {
             // Status count indicator
             if (stationStatus.statuses.length > 1)
               Container(
-                padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
+                padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
+                decoration: vaIconTile(context),
                 child: Text(
                   '${stationStatus.statuses.length}',
                   style: TextStyle(
                     fontSize: 12.sp,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.primary,
+                    color: isDark ? const Color(0xFF6ED8FF) : colors.accentText,
                   ),
                 ),
               ),
@@ -447,12 +451,12 @@ class StatusListScreen extends GetView<StatusController> {
     );
   }
 
-  Widget _buildDefaultAvatar(AppColorScheme colors) {
+  Widget _buildDefaultAvatar(AppColorScheme colors, {bool small = false}) {
     return Container(
       color: colors.surface,
       child: Icon(
-        Icons.radio_button_checked,
-        size: 32.w,
+        LucideIcons.circleDashed,
+        size: small ? 16.w : 26.w,
         color: colors.textSecondary,
       ),
     );
