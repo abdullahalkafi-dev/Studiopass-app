@@ -388,7 +388,7 @@ Owner decisions for this phase: Quick call is skipped (same as the existing call
 - **Why:** matches the client's challenge card. Play, paid entry and results flows are unchanged: tapping a card goes through the same code as before.
 - **Undo:** revert the commit.
 
-### 4.24 Status: › button and 24-hour note (15:48) [this phase]
+### 4.24 Status: › button and 24-hour note (15:48) [702bccd]
 - **What:** round › button beside "Latest". It moves the tile strip two tiles along, goes back to the start at the end, and shows when there are more than three. Footer note "Updates disappear after 24 hours."
 - **Files:** `status_list_screen.dart`
 - **Why:** in the client's Status design. The ⋮ (status settings) is still left out because that page does not exist (logic, not design).
@@ -463,5 +463,5 @@ Owner decisions for this phase: Quick call is skipped (same as the existing call
 ### 4.30 Chat checks after the owner's test (16:52)
 - **Voice notes and photos "not sent" (local only):** the local stand-in for storage could only serve files, so every upload failed with "Moved Permanently". App and backend code were fine; production uses real MinIO. Replaced the stand-in with one that also accepts uploads; a locked voice note now uploads and plays.
 - **Live waveform while locked:** it already drew real microphone levels; it now redraws on every reading (10 per second) instead of every 250 ms, so it moves smoothly. On the emulator it stays flat because the emulator microphone sends silence. [e1020c8]
-- **Sticker preview:** the chat list showed an empty line when the last message was a sticker. Backend (`message.repository.ts`, listener thread list) and app (`chat_controller.dart`) now show "Sticker".
+- **Sticker preview:** the chat list showed an empty line when the last message was a sticker. Backend (`message.repository.ts`, listener thread list) and app (`chat_controller.dart`) now show "Sticker". [app ec32eed; backend `9fb4be9`, branch `design/va1-station-profile`]
 - **Undo:** revert the commits.
