@@ -7,7 +7,10 @@ import 'package:studiopass/features/profile/controllers/profile_controller.dart'
 import 'package:studiopass/core/widgets/app_states.dart';
 import 'package:studiopass/core/widgets/va_background.dart';
 import 'package:studiopass/features/chat/controllers/chat_controller.dart';
-import 'studio_credits_screen.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:studiopass/core/theme/app_theme.dart';
+import 'package:studiopass/features/home/screens/widgets/qr_scanner_modal.dart';
+import '../widgets/va_rows.dart';
 
 class ProfileScreen extends GetView<ProfileController> {
   const ProfileScreen({super.key});
@@ -18,9 +21,11 @@ class ProfileScreen extends GetView<ProfileController> {
     final chat = Get.isRegistered<ChatController>() ? Get.find<ChatController>() : null;
     chat?.fetchCreditBalance();
 
-    // VA1: client "More" page: big title, profile card, one card per entry, Sign out pill.
-    // Every entry opens the same screen as before; payment history and statements moved
-    // into the Studio Credits hub (D7).
+    // VA1: client "More" page: Space Grotesk title, profile card (avatar 48, QR button),
+    // one glass row per entry (36 icon circle, 17 w500 label, chevron), light Sign out pill.
+    // Every entry opens the same screen as before; payment history and statements live
+    // in the Studio Credits hub (D7).
+    final gap = SizedBox(height: 8.h);
     return Scaffold(
       backgroundColor: Colors.transparent, // VA1: MainScreen paints the page background
       body: VaBackground(
@@ -34,17 +39,18 @@ class ProfileScreen extends GetView<ProfileController> {
             backgroundColor: colors.cardBackground,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 32.h),
+              padding: EdgeInsets.fromLTRB(19.w, 14.h, 19.w, 32.h),
               children: [
                 Padding(
-                  padding: EdgeInsets.only(left: 2.w, bottom: 14.h),
+                  padding: EdgeInsets.only(bottom: 16.h),
                   child: Text(
                     'More',
                     style: TextStyle(
+                      fontFamily: AppFonts.display,
                       color: colors.textPrimary,
                       fontSize: 28.sp,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -1,
                     ),
                   ),
                 ),
@@ -53,7 +59,7 @@ class ProfileScreen extends GetView<ProfileController> {
                 if (chat != null)
                   Obx(() => vaLinkCard(
                         context,
-                        icon: Icons.add_rounded,
+                        icon: LucideIcons.plus,
                         title: 'Studio Credits',
                         subtitle: '${chat.remainingMessages.value} available',
                         onTap: () => Get.toNamed(AppRoutes.studioCredits),
@@ -61,61 +67,47 @@ class ProfileScreen extends GetView<ProfileController> {
                 else
                   vaLinkCard(
                     context,
-                    icon: Icons.add_rounded,
+                    icon: LucideIcons.plus,
                     title: 'Studio Credits',
                     onTap: () => Get.toNamed(AppRoutes.studioCredits),
                   ),
-                SizedBox(height: 10.h),
+                gap,
                 vaLinkCard(
                   context,
-                  icon: Icons.emoji_events_outlined,
+                  icon: LucideIcons.trophy,
                   title: 'My challenges',
                   onTap: () => Get.toNamed(AppRoutes.myChallenges),
                 ),
-                SizedBox(height: 10.h),
+                gap,
                 vaLinkCard(
                   context,
-                  icon: Icons.person_outline_rounded,
+                  icon: LucideIcons.user,
                   title: 'Edit profile',
                   onTap: () => Get.toNamed(AppRoutes.accountInformation),
                 ),
-                SizedBox(height: 10.h),
+                gap,
                 vaLinkCard(
                   context,
-                  icon: Icons.settings_outlined,
+                  icon: LucideIcons.settings,
                   title: 'Settings',
                   onTap: () => Get.toNamed(AppRoutes.preferences),
                 ),
-                SizedBox(height: 10.h),
+                gap,
                 vaLinkCard(
                   context,
-                  icon: Icons.headset_mic_outlined,
+                  icon: LucideIcons.headphones,
                   title: 'Customer care',
                   onTap: () => Get.toNamed(AppRoutes.supportChat),
                 ),
-                SizedBox(height: 10.h),
+                gap,
                 vaLinkCard(
                   context,
-                  icon: Icons.info_outline_rounded,
+                  icon: LucideIcons.info,
                   title: 'About',
                   onTap: () => Get.toNamed(AppRoutes.about),
                 ),
-                SizedBox(height: 14.h),
-                GestureDetector(
-                  onTap: () => _showLogoutDialog(context),
-                  child: Container(
-                    height: 50.h,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: colors.inputBackground,
-                      borderRadius: BorderRadius.circular(25.r),
-                    ),
-                    child: Text(
-                      'Sign out',
-                      style: TextStyle(color: colors.accentText, fontSize: 16.sp, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
+                SizedBox(height: 12.h),
+                _signOutPill(context),
               ],
             ),
           ),
@@ -124,32 +116,50 @@ class ProfileScreen extends GetView<ProfileController> {
     );
   }
 
-  /// Profile card: photo, name, "My profile" (opens account information)
+  /// Client Sign out: very light full-width pill (42 high), accent text 15 w500
+  Widget _signOutPill(BuildContext context) {
+    final colors = AppColorScheme.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTap: () => _showLogoutDialog(context),
+        child: Container(
+          height: 42.h,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: dark ? const Color(0xFF14191C) : const Color(0x8CEAF3F9),
+            borderRadius: BorderRadius.circular(21.r),
+            border: dark ? Border.all(color: const Color(0x0DFFFFFF)) : null,
+          ),
+          child: Text(
+            'Sign out',
+            style: TextStyle(color: colors.accentText, fontSize: 15.sp, fontWeight: FontWeight.w500),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Profile card: photo (48), name, "My profile" (opens account information), QR button
   Widget _buildHeader(BuildContext context) {
     final colors = AppColorScheme.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Obx(() {
       final user = controller.userProfile.value;
       final name = user?.fullName;
       return GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => Get.toNamed(AppRoutes.accountInformation),
         child: Container(
-          padding: EdgeInsets.all(16.w),
-          decoration: BoxDecoration(
-            color: colors.cardBackground,
-            borderRadius: BorderRadius.circular(21.r),
-            border: Border.all(color: colors.cardBorder),
-            boxShadow: isDark
-                ? null
-                : const [BoxShadow(color: Color(0x0D0D4769), blurRadius: 18, offset: Offset(0, 5))],
-          ),
+          padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 16.h),
+          decoration: vaGlass(context, radius: 20.r),
           child: Row(
             children: [
               Container(
-                width: 58.w,
-                height: 58.w,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: colors.chip),
+                width: 48.r,
+                height: 48.r,
+                decoration: vaIconTile(context),
                 clipBehavior: Clip.antiAlias,
                 child: user?.avatar != null && user!.avatar!.isNotEmpty
                     ? AppNetworkImage(url: ProfileController.resolveAvatarUrl(user.avatar), fit: BoxFit.cover, fallback: _buildDefaultAvatar(context))
@@ -164,14 +174,26 @@ class ProfileScreen extends GetView<ProfileController> {
                       name != null && name.isNotEmpty ? name : 'Hi, there',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: colors.textPrimary, fontSize: 19.sp, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        color: colors.textPrimary,
+                        fontSize: 17.sp,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.2,
+                      ),
                     ),
-                    SizedBox(height: 2.h),
+                    SizedBox(height: 3.h),
                     Text('My profile', style: TextStyle(color: colors.textSecondary, fontSize: 14.sp)),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: colors.textSecondary, size: 24.r),
+              SizedBox(width: 8.w),
+              // VA1: client QR button; opens the app's existing QR scanner
+              VaRoundButton(
+                icon: LucideIcons.qrCode,
+                label: 'Scan a QR code',
+                glass: false,
+                onTap: () => QrScannerModal.show(context),
+              ),
             ],
           ),
         ),
@@ -181,7 +203,7 @@ class ProfileScreen extends GetView<ProfileController> {
 
   Widget _buildDefaultAvatar(BuildContext context) {
     final colors = AppColorScheme.of(context);
-    return Icon(Icons.person, color: colors.accentText, size: 30.w);
+    return Icon(LucideIcons.user, color: colors.accentText, size: 24.r);
   }
 
   void _showLogoutDialog(BuildContext context) {

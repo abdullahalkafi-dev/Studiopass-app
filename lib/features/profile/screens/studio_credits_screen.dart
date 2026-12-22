@@ -1,11 +1,17 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:studiopass/core/config/app_features.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/core/theme/app_theme.dart';
 import 'package:studiopass/core/widgets/va_background.dart';
 import 'package:studiopass/features/chat/controllers/chat_controller.dart';
+import '../widgets/va_rows.dart';
 
 /// VA1 (D7): one place for money. Balance, Buy credits (only when payments are on),
 /// payment / credit history and statements. Opened from Home "My Wallet", the chat's
@@ -29,157 +35,49 @@ class _StudioCreditsScreenState extends State<StudioCreditsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColorScheme.of(context);
     final historyLabel = AppFeatures.paymentsEnabled ? 'Payment history' : 'Credit history';
 
-    return Scaffold(
-      body: VaBackground(
-        child: SafeArea(
-          child: RefreshIndicator(
-            onRefresh: () => _chat.fetchCreditBalance(),
-            color: AppColors.primary,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 32.h),
-              children: [
-                // Header: back, title, history shortcut
-                Row(
-                  children: [
-                    _round(context, Icons.arrow_back_rounded, () => Get.back(), 'Back'),
-                    SizedBox(width: 12.w),
-                    Expanded(
-                      child: Text(
-                        'Studio Credits',
-                        style: TextStyle(
-                          color: colors.textPrimary,
-                          fontSize: 22.sp,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    _round(context, Icons.history_rounded, () => Get.toNamed(AppRoutes.paymentHistory), historyLabel),
-                  ],
-                ),
-                SizedBox(height: 16.h),
-                _balanceCard(),
-                if (AppFeatures.paymentsEnabled) ...[
-                  SizedBox(height: 16.h),
-                  _buyButton(),
-                ],
-                SizedBox(height: 24.h),
-                Text(
-                  'Activity',
-                  style: TextStyle(color: colors.textPrimary, fontSize: 19.sp, fontWeight: FontWeight.w700),
-                ),
-                SizedBox(height: 10.h),
-                _linkCard(
-                  context,
-                  icon: Icons.receipt_long_outlined,
-                  title: historyLabel,
-                  subtitle: AppFeatures.paymentsEnabled ? 'Your credit purchases' : 'Credits added to your wallet',
-                  onTap: () => Get.toNamed(AppRoutes.paymentHistory),
-                ),
-                SizedBox(height: 10.h),
-                _linkCard(
-                  context,
-                  icon: Icons.request_quote_outlined,
-                  title: 'Statements',
-                  subtitle: 'How your credits were used',
-                  onTap: () => Get.toNamed(AppRoutes.statements),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Dark blue card with the client's pink-orange glow and the balance
-  Widget _balanceCard() {
-    return Container(
-      height: 168.h,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26.r),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0B1E4F), Color(0xFF1B3A9A)],
-        ),
-        boxShadow: const [BoxShadow(color: Color(0x330D2A69), blurRadius: 24, offset: Offset(0, 10))],
-      ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: const BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment(0.85, 0.2),
-                  radius: 0.95,
-                  colors: [Color(0xFFFF316C), Color(0x99FF911D), Color(0x00FF911D)],
-                  stops: [0.0, 0.45, 1.0],
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(20.w, 18.h, 20.w, 18.h),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Available balance',
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 15.sp, fontWeight: FontWeight.w500),
-                ),
-                const Spacer(),
-                Obx(() => Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          '${_chat.remainingMessages.value}',
-                          style: TextStyle(color: Colors.white, fontSize: 52.sp, fontWeight: FontWeight.w800, height: 1),
-                        ),
-                        SizedBox(width: 8.w),
-                        Text(
-                          _chat.remainingMessages.value == 1 ? 'credit' : 'credits',
-                          style: TextStyle(color: Colors.white, fontSize: 22.sp, fontWeight: FontWeight.w700),
-                        ),
-                      ],
-                    )),
-                const Spacer(),
-                Text(
-                  'Studio Credits',
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12.5.sp),
-                ),
-              ],
-            ),
+    return VaScaffold(
+      appBar: vaInnerAppBar(
+        context,
+        title: 'Studio Credits',
+        actions: [
+          VaRoundButton(
+            icon: LucideIcons.history,
+            label: historyLabel,
+            onTap: () => Get.toNamed(AppRoutes.paymentHistory),
           ),
         ],
       ),
-    );
-  }
-
-  /// Pink-orange call to action (client style); opens the existing Buy Credits screen
-  Widget _buyButton() {
-    return GestureDetector(
-      onTap: () => Get.toNamed(AppRoutes.subscriptions),
-      child: Container(
-        height: 54.h,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          gradient: AppColors.ctaGradient,
-          borderRadius: BorderRadius.circular(27.r),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+      body: RefreshIndicator(
+        onRefresh: () => _chat.fetchCreditBalance(),
+        color: AppColors.primary,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(19.w, 10.h, 19.w, 32.h),
           children: [
-            Icon(Icons.add_rounded, color: Colors.white, size: 22.sp),
-            SizedBox(width: 6.w),
-            Text(
-              'Buy credits',
-              style: TextStyle(color: Colors.white, fontSize: 16.sp, fontWeight: FontWeight.w700),
+            _balanceCard(),
+            if (AppFeatures.paymentsEnabled) ...[
+              SizedBox(height: 14.h),
+              _buyButton(),
+            ],
+            SizedBox(height: 22.h),
+            const VaSectionTitle('Activity', marker: false),
+            SizedBox(height: 12.h),
+            vaLinkCard(
+              context,
+              icon: LucideIcons.wallet,
+              title: historyLabel,
+              subtitle: AppFeatures.paymentsEnabled ? 'Your credit purchases' : 'Credits added to your wallet',
+              onTap: () => Get.toNamed(AppRoutes.paymentHistory),
+            ),
+            SizedBox(height: 8.h),
+            vaLinkCard(
+              context,
+              icon: LucideIcons.receipt,
+              title: 'Statements',
+              subtitle: 'How your credits were used',
+              onTap: () => Get.toNamed(AppRoutes.statements),
             ),
           ],
         ),
@@ -187,86 +85,224 @@ class _StudioCreditsScreenState extends State<StudioCreditsScreen> {
     );
   }
 
-  Widget _round(BuildContext context, IconData icon, VoidCallback onTap, String label) {
-    final colors = AppColorScheme.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 42.r,
-        height: 42.r,
-        decoration: vaGlass(context, circle: true),
-        child: Icon(icon, color: colors.textPrimary, size: 22.r, semanticLabel: label),
+  /// Client `bal15` balance card: navy -> royal blue -> purple, pink glow on the right,
+  /// orange glow in the bottom-right corner and the concentric ring lines.
+  Widget _balanceCard() {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24.r),
+        boxShadow: const [BoxShadow(color: Color(0x2617377A), blurRadius: 20, offset: Offset(0, 9))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24.r),
+        child: CustomPaint(
+          painter: VaBalancePainter(unit: 1.w),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 19.w, vertical: 17.h),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Available balance',
+                  style: TextStyle(color: Colors.white, fontSize: 14.sp, fontWeight: FontWeight.w500),
+                ),
+                SizedBox(height: 5.h),
+                Obx(() => Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              '${_chat.remainingMessages.value}',
+                              style: TextStyle(
+                                fontFamily: AppFonts.display,
+                                color: Colors.white,
+                                fontSize: 46.sp,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -1.4,
+                                height: 1.2,
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: 10.w),
+                        Text(
+                          _chat.remainingMessages.value == 1 ? 'credit' : 'credits',
+                          style: TextStyle(
+                            fontFamily: AppFonts.display,
+                            color: Colors.white,
+                            fontSize: 19.sp,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    )),
+                SizedBox(height: 11.h),
+                // Glass chip; the app charges 1 Studio Credit for each message sent
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+                  decoration: BoxDecoration(
+                    color: const Color(0x20FFFFFF),
+                    borderRadius: BorderRadius.circular(24.r),
+                    border: Border.all(color: const Color(0x40FFFFFF)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons.messageCircle, color: Colors.white, size: 15.r),
+                      SizedBox(width: 6.w),
+                      Text(
+                        '1 credit per message',
+                        style: TextStyle(color: Colors.white, fontSize: 12.5.sp, fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Client main "full" button: dark magenta gradient pill, white 16 w500 text,
+  /// soft red shadow and the small orange underline. Opens the existing Buy Credits screen.
+  Widget _buyButton() {
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTap: () => Get.toNamed(AppRoutes.subscriptions),
+        child: Container(
+          height: 50.h,
+          decoration: BoxDecoration(
+            gradient: AppColors.ctaGradient,
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: const [BoxShadow(color: Color(0x23EE3753), blurRadius: 16, offset: Offset(0, 6))],
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Text(
+                'Buy credits',
+                style: TextStyle(color: Colors.white, fontSize: 16.sp, fontWeight: FontWeight.w500),
+              ),
+              Positioned(
+                bottom: 6.h,
+                child: Container(
+                  width: 36.w,
+                  height: 3.h,
+                  decoration: BoxDecoration(
+                    gradient: AppColors.fireGradient,
+                    borderRadius: BorderRadius.circular(3.r),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-/// VA1 list row card: round tinted icon, title (and optional subtitle), chevron.
-/// Shared by More and Studio Credits.
-Widget vaLinkCard(
-  BuildContext context, {
-  required IconData icon,
-  required String title,
-  String? subtitle,
-  required VoidCallback onTap,
-  Color? titleColor,
-}) =>
-    _linkCard(context, icon: icon, title: title, subtitle: subtitle, onTap: onTap, titleColor: titleColor);
+/// Paints the client's `.bal15` background in CSS order (bottom to top):
+/// linear-gradient(115deg, #09193B, #1743AE 70%, #843AE3),
+/// radial circle at 87% 50% (#FF3280 10% -> transparent 53%),
+/// radial ellipse at 100% 95% (#FF952D 3% -> transparent 38%),
+/// then the `:after` ring pattern: repeating ellipses every 8 px with a soft #FFFFFF50 line,
+/// on a box from 51% to 103 px past the right edge (40 px above, 30 px below),
+/// rotated 32deg and squeezed to 72% width.
+class VaBalancePainter extends CustomPainter {
+  /// Size of one client CSS px on this screen (1.w)
+  final double unit;
 
-Widget _linkCard(
-  BuildContext context, {
-  required IconData icon,
-  required String title,
-  String? subtitle,
-  required VoidCallback onTap,
-  Color? titleColor,
-}) {
-  final colors = AppColorScheme.of(context);
-  final isDark = Theme.of(context).brightness == Brightness.dark;
-  return GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: onTap,
-    child: Container(
-      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 13.h),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(19.r),
-        border: Border.all(color: colors.cardBorder),
-        boxShadow: isDark
-            ? null
-            : const [BoxShadow(color: Color(0x0D0D4769), blurRadius: 18, offset: Offset(0, 5))],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40.r,
-            height: 40.r,
-            decoration: BoxDecoration(color: colors.chip, shape: BoxShape.circle),
-            child: Icon(icon, color: colors.accentText, size: 21.r),
-          ),
-          SizedBox(width: 14.w),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: titleColor ?? colors.textPrimary,
-                    fontSize: 16.5.sp,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  SizedBox(height: 2.h),
-                  Text(subtitle, style: TextStyle(color: colors.textSecondary, fontSize: 13.sp)),
-                ],
-              ],
-            ),
-          ),
-          Icon(Icons.chevron_right_rounded, color: colors.textSecondary, size: 24.r),
-        ],
-      ),
-    ),
-  );
+  const VaBalancePainter({required this.unit});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final rect = Offset.zero & size;
+
+    // 1) linear-gradient(115deg ...): CSS angle measured clockwise from "up"
+    const angle = 115 * math.pi / 180;
+    final dir = Offset(math.sin(angle), -math.cos(angle));
+    final half = (w * math.sin(angle).abs() + h * math.cos(angle).abs()) / 2;
+    final c = rect.center;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          c - dir * half,
+          c + dir * half,
+          const [Color(0xFF09193B), Color(0xFF1743AE), Color(0xFF843AE3)],
+          const [0, 0.7, 1],
+        ),
+    );
+
+    // 2) pink circle at 87% 50%, farthest-corner radius
+    final pinkC = Offset(w * 0.87, h * 0.5);
+    final pinkR = math.sqrt(math.pow(w * 0.87, 2) + math.pow(h * 0.5, 2));
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          pinkC,
+          pinkR,
+          const [Color(0xFFFF3280), Color(0xFFFF3280), Color(0x00FF3280)],
+          const [0, 0.10, 0.53],
+        ),
+    );
+
+    // 3) orange ellipse at 100% 95%, farthest-corner: radii sqrt2 * (w, 0.95h)
+    final orangeC = Offset(w, h * 0.95);
+    final rx = math.sqrt2 * w;
+    final ry = math.sqrt2 * h * 0.95;
+    canvas.save();
+    canvas.translate(orangeC.dx, orangeC.dy);
+    canvas.scale(1, ry / rx);
+    canvas.drawRect(
+      Rect.fromCircle(center: Offset.zero, radius: rx),
+      Paint()
+        ..shader = ui.Gradient.radial(
+          Offset.zero,
+          rx,
+          const [Color(0xFFFF952D), Color(0xFFFF952D), Color(0x00FF952D)],
+          const [0, 0.03, 0.38],
+        ),
+    );
+    canvas.restore();
+
+    // 4) ring lines (the :after box)
+    final left = w * 0.51;
+    final right = w + 103 * unit;
+    final top = -40 * unit;
+    final bottom = h + 30 * unit;
+    final boxW = right - left;
+    final boxH = bottom - top;
+    final center = Offset((left + right) / 2, (top + bottom) / 2);
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(32 * math.pi / 180);
+    canvas.scale(0.72, 1);
+    canvas.clipRect(Rect.fromCenter(center: Offset.zero, width: boxW, height: boxH));
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1 * unit
+      ..color = const Color(0x50FFFFFF)
+      ..isAntiAlias = true;
+    final aspect = boxH / boxW; // ellipse keeps the box proportions
+    final maxR = math.sqrt2 * boxW / 2;
+    for (double r = 7 * unit; r <= maxR; r += 8 * unit) {
+      canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: r * 2, height: r * 2 * aspect), line);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant VaBalancePainter oldDelegate) => oldDelegate.unit != unit;
 }
