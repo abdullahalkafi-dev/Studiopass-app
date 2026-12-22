@@ -24,6 +24,7 @@ import 'package:studiopass/features/channel_poll/screens/channel_poll_list_scree
 import 'package:studiopass/features/channel_poll/screens/category_detail_screen.dart';
 import 'package:studiopass/features/channel_poll/screens/poll_result_screen.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
+import 'package:studiopass/features/station/widgets/station_schedule_section.dart';
 
 /// VA1 station profile (client `main.station`): full-bleed cover, logo ring overlapping it,
 /// name + heart counter, dark "on air" card, gradient Message button, then our own sections
@@ -293,6 +294,14 @@ class StationDetailScreen extends StatelessWidget {
                                   );
                                 }),
 
+                              // ─── Weekly schedule, radio/TV only ───
+                              if (!isChannel)
+                                StationScheduleSection(
+                                  key: ValueKey('schedule-${station.id}'),
+                                  stationId: station.id,
+                                  title: _sectionTitle(colors, 'Schedule'),
+                                ),
+
                               // ─── About Us Section (conditional) ───
                               if (station.description != null && station.description!.isNotEmpty) ...[
                                 _sectionTitle(colors, 'About'),
@@ -311,6 +320,36 @@ class StationDetailScreen extends StatelessWidget {
                                   ),
                                 ),
                                 SizedBox(height: 24.h),
+                              ],
+
+                              // ─── Website and social links ───
+                              if (station.hasLinks) ...[
+                                _sectionTitle(colors, 'Links'),
+                                SizedBox(height: 12.h),
+                                for (final link in <(IconData, String, String?)>[
+                                  (LucideIcons.globe, 'Website', station.website),
+                                  (LucideIcons.thumbsUp, 'Facebook', station.facebookUrl),
+                                  (LucideIcons.camera, 'Instagram', station.instagramUrl),
+                                ])
+                                  if (link.$3 != null && link.$3!.isNotEmpty)
+                                    Padding(
+                                      padding: EdgeInsets.only(bottom: 10.h),
+                                      child: _glassRow(
+                                        context: context,
+                                        colors: colors,
+                                        icon: link.$1,
+                                        title: link.$2,
+                                        subtitle: link.$3!.replaceFirst(RegExp(r'^https?://(www\.)?'), ''),
+                                        onTap: () {
+                                          Clipboard.setData(ClipboardData(text: link.$3!));
+                                          Get.snackbar('Link copied', link.$3!,
+                                              snackPosition: SnackPosition.BOTTOM,
+                                              duration: const Duration(seconds: 2),
+                                              margin: EdgeInsets.all(12.w));
+                                        },
+                                      ),
+                                    ),
+                                SizedBox(height: 14.h),
                               ],
                               SizedBox(height: MediaQuery.of(context).padding.bottom),
                             ],

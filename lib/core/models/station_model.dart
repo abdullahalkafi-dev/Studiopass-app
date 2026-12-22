@@ -16,6 +16,13 @@ class StationModel {
   final bool hasActiveChallenge;
   final int activeChallengeCount;
   final bool isActive;
+  final String? website;
+  final String? facebookUrl;
+  final String? instagramUrl;
+
+  /// True when the station has at least one public link to show
+  bool get hasLinks =>
+      [website, facebookUrl, instagramUrl].any((l) => l != null && l.trim().isNotEmpty);
 
   StationModel({
     required this.id,
@@ -35,6 +42,9 @@ class StationModel {
     this.hasActiveChallenge = false,
     this.activeChallengeCount = 0,
     this.isActive = false,
+    this.website,
+    this.facebookUrl,
+    this.instagramUrl,
   });
 
   StationModel copyWith({
@@ -74,6 +84,9 @@ class StationModel {
       hasActiveChallenge: hasActiveChallenge ?? this.hasActiveChallenge,
       activeChallengeCount: activeChallengeCount ?? this.activeChallengeCount,
       isActive: isActive ?? this.isActive,
+      website: website,
+      facebookUrl: facebookUrl,
+      instagramUrl: instagramUrl,
     );
   }
 
@@ -96,6 +109,9 @@ class StationModel {
       isFollowing: json['isFollowing'] ?? false,
       hasActiveChallenge: json['hasActiveChallenge'] ?? false,
       activeChallengeCount: json['activeChallengeCount'] ?? 0,
+      website: json['website'] is String ? json['website'] : null,
+      facebookUrl: json['socialLinks'] is Map ? json['socialLinks']['facebook'] as String? : null,
+      instagramUrl: json['socialLinks'] is Map ? json['socialLinks']['instagram'] as String? : null,
     );
   }
 }
