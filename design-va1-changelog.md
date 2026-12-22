@@ -118,3 +118,19 @@ Client reference screens are kept locally (not in git): `dev/client/va1-design-f
 - **Why:** Client chat design.
 - **Undo:** revert this commit.
 
+## Phase 3: test run (2026-12-22 13:43 BST)
+Debug APK on the Android emulator (Pixel 7, Android 14) against the **local** backend and database with demo data; production was never contacted. The app `.env` was pointed at the local server for the run and restored afterwards.
+- **Demo data added to the local database for this run:** 4 calls for listener Aisha (+256 771001000), split 2 connected and 2 not answered, and 1 text status on Beat FM. One test message, "VA1 design test message", was sent to Beat FM from the app.
+- **Checked and working:**
+  - Login: onboarding, phone with country picker, OTP. Light colours.
+  - Home: tabs, the station row, the status ring on the logo, and the three taps (logo opens the status, name opens station details, row opens the chat). Follow and unfollow with the count under the heart.
+  - Search results use the new row.
+  - Chats list, with tabs and card rows.
+  - Chat: sending a message works and the balance drops 498 → 497. The balance chip opens Studio Credits.
+  - Status: the Latest tiles and the rows. Opening a status turns its ring grey.
+  - Calls: All 4 / Connected 2 / No answer 2, with the count on the tab.
+  - More: profile card, entries and Sign out pill. Studio Credits opens with its balance, Buy, history and Statements, and the Statements link opens.
+  - Settings: the dark mode switch. Home, Chats, More and Chat were each checked in both light and dark.
+- **Theme-only so far** (new colours through the shared theme, layout unchanged): onboarding/login/OTP/profile completion (D2), station details, search page header and filter chips, account information, preferences, support chat, about, my challenges, polls/challenges screens, payment history, statements, buy credits, call screens.
+- **Known gaps / next candidates:** no Inter font, so the app still uses the system font. Adding Inter means bundling the font files, which is a small size cost. The page background only starts below the status bar. Station details and search are not yet in the new card style.
+
