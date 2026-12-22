@@ -1,8 +1,11 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:studiopass/core/utils/app_time.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:video_player/video_player.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
@@ -34,6 +37,10 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
   VideoPlayerController? _videoController;
 
   bool _isPausedByLongPress = false;
+  bool _isPausedByUser = false;
+
+  /// Held down or paused with the header button.
+  bool get _isPaused => _isPausedByLongPress || _isPausedByUser;
   String? _currentLoadedStatusId;
 
   @override
@@ -109,7 +116,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
       _animController?.stop();
       _videoController?.pause();
-    } else if (state == AppLifecycleState.resumed && !_isPausedByLongPress) {
+    } else if (state == AppLifecycleState.resumed && !_isPaused) {
       _animController?.forward();
       _videoController?.play();
     }
@@ -170,10 +177,11 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
       arguments: targetStation,
     )?.then((_) {
       if (mounted) {
+        if (_isPaused) return;
         if (_videoController != null && _videoController!.value.isInitialized) {
           _videoController!.play();
         }
-        if (_animController != null && !_isPausedByLongPress) {
+        if (_animController != null) {
           _animController!.forward();
         }
       }
@@ -196,6 +204,8 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     if (status == null) return;
 
     _currentLoadedStatusId = status.id;
+    // Each new update starts playing, like the client viewer.
+    _isPausedByUser = false;
     _animController?.stop();
     _animController?.reset();
 
@@ -230,7 +240,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
           // Buffer sync
           if (val.isBuffering && _animController != null && _animController!.isAnimating) {
             _animController!.stop();
-          } else if (!val.isBuffering && _animController != null && !_animController!.isAnimating && !_isPausedByLongPress) {
+          } else if (!val.isBuffering && _animController != null && !_animController!.isAnimating && !_isPaused) {
             _animController!.forward();
           }
 
@@ -337,6 +347,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
           },
           onLongPressEnd: (_) {
             _isPausedByLongPress = false;
+            if (_isPausedByUser) return;
             _animController?.forward();
             _videoController?.play();
           },
@@ -437,7 +448,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
           child: _buildHeader(station, status),
         ),
 
-        // Bottom Controls: Views Count (Left) + Likes Button & Mute (Right)
+        // Bottom Controls: Views Count (Left) + Likes Button (Right)
         Positioned(
           bottom: MediaQuery.of(context).padding.bottom + 20.h,
           left: 16.w,
@@ -448,29 +459,8 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
               // View count
               _buildViewCount(status),
 
-              // Actions: Mute (if video) + Like heart
               Row(
                 children: [
-                  if (status.isVideo && _videoController != null) ...[
-                    GestureDetector(
-                      onTap: _toggleMute,
-                      child: Container(
-                        padding: EdgeInsets.all(8.w),
-                        decoration: BoxDecoration(
-                          color: Colors.black45,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white24, width: 1.w),
-                        ),
-                        child: Icon(
-                          controller.isMuted.value ? Icons.volume_off : Icons.volume_up,
-                          size: 20.w,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    SizedBox(width: 12.w),
-                  ],
-
                   // Heart like button
                   _buildLikeButton(status),
                 ],
@@ -753,12 +743,13 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
       children: [
         GestureDetector(
           onTap: () => Get.back(),
+          behavior: HitTestBehavior.opaque,
           child: Container(
             padding: EdgeInsets.all(4.w),
             child: Icon(
-              Icons.arrow_back,
+              LucideIcons.x,
               color: Colors.white,
-              size: 24.w,
+              size: 26.w,
             ),
           ),
         ),
@@ -828,7 +819,59 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
             ),
           ),
         ),
+        if (status.isVideo && _videoController != null) ...[
+          SizedBox(width: 8.w),
+          _roundHeaderButton(
+            icon: controller.isMuted.value ? LucideIcons.volumeX : LucideIcons.volume2,
+            label: controller.isMuted.value ? 'Unmute' : 'Mute',
+            onTap: _toggleMute,
+          ),
+        ],
+        SizedBox(width: 8.w),
+        _roundHeaderButton(
+          icon: _isPausedByUser ? LucideIcons.play : LucideIcons.pause,
+          label: _isPausedByUser ? 'Play' : 'Pause',
+          onTap: _togglePause,
+        ),
       ],
+    );
+  }
+
+  void _togglePause() {
+    setState(() => _isPausedByUser = !_isPausedByUser);
+    if (_isPausedByUser) {
+      _animController?.stop();
+      _videoController?.pause();
+    } else if (!_isPausedByLongPress) {
+      _animController?.forward();
+      _videoController?.play();
+    }
+  }
+
+  /// Client `.dark .round`: frosted white circle.
+  Widget _roundHeaderButton({required IconData icon, required String label, required VoidCallback onTap}) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        child: ClipOval(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+            child: Container(
+              width: 40.w,
+              height: 40.w,
+              alignment: Alignment.center,
+              color: Colors.white.withValues(alpha: 0.14),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                child: Icon(icon, key: ValueKey(icon), color: Colors.white, size: 19.w),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
