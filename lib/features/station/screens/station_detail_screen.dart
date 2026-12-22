@@ -855,11 +855,15 @@ class StationDetailScreen extends StatelessWidget {
     );
   }
 
+  /// D4: the station page shows the full follower number, e.g. 12,480
   String _formatCount(int count) {
-    if (count >= 1000) {
-      return '${(count / 1000).toStringAsFixed(1)}k';
+    final digits = count.toString();
+    final out = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
+      out.write(digits[i]);
     }
-    return count.toString();
+    return out.toString();
   }
 
   // ─── Channel Type Sections ───────────────────────────────────────────────

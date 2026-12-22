@@ -25,4 +25,14 @@ Client reference screens are kept locally (not in git): `dev/client/va1-design-f
 
 
 ## Phase 2: screens
-_No entries yet._
+### 2.1 Station row: one message action, name and logo taps, compact count (2026-12-22 13:23 BST)
+- **What:** Rebuilt the shared station row used on Home (Radios, TVs, Channels, Followed) and in Search, following his row card: radius 19, thin blue-grey border, soft shadow, 56 px logo, bold 16 px name with a verified tick, and under it a blue level icon with the show name when live, or "Off air". The "Message" and "Details" buttons are gone. On the right are the heart, with the follower count under it in small grey text (1.3K, 12K, 2.4M), and his light-blue chat tile.
+  - Taps: row = open chat (channels open Vote / Challenges as before). Name = station details. Logo = the station's status when it has one, otherwise details. Heart = follow.
+  - A status shows as a ring around the logo: orange-pink if not yet seen, grey if seen. The ring comes from the Status tab's existing feed, which Home now loads 2 seconds after opening.
+  - The station details page shows the full follower number (12,480) instead of "12.5k".
+  - The chat header already opened station details, so no change was needed there.
+- **Files:** `lib/core/widgets/broadcast_item_card.dart`, `lib/core/utils/station_status_link.dart` (new), `lib/features/home/screens/home_screen.dart`, `lib/features/station/screens/station_detail_screen.dart`.
+- **Why:** Decisions D4 and D5. The client asked for one clear message action, and the chat tile in his design is that action. The tile does the same thing as tapping the row, so it is not a second "Message" button and needs no logic.
+  - Only one request was added: the existing status feed is fetched earlier, a single call after a 2-second delay. The rest is layout and taps.
+- **Undo:** revert this commit. To drop only the chat tile, delete the last `GestureDetector` in the row.
+
