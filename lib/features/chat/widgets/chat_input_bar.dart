@@ -10,6 +10,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:studiopass/core/widgets/va_background.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/theme/chat_style.dart';
 import 'package:studiopass/features/chat/widgets/voice_note_player.dart';
@@ -472,7 +474,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
       ),
       builder: (context) {
         // Round coloured buttons with a label, like the attach sheet people know from WhatsApp
-        Widget option(IconData icon, String label, Color color, VoidCallback onTap) {
+        Widget option(IconData icon, String label, VoidCallback onTap) {
           return Semantics(
             button: true,
             label: label,
@@ -487,8 +489,8 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                     Container(
                       width: 58.r,
                       height: 58.r,
-                      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                      child: Icon(icon, color: Colors.white, size: 26.r),
+                      decoration: vaIconTile(context),
+                      child: Icon(icon, color: colors.accentText, size: 25.r),
                     ),
                     SizedBox(height: 8.h),
                     Text(label, style: TextStyle(color: colors.textPrimary, fontSize: 13.sp)),
@@ -517,12 +519,12 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    option(Icons.photo_library_rounded, 'Gallery', const Color(0xFF7C4DFF), () {
+                    option(LucideIcons.image, 'Gallery', () {
                       Get.back();
                       _pickAndPreviewImage(ImageSource.gallery);
                     }),
                     SizedBox(width: 12.w),
-                    option(Icons.camera_alt_rounded, 'Camera', const Color(0xFFE91E63), () {
+                    option(LucideIcons.camera, 'Camera', () {
                       Get.back();
                       _pickAndPreviewImage(ImageSource.camera);
                     }),
@@ -696,12 +698,12 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                                     height: 20.r,
                                     child: const CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: Colors.white,
+                                      color: ChatStyle.onAction,
                                     ),
                                   )
                                 : Icon(
-                                    Icons.send,
-                                    color: Colors.white,
+                                    LucideIcons.send,
+                                    color: ChatStyle.onAction,
                                     size: 20.r,
                                   ),
                           ),
@@ -735,14 +737,14 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     final panelMode = _previewPath != null || (_isRecording && _isLocked);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom > 0 ? 0.0 : MediaQuery.of(context).padding.bottom;
 
+    // VA1: the composer is the same glass bar as the header (client footer)
     return Container(
       padding: panelMode
           ? EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 14.h + bottomInset)
-          : EdgeInsets.fromLTRB(6.w, 4.h, 8.w, 8.h + bottomInset),
-      decoration: BoxDecoration(
-        color: panelMode ? style.panel : colors.background,
-        border: panelMode ? Border(top: BorderSide(color: style.pillBorder)) : null,
-      ),
+          : EdgeInsets.fromLTRB(13.w, 6.h, 9.w, 6.h + bottomInset),
+      decoration: panelMode
+          ? BoxDecoration(color: style.panel, border: Border(top: BorderSide(color: style.barEdge)))
+          : style.barDecoration(top: true),
       // Preview / locked hands-free panels replace the composer entirely.
       // Unlocked recording keeps the SAME Stack so the long-press
       // GestureDetector on the mic never unmounts mid-gesture.
@@ -767,9 +769,9 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
           // Left: normal input OR recording HUD (never owns the mic gesture). It is the only child that is not
           // positioned, so it sizes the stack: a long, multi-line message makes the composer taller.
           Padding(
-            padding: EdgeInsets.only(right: 56.w),
+            padding: EdgeInsets.only(right: 52.r, top: 4.r, bottom: 4.r),
             child: _isRecording
-                ? SizedBox(height: 52.h, child: _buildRecordingHud(colors, cancelProgress))
+                ? SizedBox(height: 44.r, child: _buildRecordingHud(colors, cancelProgress))
                 : _buildInputContent(colors),
           ),
 
@@ -846,8 +848,8 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                     _showHoldHint();
                   },
                   child: Padding(
-                    // Enlarge hit target around the 48px mic
-                    padding: EdgeInsets.all(6.w),
+                    // Enlarge the hit target around the 44 px mic
+                    padding: EdgeInsets.all(4.r),
                     child: _buildMicOrSendButton(colors),
                   ),
                 ),
@@ -951,27 +953,35 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
     }
   }
 
-  /// Left side when idle: + (photo) · message field with the sticker / emoji button inside · camera.
+  /// Left side when idle (client footer): round blue attach button · grey borderless field with the
+  /// sticker / emoji and camera buttons inside it.
   Widget _buildInputContent(dynamic colors) {
     final style = ChatStyle.of(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        _plainIconButton(
-          icon: Icons.add_rounded,
-          size: 28,
-          color: colors.textPrimary,
-          tooltip: 'Send a photo',
-          onTap: () => _pickImage(context),
+        Semantics(
+          button: true,
+          label: 'Send a photo',
+          child: InkResponse(
+            onTap: () => _pickImage(context),
+            radius: 24.r,
+            child: Container(
+              width: 44.r,
+              height: 44.r,
+              decoration: const BoxDecoration(color: ChatStyle.action, shape: BoxShape.circle),
+              child: Icon(LucideIcons.paperclip, size: 21.r, color: ChatStyle.onAction),
+            ),
+          ),
         ),
+        SizedBox(width: 8.w),
         Expanded(
           child: Container(
-            constraints: BoxConstraints(minHeight: 44.h),
-            padding: EdgeInsets.only(left: 14.w, right: 2.w),
+            constraints: BoxConstraints(minHeight: 44.r),
+            padding: EdgeInsets.only(left: 16.w, right: 2.w),
             decoration: BoxDecoration(
               color: style.field,
               borderRadius: BorderRadius.circular(22.r),
-              border: Border.all(color: style.pillBorder),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -979,7 +989,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                 Expanded(
                   child: TextField(
                     controller: controller.messageController,
-                    style: TextStyle(color: colors.textPrimary, fontSize: 15.sp),
+                    style: TextStyle(color: colors.textPrimary, fontSize: 16.sp),
                     textCapitalization: TextCapitalization.sentences,
                     // Grows up to 5 lines, then scrolls. The keyboard's Enter key adds a line; sending is the Send button.
                     keyboardType: TextInputType.multiline,
@@ -988,33 +998,36 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                     maxLines: 5,
                     decoration: InputDecoration(
                       hintText: 'Message',
-                      hintStyle: TextStyle(color: colors.textSecondary, fontSize: 15.sp),
+                      hintStyle: TextStyle(color: style.fieldHint, fontSize: 16.sp),
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
                       isDense: true,
-                      contentPadding: EdgeInsets.symmetric(vertical: 10.h),
+                      contentPadding: EdgeInsets.symmetric(vertical: 11.r),
                     ),
                   ),
                 ),
                 _plainIconButton(
-                  icon: Icons.sticky_note_2_outlined,
-                  size: 22,
-                  color: colors.textSecondary,
+                  icon: LucideIcons.sticker,
+                  size: 21,
+                  color: style.icon,
                   tooltip: 'Emoji and stickers',
                   onTap: () => _showStickerPicker(context, colors),
                 ),
+                // Camera: one tap to a photo (hidden while typing, as in WhatsApp)
+                if (!_hasText)
+                  _plainIconButton(
+                    icon: LucideIcons.camera,
+                    size: 21,
+                    color: style.icon,
+                    tooltip: 'Take a photo',
+                    onTap: () => _pickAndPreviewImage(ImageSource.camera),
+                  ),
               ],
             ),
           ),
         ),
-        // Camera: one tap to a photo (hidden while typing, as in WhatsApp)
-        if (!_hasText)
-          _plainIconButton(
-            icon: Icons.photo_camera_outlined,
-            size: 25,
-            color: colors.textPrimary,
-            tooltip: 'Take a photo',
-            onTap: () => _pickAndPreviewImage(ImageSource.camera),
-          ),
       ],
     );
   }
@@ -1033,7 +1046,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
         onTap: onTap,
         radius: 22.r,
         child: SizedBox(
-          width: 42.r,
+          width: 38.r,
           height: 44.r,
           child: Icon(icon, size: size.r, color: color),
         ),
@@ -1251,7 +1264,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         _roundIconButton(
-          icon: Icons.delete_outline_rounded,
+          icon: LucideIcons.trash2,
           color: colors.textPrimary,
           background: Colors.transparent,
           onTap: onDelete,
@@ -1261,8 +1274,8 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
         ),
         middle,
         _roundIconButton(
-          icon: Icons.send_rounded,
-          color: Colors.white,
+          icon: LucideIcons.send,
+          color: ChatStyle.onAction,
           background: ChatStyle.action,
           onTap: onSend,
           tooltip: 'Send voice note',
@@ -1315,8 +1328,8 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
       final cancelColor = _isCancelling ? Colors.red : ChatStyle.action;
       return AnimatedContainer(
         duration: const Duration(milliseconds: 120),
-        width: 48.w,
-        height: 48.w,
+        width: 44.r,
+        height: 44.r,
         decoration: BoxDecoration(
           color: cancelColor,
           shape: BoxShape.circle,
@@ -1329,9 +1342,9 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
           ],
         ),
         child: Icon(
-          _isCancelling ? Icons.delete_outline : Icons.mic,
-          color: Colors.white,
-          size: 24.r,
+          _isCancelling ? LucideIcons.trash2 : LucideIcons.mic,
+          color: _isCancelling ? Colors.white : ChatStyle.onAction,
+          size: 22.r,
         ),
       );
     }
@@ -1351,8 +1364,8 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
             key: const ValueKey('chat_action_send'),
             onTap: isBusy ? null : () => controller.sendMessage(),
             child: Container(
-              width: 44.w,
-              height: 44.w,
+              width: 44.r,
+              height: 44.r,
               decoration: const BoxDecoration(
                 color: ChatStyle.action,
                 shape: BoxShape.circle,
@@ -1364,10 +1377,10 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
                         height: 18.r,
                         child: const CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: ChatStyle.onAction,
                         ),
                       )
-                    : Icon(Icons.send, color: Colors.white, size: 20.r),
+                    : Icon(LucideIcons.send, color: ChatStyle.onAction, size: 20.r),
               ),
             ),
           ),
@@ -1380,13 +1393,13 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
         label: 'Record a voice note',
         hint: 'Press and hold to record. Slide left to cancel, up to lock.',
         child: Container(
-          width: 48.w,
-          height: 48.w,
+          width: 44.r,
+          height: 44.r,
           decoration: const BoxDecoration(
             color: ChatStyle.action,
             shape: BoxShape.circle,
           ),
-          child: Icon(Icons.mic, color: Colors.white, size: 24.r),
+          child: Icon(LucideIcons.mic, color: ChatStyle.onAction, size: 22.r),
         ),
       );
     });
@@ -1435,7 +1448,7 @@ class _ChatInputBarState extends State<ChatInputBar> with SingleTickerProviderSt
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: ChatStyle.action),
+            style: FilledButton.styleFrom(backgroundColor: ChatStyle.action, foregroundColor: ChatStyle.onAction),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Send'),
           ),

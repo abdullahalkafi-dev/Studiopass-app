@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:studiopass/core/models/message_model.dart';
 import 'package:studiopass/core/services/shared_prefs.dart';
@@ -62,12 +63,13 @@ class ChatBubble extends StatelessWidget {
     return DateTime.now().difference(message.timestamp) <= _editWindow;
   }
 
+  /// Client corners: rounded everywhere except the bottom corner on the sender's side
   BorderRadius _radius(bool mine) {
-    final big = Radius.circular(18.r);
-    final tail = Radius.circular(isFirstInGroup ? 5.r : 18.r);
+    final big = Radius.circular(ChatStyle.bubbleRadius.r);
+    final tail = Radius.circular(ChatStyle.bubbleTail.r);
     return mine
-        ? BorderRadius.only(topLeft: big, topRight: tail, bottomLeft: big, bottomRight: big)
-        : BorderRadius.only(topLeft: tail, topRight: big, bottomLeft: big, bottomRight: big);
+        ? BorderRadius.only(topLeft: big, topRight: big, bottomLeft: big, bottomRight: tail)
+        : BorderRadius.only(topLeft: big, topRight: big, bottomLeft: tail, bottomRight: big);
   }
 
   @override
@@ -91,8 +93,10 @@ class ChatBubble extends StatelessWidget {
         ? Container(
             constraints: BoxConstraints(maxWidth: maxWidth),
             decoration: BoxDecoration(
-              color: mine ? style.sentBubble : style.receivedBubble,
+              gradient: mine ? style.sentGradient : style.receivedGradient,
               borderRadius: _radius(mine),
+              border: Border.all(color: mine ? style.sentBorder : style.receivedBorder),
+              boxShadow: style.bubbleShadow,
             ),
             child: ClipRRect(borderRadius: _radius(mine), child: content),
           )
@@ -104,7 +108,7 @@ class ChatBubble extends StatelessWidget {
       child: Align(
         alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
         child: Padding(
-          padding: EdgeInsets.only(top: isFirstInGroup ? 6.h : 2.h),
+          padding: EdgeInsets.only(top: isFirstInGroup ? 9.h : 4.h),
           child: body,
         ),
       ),
@@ -120,18 +124,18 @@ class ChatBubble extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (message.isEdited) ...[
-          Text('Edited', style: TextStyle(color: c, fontSize: 10.5.sp, fontStyle: FontStyle.italic)),
+          Text('Edited', style: TextStyle(color: c, fontSize: 11.sp, fontStyle: FontStyle.italic)),
           SizedBox(width: 4.w),
         ],
-        Text(_formatTime(message.timestamp), style: TextStyle(color: c, fontSize: 11.sp)),
+        Text(_formatTime(message.timestamp), style: TextStyle(color: c, fontSize: 12.sp)),
         if (mine) ...[
-          SizedBox(width: 3.w),
+          SizedBox(width: 4.w),
           if (message.isFailed)
-            Icon(Icons.error_outline_rounded, size: 15.r, color: ChatStyle.failed)
+            Icon(LucideIcons.circleAlert, size: 14.r, color: ChatStyle.failed)
           else if (message.id.startsWith('temp_'))
-            Icon(Icons.schedule_rounded, size: 13.r, color: c)
+            Icon(LucideIcons.clock, size: 13.r, color: c)
           else
-            Icon(Icons.done_all_rounded, size: 16.r, color: message.isRead ? style.readTick : c),
+            Icon(LucideIcons.checkCheck, size: 15.r, color: message.isRead ? style.readTick : c),
         ],
       ],
     );
@@ -155,7 +159,7 @@ class ChatBubble extends StatelessWidget {
   Widget _deletedContent(BuildContext context, ChatStyle style, bool mine) {
     final c = mine ? style.sentMeta : style.receivedMeta;
     return Padding(
-      padding: EdgeInsets.fromLTRB(10.w, 7.h, 8.w, 6.h),
+      padding: EdgeInsets.fromLTRB(13.w, 9.h, 11.w, 8.h),
       child: Wrap(
         alignment: WrapAlignment.end,
         crossAxisAlignment: WrapCrossAlignment.end,
@@ -164,10 +168,10 @@ class ChatBubble extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.block_rounded, size: 14.r, color: c),
+              Icon(LucideIcons.ban, size: 14.r, color: c),
               SizedBox(width: 5.w),
               Text('This message was deleted',
-                  style: TextStyle(color: c, fontSize: 14.sp, fontStyle: FontStyle.italic)),
+                  style: TextStyle(color: c, fontSize: 15.sp, fontStyle: FontStyle.italic)),
             ],
           ),
           _meta(context, style, mine),
@@ -195,8 +199,13 @@ class ChatBubble extends StatelessWidget {
         SizedBox(height: 2.h),
         Container(
           padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
-          decoration: BoxDecoration(color: style.chip, borderRadius: BorderRadius.circular(10.r)),
-          child: _meta(context, style, mine, color: style.chipText),
+          decoration: BoxDecoration(
+            color: style.chip,
+            borderRadius: BorderRadius.circular(10.r),
+            border: Border.all(color: style.chipBorder),
+            boxShadow: style.bubbleShadow,
+          ),
+          child: _meta(context, style, mine, color: style.receivedMeta),
         ),
         if (message.isFailed) _failedHint(style, onBubble: false),
       ],
@@ -215,7 +224,7 @@ class ChatBubble extends StatelessWidget {
     // Voice note: the player draws the time in its own bottom row
     if (hasAudio) {
       return Padding(
-        padding: EdgeInsets.fromLTRB(6.w, 6.h, 9.w, 5.h),
+        padding: EdgeInsets.fromLTRB(12.w, 11.h, 12.w, 8.h),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           mainAxisSize: MainAxisSize.min,
@@ -240,7 +249,7 @@ class ChatBubble extends StatelessWidget {
     if (mine && hasLocalVoice && (message.isUploading || message.isFailed)) {
       final secs = message.audioDuration != null ? ' (${message.audioDuration}s)' : '';
       return Padding(
-        padding: EdgeInsets.fromLTRB(12.w, 9.h, 9.w, 6.h),
+        padding: EdgeInsets.fromLTRB(13.w, 10.h, 11.w, 8.h),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           mainAxisSize: MainAxisSize.min,
@@ -249,7 +258,7 @@ class ChatBubble extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (message.isFailed)
-                  Icon(Icons.mic_off_rounded, size: 18.r, color: style.sentMeta)
+                  Icon(LucideIcons.micOff, size: 18.r, color: style.sentMeta)
                 else
                   SizedBox(
                     width: 16.r,
@@ -260,7 +269,7 @@ class ChatBubble extends StatelessWidget {
                 Flexible(
                   child: Text(
                     message.isFailed ? 'Voice note not sent$secs. Tap to retry.' : 'Sending voice note$secs…',
-                    style: TextStyle(color: style.sentText, fontSize: 14.sp),
+                    style: TextStyle(color: style.sentText, fontSize: 15.sp),
                   ),
                 ),
               ],
@@ -274,7 +283,7 @@ class ChatBubble extends StatelessWidget {
 
     final children = <Widget>[];
     if (hasImage) {
-      final imageWidth = maxWidth - 6.r; // inside the 3 px frame
+      final imageWidth = maxWidth - 6.r - 2; // inside the 3 px frame and the 1 px border
       children.add(
         Stack(
           children: [
@@ -326,17 +335,17 @@ class ChatBubble extends StatelessWidget {
     if (hasText || !hasImage) {
       children.add(
         Padding(
-          padding: EdgeInsets.fromLTRB(11.w, hasImage ? 4.h : 6.h, 8.w, 6.h),
+          padding: EdgeInsets.fromLTRB(13.w, hasImage ? 6.h : 9.h, 11.w, 8.h),
           // Short text: the time sits on the same line; long text: it drops to the right of the last line
           child: Wrap(
             alignment: WrapAlignment.end,
             crossAxisAlignment: WrapCrossAlignment.end,
-            spacing: 8.w,
+            spacing: 10.w,
             runSpacing: 2.h,
             children: [
               Text(
                 message.text ?? '',
-                style: TextStyle(color: textColor, fontSize: 15.sp, height: 1.33),
+                style: TextStyle(color: textColor, fontSize: 15.sp, height: 1.4),
               ),
               Padding(
                 padding: EdgeInsets.only(bottom: 1.h),
@@ -350,7 +359,7 @@ class ChatBubble extends StatelessWidget {
 
     if (message.isFailed) {
       children.add(Padding(
-        padding: EdgeInsets.only(right: 9.w, bottom: 6.h),
+        padding: EdgeInsets.only(right: 11.w, bottom: 8.h),
         child: _failedHint(style),
       ));
     }

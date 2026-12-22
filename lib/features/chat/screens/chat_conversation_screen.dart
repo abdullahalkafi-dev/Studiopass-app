@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/config/app_features.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:studiopass/core/theme/app_theme.dart';
 import 'package:studiopass/core/theme/chat_style.dart';
 import 'package:studiopass/core/services/show_service.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
@@ -12,7 +14,6 @@ import 'package:studiopass/core/routes/app_routes.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 import 'package:studiopass/features/call/controllers/call_controller.dart';
 import 'package:studiopass/features/call/widgets/call_bar.dart';
-import 'package:studiopass/core/utils/app_contents.dart';
 import '../controllers/chat_controller.dart';
 import '../utils/chat_timeline.dart';
 import '../widgets/call_card.dart';
@@ -74,41 +75,33 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: ChatStyle.of(context).background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const CallBar(),
-            const OfflineBanner(),
-            _buildHeader(context),
-            Expanded(child: _buildMessageList(context)),
-            _buildBalanceChip(context),
-            Obx(() => _isOffAir ? _buildOffAirBar(context) : ChatInputBar()),
-          ],
-        ),
+      // VA1: the bars are glass over the page colour (client main.talk = paper)
+      backgroundColor: dark ? const Color(0xFF090C0E) : Colors.white,
+      body: Column(
+        children: [
+          _buildHeader(context),
+          Expanded(child: _buildMessageList(context)),
+          Obx(() => _isOffAir
+              ? _buildOffAirBar(context)
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [_buildCreditsBar(context), ChatInputBar()],
+                )),
+        ],
       ),
     );
   }
 
-  // ─── Header: back · station pill (name + live status) · call pill ──────────
+  // ─── Header: one flat bar · back · logo · name + "On air · show" · phone ──────
 
   Widget _buildHeader(BuildContext context) {
     final style = ChatStyle.of(context);
     final colors = AppColorScheme.of(context);
-    final pillDecoration = BoxDecoration(
-      color: style.pill,
-      borderRadius: BorderRadius.circular(26.r),
-      border: Border.all(color: style.pillBorder),
-    );
-    final circleDecoration = BoxDecoration(
-      color: style.pill,
-      shape: BoxShape.circle,
-      border: Border.all(color: style.pillBorder),
-    );
 
     // Observed, so the name and logo appear as soon as a notification-opened chat has loaded them
-    return Obx(() {
+    final row = Obx(() {
       final conversation = controller.conversations.firstWhereOrNull(
         (c) => c.stationId == stationId,
       );
@@ -119,119 +112,116 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       final isActive = conversation?.isActive ?? controller.activeStationActive.value;
       final show = ShowService.to;
 
-      return Padding(
-        padding: EdgeInsets.fromLTRB(10.w, 8.h, 10.w, 6.h),
-        child: Row(
-          children: [
-            Semantics(
-              button: true,
-              label: 'Back',
-              child: InkWell(
-                onTap: () => Get.back(),
-                customBorder: const CircleBorder(),
-                child: Container(
-                  width: 44.r,
-                  height: 44.r,
-                  decoration: circleDecoration,
-                  child: Icon(Icons.arrow_back_ios_new_rounded, size: 18.r, color: colors.textPrimary),
-                ),
+      return ConstrainedBox(
+        constraints: BoxConstraints(minHeight: 62.h),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(4.w, 6.h, 8.w, 6.h),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Back',
+                onPressed: () => Get.back(),
+                icon: Icon(LucideIcons.arrowLeft, size: 24.r, color: colors.textPrimary),
               ),
-            ),
-            SizedBox(width: 8.w),
-            Expanded(
-              child: Semantics(
-                button: true,
-                label: 'Station profile',
-                child: InkWell(
-                  onTap: () => _openStationProfile(stationId),
-                  borderRadius: BorderRadius.circular(26.r),
-                  child: Container(
-                    // At least 52, taller when the name or the show line needs two lines
-                    constraints: BoxConstraints(minHeight: 52.r),
-                    padding: EdgeInsets.only(left: 6.w, right: 10.w, top: 6.h, bottom: 6.h),
-                    decoration: pillDecoration,
-                    child: Row(
-                      children: [
-                        AppAvatar(url: stationLogo, radius: 20.r, fallbackIcon: Icons.radio),
-                        SizedBox(width: 10.w),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: stationName.isEmpty
-                                        ? SkeletonShimmer(child: SkeletonBox(width: 120.w, height: 14.h))
-                                        : Text(
-                                            stationName,
-                                            // Large system text: the name may take a second line instead of being cut
-                                            maxLines: MediaQuery.textScalerOf(context).scale(10) > 11.5 ? 2 : 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: colors.textPrimary,
-                                              fontSize: 16.sp,
-                                              fontWeight: FontWeight.w600,
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  label: 'Station profile',
+                  child: InkWell(
+                    onTap: () => _openStationProfile(stationId),
+                    borderRadius: BorderRadius.circular(12.r),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 2.h, horizontal: 2.w),
+                      child: Row(
+                        children: [
+                          AppAvatar(url: stationLogo, radius: 21.r, fallbackIcon: Icons.radio),
+                          SizedBox(width: 10.w),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: stationName.isEmpty
+                                          ? SkeletonShimmer(child: SkeletonBox(width: 120.w, height: 14.h))
+                                          : Text(
+                                              stationName,
+                                              // Large system text: the name may take a second line instead of being cut
+                                              maxLines: MediaQuery.textScalerOf(context).scale(10) > 11.5 ? 2 : 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontFamily: AppFonts.display,
+                                                color: colors.textPrimary,
+                                                fontSize: 17.sp,
+                                                fontWeight: FontWeight.w600,
+                                                letterSpacing: -0.3,
+                                                height: 1.2,
+                                              ),
                                             ),
-                                          ),
-                                  ),
-                                  if (isActive) ...[
-                                    SizedBox(width: 4.w),
-                                    Icon(Icons.verified, color: AppColors.primary, size: 16.r),
+                                    ),
+                                    if (isActive) ...[
+                                      SizedBox(width: 5.w),
+                                      Icon(Icons.verified, color: ChatStyle.verified, size: 16.r),
+                                    ],
                                   ],
-                                ],
-                              ),
-                              SizedBox(height: 2.h),
-                              _statusLine(show, colors),
-                            ],
+                                ),
+                                SizedBox(height: 2.h),
+                                _statusLine(show, colors),
+                              ],
+                            ),
                           ),
-                        ),
-                        // The show check failed: retry from here (the status line says so)
-                        if (show.fetchFailed.value && !show.isActive.value && !show.isChannel.value)
-                          IconButton(
-                            tooltip: 'Check the show again',
-                            onPressed: () => show.refresh(),
-                            icon: Icon(Icons.refresh_rounded, size: 20.r, color: colors.textSecondary),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            if (!show.isChannel.value) ...[
-              SizedBox(width: 8.w),
-              Semantics(
-                button: true,
-                label: show.isActive.value ? 'Call the studio' : 'Calls open during a live show',
-                child: InkWell(
-                  onTap: () => _initiateCall(stationId, stationName, rawLogo, isActive),
-                  customBorder: const CircleBorder(),
-                  child: Container(
-                    width: 52.r,
-                    height: 52.r,
-                    decoration: circleDecoration,
-                    child: Icon(
-                      Icons.call_outlined,
-                      size: 23.r,
-                      color: show.isActive.value
-                          ? colors.textPrimary
-                          : colors.textSecondary.withValues(alpha: 0.45),
-                    ),
+              // The show check failed: retry from here (the status line says so)
+              if (show.fetchFailed.value && !show.isActive.value && !show.isChannel.value)
+                IconButton(
+                  tooltip: 'Check the show again',
+                  onPressed: () => show.refresh(),
+                  icon: Icon(LucideIcons.refreshCw, size: 20.r, color: style.icon),
+                ),
+              if (!show.isChannel.value)
+                IconButton(
+                  tooltip: show.isActive.value ? 'Call the studio' : 'Calls open during a live show',
+                  onPressed: () => _initiateCall(stationId, stationName, rawLogo, isActive),
+                  icon: Icon(
+                    LucideIcons.phone,
+                    size: 24.r,
+                    color: show.isActive.value
+                        ? colors.textPrimary
+                        : colors.textSecondary.withValues(alpha: 0.5),
                   ),
                 ),
-              ),
             ],
-          ],
+          ),
         ),
       );
     });
+
+    return Container(
+      decoration: style.barDecoration(bottom: true),
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CallBar(),
+            const OfflineBanner(),
+            row,
+          ],
+        ),
+      ),
+    );
   }
 
-  /// "● LIVE · Afternoon Groove · 1h 12m left", "Off air · …", or the check's own state
-  Widget _statusLine(ShowService show, dynamic colors) {
-    final base = TextStyle(color: colors.textSecondary, fontSize: 12.5.sp);
+  /// "● On air · Afternoon Groove · 1h 12m left", "Off air · …", or the check's own state (client: 13 px muted)
+  Widget _statusLine(ShowService show, AppColorScheme colors) {
+    final base = TextStyle(color: colors.textSecondary, fontSize: 13.sp, height: 1.25);
     Widget text(String s) => Text(s, maxLines: 2, overflow: TextOverflow.ellipsis, style: base);
 
     if (show.isChannel.value) return text('Channel · message anytime');
@@ -252,14 +242,13 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             child: Padding(
               padding: EdgeInsets.only(right: 5.w),
               child: Container(
-                width: 7.r,
-                height: 7.r,
+                width: 6.r,
+                height: 6.r,
                 decoration: const BoxDecoration(color: ChatStyle.live, shape: BoxShape.circle),
               ),
             ),
           ),
-          TextSpan(text: 'LIVE', style: base.copyWith(color: ChatStyle.liveText, fontWeight: FontWeight.w600)),
-          TextSpan(text: ' · ${show.showName ?? 'Live show'}$left'),
+          TextSpan(text: 'On air · ${show.showName ?? 'Live show'}$left'),
         ],
       ),
       maxLines: 2,
@@ -342,77 +331,81 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     return !show.isChannel.value && show.hasLoaded.value && !show.fetchFailed.value && !show.isActive.value;
   }
 
-  /// Replaces the composer while the station is off air
+  /// Replaces the composer while the station is off air (same bar as the composer)
   Widget _buildOffAirBar(BuildContext context) {
     final style = ChatStyle.of(context);
     final colors = AppColorScheme.of(context);
     return Container(
       width: double.infinity,
-      margin: EdgeInsets.fromLTRB(12.w, 4.h, 12.w, 10.h),
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
-      decoration: BoxDecoration(
-        color: style.field,
-        borderRadius: BorderRadius.circular(26.r),
-        border: Border.all(color: style.pillBorder),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.nightlight_round, size: 20.r, color: colors.textSecondary),
-          SizedBox(width: 12.w),
-          Expanded(
-            child: Text(
-              'Station is off air. You can message again when the next show starts.',
-              style: TextStyle(color: colors.textSecondary, fontSize: 13.5.sp, height: 1.3),
-            ),
+      decoration: style.barDecoration(top: true),
+      child: SafeArea(
+        top: false,
+        child: Container(
+          margin: EdgeInsets.fromLTRB(13.w, 8.h, 13.w, 8.h),
+          padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 13.h),
+          decoration: BoxDecoration(
+            color: style.field,
+            borderRadius: BorderRadius.circular(22.r),
           ),
-        ],
+          child: Row(
+            children: [
+              Icon(LucideIcons.moon, size: 19.r, color: style.icon),
+              SizedBox(width: 12.w),
+              Expanded(
+                child: Text(
+                  'Station is off air. You can message again when the next show starts.',
+                  style: TextStyle(color: colors.textSecondary, fontSize: 13.5.sp, height: 1.3),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  /// Credits left, as a small chip above the composer; tap to open the wallet
-  Widget _buildBalanceChip(BuildContext context) {
+  /// VA1: full-width credits bar above the composer: "49 credits left" ........ "+ Top up".
+  /// Tapping anywhere on it opens the wallet (where the old balance chip went).
+  Widget _buildCreditsBar(BuildContext context) {
     final style = ChatStyle.of(context);
     final colors = AppColorScheme.of(context);
     return Obx(() {
       final balance = controller.remainingMessages.value;
-      return Padding(
-        padding: EdgeInsets.only(top: 2.h, bottom: 2.h),
-        child: Semantics(
-          button: true,
-          label: 'Open wallet. Balance $balance Studio Credits',
+      final empty = balance <= 0;
+      final action = AppFeatures.paymentsEnabled ? '+ Top up' : 'Wallet';
+      return Semantics(
+        button: true,
+        label: 'Open wallet. Balance $balance Studio Credits',
+        child: Material(
+          type: MaterialType.transparency,
           child: InkWell(
             onTap: () => HomeHeader.showWalletSheet(context),
-            borderRadius: BorderRadius.circular(14.r),
-            child: Container(
-              padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 5.h),
-              decoration: BoxDecoration(color: style.chip, borderRadius: BorderRadius.circular(14.r)),
+            child: Ink(
+              decoration: style.barDecoration(top: true, edge: style.creditsLine),
+              padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 9.h),
               child: Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text.rich(
-                    TextSpan(
-                      text: 'Balance: ',
-                      style: TextStyle(color: colors.textSecondary, fontSize: 12.sp),
-                      children: [
-                        TextSpan(
-                          text: '$balance ${balance == 1 ? 'Studio Credit' : 'Studio Credits'}',
-                          style: TextStyle(
-                            color: balance > 0 ? ChatStyle.brand : AppColors.error,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
+                  Expanded(
+                    child: Text(
+                      '$balance ${balance == 1 ? 'credit' : 'credits'} left',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: empty ? AppColors.error : colors.textPrimary,
+                        fontSize: 13.5.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  SizedBox(width: 6.w),
-                  Icon(balance > 0 ? Icons.chevron_right_rounded : Icons.add_circle_outline_rounded,
-                      size: 16.r, color: balance > 0 ? colors.textSecondary : AppColors.error),
-                  if (balance <= 0 && AppFeatures.paymentsEnabled) ...[
-                    SizedBox(width: 3.w),
-                    Text('Top up',
-                        style: TextStyle(color: AppColors.error, fontSize: 12.sp, fontWeight: FontWeight.w600)),
-                  ],
+                  SizedBox(width: 12.w),
+                  Text(
+                    action,
+                    style: TextStyle(
+                      color: empty && AppFeatures.paymentsEnabled ? AppColors.error : style.link,
+                      fontSize: 13.5.sp,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -424,18 +417,28 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
   // ─── Timeline ──────────────────────────────────────────────────────────────
 
+  /// Width in pixels of the wallpaper tile images (both 1100 x 550)
+  static const double _wallpaperPixels = 1100;
+
   Widget _buildMessageList(BuildContext context) {
     final style = ChatStyle.of(context);
     return Stack(
       children: [
-        // Subtle splash-pattern chat wallpaper (low opacity so bubbles stay readable)
+        // VA1: the client's radio doodle tile, repeated at 680 px per tile under a soft veil
         Positioned.fill(
-          child: Opacity(
-            opacity: 0.06,
-            child: Image.asset(
-              AppAssets.bgImage,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          child: RepaintBoundary(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: style.background,
+                image: DecorationImage(
+                  image: AssetImage(style.wallpaper),
+                  repeat: ImageRepeat.repeat,
+                  alignment: Alignment.topCenter,
+                  scale: _wallpaperPixels / ChatStyle.wallpaperTileWidth.w,
+                  colorFilter: ColorFilter.mode(style.wallpaperVeil, BlendMode.srcOver),
+                  onError: (_, _) {},
+                ),
+              ),
             ),
           ),
         ),
@@ -489,7 +492,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                 child: ListView.builder(
                   controller: controller.scrollController,
                   reverse: true,
-                  padding: EdgeInsets.fromLTRB(10.w, 4.h, 10.w, 8.h),
+                  padding: EdgeInsets.fromLTRB(14.w, 6.h, 14.w, 10.h),
                   itemCount: timeline.length + (showOlderRow ? 1 : 0),
                   itemBuilder: (context, index) {
                     if (index == timeline.length) {
@@ -542,17 +545,20 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   button: true,
                   label: 'Scroll to the newest message',
                   child: Material(
-                    color: style.pill,
-                    shape: const CircleBorder(),
-                    elevation: 2,
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => controller.scrollToBottom(animated: true),
-                      child: SizedBox(
-                        width: 42.r,
-                        height: 42.r,
-                        child: Icon(Icons.keyboard_double_arrow_down_rounded,
-                            size: 22.r, color: AppColorScheme.of(context).textPrimary),
+                    color: style.chip,
+                    shape: CircleBorder(side: BorderSide(color: style.chipBorder)),
+                    elevation: 0,
+                    child: Ink(
+                      decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: style.bubbleShadow),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => controller.scrollToBottom(animated: true),
+                        child: SizedBox(
+                          width: 42.r,
+                          height: 42.r,
+                          child: Icon(LucideIcons.chevronsDown,
+                              size: 22.r, color: AppColorScheme.of(context).textPrimary),
+                        ),
                       ),
                     ),
                   ),
@@ -564,7 +570,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   }
 }
 
-/// "──── Today · Afternoon Groove ────": a new day or a new show starts here
+/// "Today · Afternoon Groove": a new day or a new show starts here (client .day chip: white, soft shadow)
 class _SectionLine extends StatelessWidget {
   final TimelineSection item;
   final ChatStyle style;
@@ -572,45 +578,43 @@ class _SectionLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final line = Expanded(child: Container(height: 1, color: style.line));
     return Padding(
-      padding: EdgeInsets.only(top: 14.h, bottom: 6.h),
-      child: Row(
-        children: [
-          line,
-          SizedBox(width: 8.w),
-          // Centred between the two lines; a very long show name is cut, never pushes the lines away
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.72),
-            child: Container(
-              padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
-              decoration: BoxDecoration(color: style.chip, borderRadius: BorderRadius.circular(10.r)),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (item.isLive) ...[
-                    Container(
-                      width: 6.r,
-                      height: 6.r,
-                      decoration: const BoxDecoration(color: ChatStyle.live, shape: BoxShape.circle),
-                    ),
-                    SizedBox(width: 6.w),
-                  ],
-                  Flexible(
-                    child: Text(
-                      item.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: style.chipText, fontSize: 11.5.sp, fontWeight: FontWeight.w500),
-                    ),
+      padding: EdgeInsets.only(top: 12.h, bottom: 6.h),
+      child: Center(
+        // A very long show name is cut, never runs edge to edge
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: 11.w, vertical: 5.h),
+            decoration: BoxDecoration(
+              color: style.chip,
+              borderRadius: BorderRadius.circular(10.r),
+              border: Border.all(color: style.chipBorder),
+              boxShadow: style.bubbleShadow,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (item.isLive) ...[
+                  Container(
+                    width: 6.r,
+                    height: 6.r,
+                    decoration: const BoxDecoration(color: ChatStyle.live, shape: BoxShape.circle),
                   ),
+                  SizedBox(width: 6.w),
                 ],
-              ),
+                Flexible(
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: style.chipText, fontSize: 13.sp, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
             ),
           ),
-          SizedBox(width: 8.w),
-          line,
-        ],
+        ),
       ),
     );
   }

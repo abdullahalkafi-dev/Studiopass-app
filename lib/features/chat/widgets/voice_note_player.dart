@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:studiopass/core/theme/chat_style.dart';
 import 'package:studiopass/core/widgets/app_states.dart';
@@ -217,39 +218,39 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
+          // VA1 (client voice note): round play button · waveform · sender photo (speed while playing)
           Row(
             children: [
-              SizedBox(
-                width: 46.r,
-                height: 46.r,
-                child: showSpeed ? _speedButton(style, mine) : _avatarWithMic(style, mine),
-              ),
-              SizedBox(width: 4.w),
               Semantics(
                 button: true,
                 label: _isPlaying ? 'Pause voice note' : 'Play voice note, ${_formatDuration(_duration)}',
                 child: InkResponse(
                   onTap: _togglePlay,
                   radius: 24.r,
-                  child: SizedBox(
-                    width: 38.r,
-                    height: 44.r,
+                  child: Container(
+                    width: 42.r,
+                    height: 42.r,
+                    decoration: BoxDecoration(
+                      color: mine ? Colors.white.withValues(alpha: 0.18) : style.playButton,
+                      shape: BoxShape.circle,
+                    ),
                     child: Center(
                       child: _isLoading
                           ? SizedBox(
                               width: 18.r,
                               height: 18.r,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: played),
+                              child: CircularProgressIndicator(strokeWidth: 2, color: mine ? Colors.white : ChatStyle.brand),
                             )
                           : Icon(
-                              _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                              color: mine ? Colors.white : (started ? ChatStyle.brand : style.receivedText),
-                              size: 32.r,
+                              _isPlaying ? LucideIcons.pause : LucideIcons.play,
+                              color: mine ? Colors.white : ChatStyle.brand,
+                              size: 20.r,
                             ),
                     ),
                   ),
                 ),
               ),
+              SizedBox(width: 10.w),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, box) {
@@ -289,17 +290,23 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
                   },
                 ),
               ),
+              SizedBox(width: 10.w),
+              SizedBox(
+                width: 46.r,
+                height: 46.r,
+                child: showSpeed ? _speedButton(style, mine) : _avatarWithMic(style, mine),
+              ),
             ],
           ),
           Padding(
-            padding: EdgeInsets.only(left: 88.r),
+            padding: EdgeInsets.only(left: 52.r),
             child: Row(
               children: [
                 Text(
                   started ? _formatDuration(_position) : _formatDuration(_duration),
                   style: TextStyle(
                     color: started && !mine ? ChatStyle.brand : metaColor,
-                    fontSize: 11.5.sp,
+                    fontSize: 12.sp,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -320,13 +327,13 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
       children: [
         AppAvatar(url: widget.avatarUrl, radius: 23.r, fallbackIcon: widget.avatarFallbackIcon),
         Positioned(
-          right: -3.r,
+          left: -3.r,
           bottom: -2.r,
           child: Container(
             width: 19.r,
             height: 19.r,
             decoration: BoxDecoration(color: bubble, shape: BoxShape.circle),
-            child: Icon(Icons.mic_rounded, size: 14.r, color: mine ? style.readTick : ChatStyle.brand),
+            child: Icon(LucideIcons.mic, size: 12.r, color: mine ? style.readTick : ChatStyle.brand),
           ),
         ),
       ],
