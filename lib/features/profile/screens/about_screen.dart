@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:studiopass/core/routes/app_routes.dart';
+import 'package:studiopass/core/theme/app_theme.dart';
+import 'package:studiopass/core/widgets/va_background.dart';
+import '../widgets/va_rows.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
@@ -10,141 +15,98 @@ class AboutScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColorScheme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
-          onPressed: () => Get.back(),
-        ),
-        title: Text(
-          'About us',
-          style: TextStyle(color: colors.textPrimary, fontSize: 18.sp, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-      ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 24.h),
-        child: Column(
-          children: [
-            // About Text Card
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.all(20.w),
-              decoration: BoxDecoration(
-                color: colors.cardBackground,
-                borderRadius: BorderRadius.circular(20.r),
-                border: Border.all(color: colors.border),
-              ),
-              child: Text(
-                _aboutText,
-                style: TextStyle(
-                  color: colors.textPrimary,
-                  fontSize: 14.sp,
-                  height: 1.6,
-                ),
-                textAlign: TextAlign.justify,
-              ),
-            ),
-            SizedBox(height: 16.h),
-            // Platforms + Contact Card
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.all(20.w),
-              decoration: BoxDecoration(
-                color: colors.cardBackground,
-                borderRadius: BorderRadius.circular(20.r),
-                border: Border.all(color: colors.border),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Platforms
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Platforms:',
-                          style: TextStyle(
-                            color: colors.textPrimary,
-                            fontSize: 14.sp,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        SizedBox(height: 12.h),
-                        Wrap(
-                          spacing: 6.w,
-                          runSpacing: 6.h,
-                          children: [
-                            _buildSocialIcon(Icons.close, Colors.white),
-                            _buildSocialIcon(Icons.facebook, const Color(0xFF1877F2)),
-                            _buildSocialIcon(Icons.business, const Color(0xFF0A66C2)),
-                            _buildSocialIcon(Icons.camera_alt, const Color(0xFFE4405F)),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(width: 10.w),
-                  // Customer Care
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Customer care:',
-                          style: TextStyle(
-                            color: colors.textPrimary,
-                            fontSize: 14.sp,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        SizedBox(height: 12.h),
-                        _buildContactRow(context, '+235 8065445798'),
-                        SizedBox(height: 8.h),
-                        _buildContactRow(context, '+235 8065445768'),
-                      ],
-                    ),
-                  ),
+    // VA1: client About page: inner header, Space Grotesk headings on the page,
+    // a glass card for the long text, contacts and a Customer care link row.
+    final paragraphs = _aboutText.trim().split('\n\n');
+    final bodyStyle = TextStyle(color: colors.textSecondary, fontSize: 15.sp, height: 1.55);
+    return VaScaffold(
+      appBar: vaInnerAppBar(context, title: 'About StudioPass'),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(19.w, 8.h, 19.w, 32.h),
+        children: [
+          _heading(context, 'From listener to guest'),
+          SizedBox(height: 8.h),
+          Text(paragraphs.first, style: bodyStyle),
+          SizedBox(height: 16.h),
+          Container(
+            padding: EdgeInsets.fromLTRB(17.w, 17.h, 17.w, 19.h),
+            decoration: vaGlass(context, radius: 20.r),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _heading(context, 'Why StudioPass'),
+                for (final p in paragraphs.skip(1)) ...[
+                  SizedBox(height: 10.h),
+                  Text(p, style: bodyStyle),
                 ],
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+          SizedBox(height: 22.h),
+          Text(
+            'PLATFORMS',
+            style: TextStyle(color: colors.textSecondary, fontSize: 12.sp, fontWeight: FontWeight.w600, letterSpacing: 1.2),
+          ),
+          SizedBox(height: 10.h),
+          Wrap(
+            spacing: 8.w,
+            runSpacing: 8.h,
+            children: [
+              _buildSocialIcon(context, Icons.close),
+              _buildSocialIcon(context, Icons.facebook),
+              _buildSocialIcon(context, Icons.business),
+              _buildSocialIcon(context, Icons.camera_alt_outlined),
+            ],
+          ),
+          SizedBox(height: 22.h),
+          Text(
+            'CUSTOMER CARE',
+            style: TextStyle(color: colors.textSecondary, fontSize: 12.sp, fontWeight: FontWeight.w600, letterSpacing: 1.2),
+          ),
+          SizedBox(height: 4.h),
+          _buildContactRow(context, '+235 8065445798'),
+          SizedBox(height: 8.h),
+          _buildContactRow(context, '+235 8065445768'),
+          SizedBox(height: 8.h),
+          vaLinkCard(
+            context,
+            icon: LucideIcons.headphones,
+            title: 'Customer care',
+            onTap: () => Get.toNamed(AppRoutes.supportChat),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildSocialIcon(IconData icon, Color color) {
-    return Container(
-      width: 28.w,
-      height: 28.w,
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.2),
-        shape: BoxShape.circle,
+  Widget _heading(BuildContext context, String text) {
+    final colors = AppColorScheme.of(context);
+    return Text(
+      text,
+      style: TextStyle(
+        fontFamily: AppFonts.display,
+        color: colors.textPrimary,
+        fontSize: 20.sp,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.4,
       ),
-      child: Icon(icon, color: color, size: 14.w),
+    );
+  }
+
+  Widget _buildSocialIcon(BuildContext context, IconData icon) {
+    final colors = AppColorScheme.of(context);
+    return Container(
+      width: 42.r,
+      height: 42.r,
+      decoration: vaGlass(context, circle: true),
+      child: Icon(icon, color: colors.accentText, size: 19.r),
     );
   }
 
   Widget _buildContactRow(BuildContext context, String phone) {
-    final colors = AppColorScheme.of(context);
-    return Row(
-      children: [
-        Icon(Icons.phone, color: AppColors.primary, size: 14.w),
-        SizedBox(width: 6.w),
-        Expanded(
-          child: Text(
-            phone,
-            style: TextStyle(
-              color: colors.textSecondary,
-              fontSize: 12.sp,
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ],
+    return VaRowCard(
+      leading: const VaRowIcon(LucideIcons.phone),
+      title: phone,
     );
   }
 
