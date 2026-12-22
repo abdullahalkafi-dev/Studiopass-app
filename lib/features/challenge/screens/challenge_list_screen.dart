@@ -290,7 +290,7 @@ class _ChallengeListScreenState extends State<ChallengeListScreen> {
       case 'active':
         return Colors.green;
       case 'scheduled':
-        return Colors.blue;
+        return AppColors.primary;
       case 'completed':
         return Colors.grey;
       case 'cancelled':

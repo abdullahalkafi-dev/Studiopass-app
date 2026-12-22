@@ -264,9 +264,9 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
               margin: EdgeInsets.only(bottom: 16.h),
               padding: EdgeInsets.all(12.w),
               decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.08),
+                color: AppColors.primary.withOpacity(0.08),
                 borderRadius: BorderRadius.circular(12.r),
-                border: Border.all(color: Colors.blue.withOpacity(0.35)),
+                border: Border.all(color: AppColors.primary.withOpacity(0.35)),
               ),
               child: Row(
                 children: [
@@ -275,7 +275,7 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
                     height: 16.w,
                     child: CircularProgressIndicator(
                       strokeWidth: 1.5,
-                      color: Colors.blue[700],
+                      color: AppColorScheme.of(context).accentText,
                     ),
                   ),
                   SizedBox(width: 10.w),
@@ -284,7 +284,7 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
                       'Results are being finalized. Winners will appear here in a moment — pull to refresh.',
                       style: TextStyle(
                         fontSize: 12.sp,
-                        color: Colors.blue[900],
+                        color: AppColorScheme.of(context).accentText,
                         fontWeight: FontWeight.w500,
                       ),
                     ),

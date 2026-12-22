@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:get/get.dart';
 import 'package:studiopass/core/models/poll_model.dart';
 import 'package:studiopass/core/widgets/full_screen_image_viewer.dart';
@@ -148,7 +149,7 @@ class PollDetailScreen extends StatelessWidget {
                                   child: Row(
                                     children: [
                                       if (hasVoted) ...[
-                                        Icon(Icons.check_circle, size: 16, color: Colors.blue[700]),
+                                        Icon(Icons.check_circle, size: 16, color: AppColorScheme.of(context).accentText),
                                         const SizedBox(width: 8),
                                       ],
                                       Expanded(
@@ -236,18 +237,18 @@ class PollDetailScreen extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.blue.withOpacity(0.1),
+                    color: AppColors.primary.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                    border: Border.all(color: AppColors.primary.withOpacity(0.3)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.check_circle, size: 16, color: Colors.blue[700]),
+                      Icon(Icons.check_circle, size: 16, color: AppColorScheme.of(context).accentText),
                       const SizedBox(width: 6),
                       Text(
                         'You have already voted in this poll',
-                        style: TextStyle(fontSize: 13, color: Colors.blue[700], fontWeight: FontWeight.w500),
+                        style: TextStyle(fontSize: 13, color: AppColorScheme.of(context).accentText, fontWeight: FontWeight.w500),
                       ),
                     ],
                   ),

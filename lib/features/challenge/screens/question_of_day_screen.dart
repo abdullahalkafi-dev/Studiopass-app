@@ -144,12 +144,12 @@ class _QuestionOfDayScreenState extends State<QuestionOfDayScreen> {
                   width: double.infinity,
                   padding: EdgeInsets.all(12.w),
                   decoration: BoxDecoration(
-                    color: Colors.blue.withOpacity(0.1),
+                    color: AppColors.primary.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(10.r),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.wb_sunny_outlined, color: Colors.blue, size: 20.sp),
+                      Icon(Icons.wb_sunny_outlined, color: AppColorScheme.of(context).accentText, size: 20.sp),
                       SizedBox(width: 8.w),
                       Expanded(
                         child: Text(
@@ -158,7 +158,7 @@ class _QuestionOfDayScreenState extends State<QuestionOfDayScreen> {
                               : 'One question. Take your time to think!',
                           style: TextStyle(
                             fontSize: 13.sp,
-                            color: Colors.blue[800],
+                            color: AppColorScheme.of(context).accentText,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
