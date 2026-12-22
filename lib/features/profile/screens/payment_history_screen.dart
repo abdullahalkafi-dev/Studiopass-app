@@ -4,6 +4,10 @@ import 'package:get/get.dart';
 import 'package:studiopass/core/constants/api_endpoints.dart';
 import 'package:studiopass/core/services/api_service.dart';
 import 'package:studiopass/core/theme/app_colors.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:studiopass/core/config/app_features.dart';
+import 'package:studiopass/core/widgets/va_background.dart';
+import '../widgets/va_rows.dart';
 
 class PaymentHistoryScreen extends StatefulWidget {
   const PaymentHistoryScreen({super.key});
@@ -88,69 +92,39 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
   Widget build(BuildContext context) {
     final colors = AppColorScheme.of(context);
 
-    return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: colors.background,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
-          onPressed: () => Get.back(),
-        ),
-        title: Text(
-          'Payment History',
-          style: TextStyle(
-            color: colors.textPrimary,
-            fontSize: 18.sp,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        centerTitle: true,
+    return VaScaffold(
+      appBar: vaInnerAppBar(
+        context,
+        title: AppFeatures.paymentsEnabled ? 'Payment history' : 'Credit history',
       ),
       body: _buildBody(colors),
     );
   }
 
-  Widget _buildBody(dynamic colors) {
+  Widget _buildBody(AppColorScheme colors) {
     if (_isLoading && _transactions.isEmpty) {
-      return Center(
+      return const Center(
         child: CircularProgressIndicator(color: AppColors.primary),
       );
     }
 
     if (_error != null && _transactions.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.error_outline, size: 48.r, color: colors.textSecondary),
-            SizedBox(height: 12.h),
-            Text(
-              _error!,
-              style: TextStyle(color: colors.textSecondary, fontSize: 14.sp),
-            ),
-            SizedBox(height: 16.h),
-            TextButton(
-              onPressed: () => _fetchTransactions(refresh: true),
-              child: const Text('Retry'),
-            ),
-          ],
+        child: VaEmptyState(
+          icon: LucideIcons.wifiOff,
+          title: 'Could not load history',
+          message: _error,
+          action: VaTextPill('Retry', onTap: () => _fetchTransactions(refresh: true)),
         ),
       );
     }
 
     if (_transactions.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.receipt_long_outlined, size: 48.r, color: colors.textSecondary),
-            SizedBox(height: 12.h),
-            Text(
-              'No payment history yet',
-              style: TextStyle(color: colors.textSecondary, fontSize: 16.sp),
-            ),
-          ],
+        child: VaEmptyState(
+          icon: LucideIcons.wallet,
+          title: AppFeatures.paymentsEnabled ? 'No payment history yet' : 'No credit history yet',
+          message: 'Credits you buy or receive will show here.',
         ),
       );
     }
@@ -158,16 +132,18 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
     return RefreshIndicator(
       onRefresh: () => _fetchTransactions(refresh: true),
       color: AppColors.primary,
-      child: ListView.builder(
+      child: ListView.separated(
         controller: _scrollController,
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(19.w, 8.h, 19.w, 24.h),
         itemCount: _transactions.length + (_hasMore ? 1 : 0),
+        separatorBuilder: (_, _) => SizedBox(height: 8.h),
         itemBuilder: (context, index) {
           if (index == _transactions.length) {
             return Center(
               child: Padding(
                 padding: EdgeInsets.all(16.r),
-                child: CircularProgressIndicator(strokeWidth: 2.r),
+                child: CircularProgressIndicator(strokeWidth: 2.r, color: AppColors.primary),
               ),
             );
           }
@@ -179,61 +155,47 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
     );
   }
 
-  Widget _buildTransactionCard(BuildContext context, Map<String, dynamic> tx, dynamic colors) {
+  /// VA1: client activity row: 36 wash icon circle, title 17 w500, station and time muted,
+  /// signed amount on the right (accent when credits came in)
+  Widget _buildTransactionCard(BuildContext context, Map<String, dynamic> tx, AppColorScheme colors) {
     final type = tx['type'] as String? ?? 'transaction';
     final amount = (tx['amount'] ?? 0) as num;
     final isFree = tx['isFree'] == true;
     final createdAt = tx['createdAt'] as String? ?? '';
     final station = tx['station'] as Map<String, dynamic>?;
-    final stationName = station?['name'] as String? ?? 'System';
+    final stationName = station?['name'] as String? ?? 'StudioPass';
 
-    // Title & Icon & Color selection based on transaction type
-    String title = 'Transaction';
-    IconData iconData = Icons.receipt_long;
-    Color iconColor = AppColors.primary;
-    Color iconBgColor = AppColors.primary.withValues(alpha: 0.15);
-    String amountText = '';
+    String title;
+    IconData iconData;
+    String? extra;
+    final incoming = type == 'admin_grant' || type == 'purchase' || type == 'challenge_reward' || (amount > 0 && !type.contains('deduction'));
 
     if (type == 'admin_grant') {
-      title = 'Free Studio Credits Granted';
-      iconData = Icons.card_giftcard;
-      iconColor = const Color(0xFF00B4F5);
-      iconBgColor = const Color(0xFF00B4F5).withValues(alpha: 0.15);
-      amountText = '+$amount Studio Credits (Free)';
+      title = 'Free Studio Credits';
+      iconData = LucideIcons.gift;
+      extra = 'Free';
     } else if (type == 'purchase') {
-      title = 'Studio Credit Purchase';
-      iconData = Icons.account_balance_wallet;
-      iconColor = Colors.green;
-      iconBgColor = Colors.green.withValues(alpha: 0.15);
+      title = 'Studio Credit purchase';
+      iconData = LucideIcons.wallet;
       final localAmount = tx['localAmount'];
       final currency = tx['currency'] ?? '';
-      if (localAmount != null && currency.toString().isNotEmpty) {
-        amountText = '+$amount Studio Credits ($localAmount $currency)';
-      } else {
-        amountText = '+$amount Studio Credits';
-      }
+      if (localAmount != null && currency.toString().isNotEmpty) extra = '$localAmount $currency';
     } else if (type == 'message_deduction') {
-      title = 'Message Sent';
-      iconData = Icons.message_outlined;
-      iconColor = Colors.blueAccent;
-      iconBgColor = Colors.blueAccent.withValues(alpha: 0.15);
-      amountText = '-${amount.abs()} Studio Credit';
+      title = 'Message sent';
+      iconData = LucideIcons.messageCircle;
     } else if (type == 'call_deduction') {
-      title = 'Voice Call';
-      iconData = Icons.phone_outlined;
-      iconColor = Colors.orange;
-      iconBgColor = Colors.orange.withValues(alpha: 0.15);
-      amountText = '-${amount.abs()} Studio Credit';
+      title = 'Voice call';
+      iconData = LucideIcons.phone;
     } else if (type == 'challenge_reward') {
-      title = 'Challenge Reward';
-      iconData = Icons.emoji_events_outlined;
-      iconColor = Colors.amber;
-      iconBgColor = Colors.amber.withValues(alpha: 0.15);
-      amountText = '+$amount Studio Credits';
+      title = 'Challenge reward';
+      iconData = LucideIcons.trophy;
     } else {
       title = type.replaceAll('_', ' ').capitalizeFirst ?? type;
-      amountText = '${amount >= 0 ? '+' : ''}$amount Studio Credits';
+      iconData = LucideIcons.receipt;
     }
+    if (isFree && extra == null) extra = 'Free';
+
+    final shown = incoming ? '+${amount.abs()}' : '\u2212${amount.abs()}';
 
     // Format local time
     String timeStr = '';
@@ -250,65 +212,17 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
       }
     }
 
-    return Container(
-      margin: EdgeInsets.only(bottom: 12.h),
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: colors.border, width: 0.5),
-      ),
-      child: Row(
-        children: [
-          // Status / Type Icon
-          Container(
-            width: 44.r,
-            height: 44.r,
-            decoration: BoxDecoration(
-              color: iconBgColor,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              iconData,
-              color: iconColor,
-              size: 20.r,
-            ),
-          ),
-          SizedBox(width: 12.w),
-          // Details
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: colors.textPrimary,
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                SizedBox(height: 4.h),
-                Text(
-                  '$stationName  $timeStr',
-                  style: TextStyle(
-                    color: colors.textSecondary,
-                    fontSize: 12.sp,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Amount
-          Text(
-            amountText,
-            style: TextStyle(
-              color: amount > 0 || isFree ? Colors.green : colors.textPrimary,
-              fontSize: 14.sp,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
+    return VaRowCard(
+      leading: VaRowIcon(iconData),
+      title: title,
+      subtitle: [stationName, timeStr, ?extra].where((e) => e.isNotEmpty).join(' \u00b7 '),
+      trailing: Text(
+        shown,
+        style: TextStyle(
+          color: incoming ? colors.accentText : colors.textPrimary,
+          fontSize: 16.sp,
+          fontWeight: FontWeight.w500,
+        ),
       ),
     );
   }
