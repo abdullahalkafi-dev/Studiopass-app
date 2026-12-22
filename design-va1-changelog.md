@@ -459,3 +459,9 @@ Owner decisions for this phase: Quick call is skipped (same as the existing call
 - **Activity:** show polls with votes, statuses with realistic captions, view and like counts, and chat threads with station replies for the demo listener.
 - **Images:** 21 more generated images (logos, covers, presenter photos, status photos); no text, no real brands, fictional people.
 - All records tagged `va1demo: true`. Local database and demo media server only; not in any repo, not on production.
+
+### 4.30 Chat checks after the owner's test (16:52)
+- **Voice notes and photos "not sent" (local only):** the local stand-in for storage could only serve files, so every upload failed with "Moved Permanently". App and backend code were fine; production uses real MinIO. Replaced the stand-in with one that also accepts uploads; a locked voice note now uploads and plays.
+- **Live waveform while locked:** it already drew real microphone levels; it now redraws on every reading (10 per second) instead of every 250 ms, so it moves smoothly. On the emulator it stays flat because the emulator microphone sends silence. [e1020c8]
+- **Sticker preview:** the chat list showed an empty line when the last message was a sticker. Backend (`message.repository.ts`, listener thread list) and app (`chat_controller.dart`) now show "Sticker".
+- **Undo:** revert the commits.
