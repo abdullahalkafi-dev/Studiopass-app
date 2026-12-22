@@ -105,3 +105,10 @@ Client reference screens are kept locally (not in git): `dev/client/va1-design-f
   - His QR button on the profile card is **not** added: we have no personal QR code feature, and that would be new behaviour.
 - **Undo:** revert this commit.
 
+### 2.8 Status list (2026-12-22 13:40 BST)
+- **What:** Status now follows his page: a large "Status" title on the gradient page (the old centred title and divider are gone), then a **Latest** strip of tall preview tiles. Each tile shows the status picture, or its text on a dark-blue card, with the station logo in a ring at the top and the name and time at the bottom. Below that, **Recent updates** lists one row card per station. Rings are orange-pink while a station has something unseen and grey once all of it is seen; the old ring was blue, or orange for unverified stations. Tapping a tile or a row opens the same viewer as before.
+- **Files:** `lib/features/status/screens/status_list_screen.dart`.
+- **Why:** Client Status design. It uses the same feed data; no new request.
+  - His "⋮" menu is not added: it has no defined action.
+- **Undo:** revert this commit.
+
