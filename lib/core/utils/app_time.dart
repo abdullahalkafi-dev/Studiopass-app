@@ -1,4 +1,4 @@
-/// "Today, 12:04 PM" / "Yesterday, 9:30 AM" / "2 Nov, 9:30 AM" in the PHONE's own time zone.
+/// "Today, 12:04 PM" / "Yesterday, 9:30 AM" / "Tomorrow, 6:00 AM" / "2 Nov, 9:30 AM" in the PHONE's own time zone.
 /// The API sends UTC timestamps; showing their raw hour put a listener in Uganda 3 hours behind.
 String formatDayTime(DateTime dt, {DateTime? now}) {
   final local = dt.toLocal();
@@ -12,6 +12,7 @@ String formatDayTime(DateTime dt, {DateTime? now}) {
   final diff = todayDay.difference(day).inDays;
   if (diff == 0) return 'Today, $time';
   if (diff == 1) return 'Yesterday, $time';
+  if (diff == -1) return 'Tomorrow, $time';
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return '${local.day} ${months[local.month - 1]}, $time';
 }

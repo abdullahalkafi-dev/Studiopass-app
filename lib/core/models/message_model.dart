@@ -1,5 +1,31 @@
 import 'package:studiopass/core/constants/api_endpoints.dart';
 
+/// The station status a message answers, copied by the server when it was sent (the status itself expires).
+class StatusQuote {
+  final String statusId;
+  final String text;
+
+  /// Raw media path, or a bundled sticker path when [mediaType] is 'sticker'
+  final String? thumbnail;
+  final String mediaType;
+
+  const StatusQuote({required this.statusId, this.text = '', this.thumbnail, this.mediaType = 'text'});
+
+  /// Null when the field is missing (older messages, older server) or unusable.
+  static StatusQuote? tryParse(dynamic json) {
+    if (json is! Map) return null;
+    final id = json['statusId']?.toString() ?? '';
+    if (id.isEmpty) return null;
+    final thumbnail = json['thumbnail']?.toString() ?? '';
+    return StatusQuote(
+      statusId: id,
+      text: json['text']?.toString() ?? '',
+      thumbnail: thumbnail.isEmpty ? null : thumbnail,
+      mediaType: json['mediaType']?.toString() ?? 'text',
+    );
+  }
+}
+
 class MessageModel {
   final String id;
   final String conversationId;
@@ -25,6 +51,9 @@ class MessageModel {
   /// Local file path for a voice note still uploading
   final String? localAudioPath;
 
+  /// Set when this message is a reply to a station status
+  final StatusQuote? replyToStatus;
+
   MessageModel({
     required this.id,
     required this.conversationId,
@@ -47,6 +76,7 @@ class MessageModel {
     this.isEdited = false,
     this.deletedForEveryone = false,
     this.localAudioPath,
+    this.replyToStatus,
   });
 
   MessageModel copyWith({
@@ -94,6 +124,7 @@ class MessageModel {
       isEdited: isEdited ?? this.isEdited,
       deletedForEveryone: deletedForEveryone ?? this.deletedForEveryone,
       localAudioPath: localAudioPath ?? this.localAudioPath,
+      replyToStatus: replyToStatus,
     );
   }
 
@@ -168,6 +199,7 @@ class MessageModel {
       senderName: json['senderName'],
       isEdited: json['isEdited'] == true,
       deletedForEveryone: json['deletedForEveryone'] == true,
+      replyToStatus: StatusQuote.tryParse(json['replyToStatus']),
     );
   }
 }

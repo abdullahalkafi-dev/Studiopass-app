@@ -21,6 +21,24 @@ class StatusController extends GetxController {
   var selectedStatusIndex = 0.obs;
   var isMuted = false.obs;
 
+  /// Stations whose updates the listener muted (their chat is not affected)
+  final mutedStations = <MutedStation>[].obs;
+  final showMutedStations = false.obs;
+  final _muteInFlight = <String>{};
+  bool _mutesLoaded = false;
+
+  /// One status opened from outside the feed (a reply in the chat): the viewer plays only this
+  final _single = Rxn<StationWithStatuses>();
+
+  /// While the viewer is open the feed must not be reordered under it: the story, and a reply being
+  /// typed to it, would jump to another station.
+  int _openViewers = 0;
+  bool _refreshAfterViewer = false;
+
+  final _replyInfo = <String, StatusReplyInfo>{};
+  final _replyInfoAt = <String, DateTime>{};
+  static const Duration _replyInfoTtl = Duration(seconds: 60);
+
   final Set<String> _recordedViewsInSession = <String>{};
   String? _countryId;
   DateTime? _lastFeedFetchAt;
@@ -66,11 +84,32 @@ class StatusController extends GetxController {
     super.onClose();
   }
 
-  List<StationWithStatuses> get followedStations => stationStatuses;
+  /// What the viewer plays: the feed, or a single status opened from the chat.
+  List<StationWithStatuses> get _playing {
+    final single = _single.value;
+    return single != null ? [single] : stationStatuses;
+  }
+
+  bool isStationMuted(String stationId) => mutedStations.any((m) => m.station.id == stationId);
+
+  bool get hasVisibleStations => stationStatuses.any((s) => !isStationMuted(s.station.id));
+
+  void onViewerOpened() => _openViewers++;
+
+  void onViewerClosed() {
+    if (_openViewers > 0) _openViewers--;
+    if (_openViewers > 0) return;
+    _single.value = null;
+    if (_refreshAfterViewer) {
+      _refreshAfterViewer = false;
+      fetchFeed();
+    }
+  }
 
   StationWithStatuses? get currentStation {
-    if (selectedStationIndex.value < stationStatuses.length) {
-      return stationStatuses[selectedStationIndex.value];
+    final playing = _playing;
+    if (selectedStationIndex.value < playing.length) {
+      return playing[selectedStationIndex.value];
     }
     return null;
   }
@@ -84,16 +123,32 @@ class StatusController extends GetxController {
     return null;
   }
 
-  int get totalStations => stationStatuses.length;
-
   int get totalStatusesForCurrentStation {
     return currentStation?.statuses.length ?? 0;
   }
 
-  void selectStation(int index) {
+  void selectStation(int index, {int statusIndex = 0}) {
+    _single.value = null;
     selectedStationIndex.value = index;
+    selectedStatusIndex.value = statusIndex;
+    markCurrentStatusViewed();
+  }
+
+  /// Play one status on its own.
+  void selectSingle(StationWithStatuses station) {
+    _single.value = station;
+    selectedStationIndex.value = 0;
     selectedStatusIndex.value = 0;
     markCurrentStatusViewed();
+  }
+
+  /// The next station to play in that direction, passing over muted ones. -1 when there is none.
+  int _neighbour(int step) {
+    final playing = _playing;
+    for (var i = selectedStationIndex.value + step; i >= 0 && i < playing.length; i += step) {
+      if (!isStationMuted(playing[i].station.id)) return i;
+    }
+    return -1;
   }
 
   bool nextStatus() {
@@ -103,9 +158,10 @@ class StatusController extends GetxController {
     if (selectedStatusIndex.value < station.statuses.length - 1) {
       selectedStatusIndex.value++;
       return true;
-    } else if (selectedStationIndex.value < stationStatuses.length - 1) {
-      // Move to next station
-      selectedStationIndex.value++;
+    }
+    final next = _neighbour(1);
+    if (next != -1) {
+      selectedStationIndex.value = next;
       selectedStatusIndex.value = 0;
       return true;
     }
@@ -116,9 +172,12 @@ class StatusController extends GetxController {
   void previousStatus() {
     if (selectedStatusIndex.value > 0) {
       selectedStatusIndex.value--;
-    } else if (selectedStationIndex.value > 0) {
-      // Move to previous station's last status
-      selectedStationIndex.value--;
+      return;
+    }
+    final previous = _neighbour(-1);
+    if (previous != -1) {
+      // The previous station's last status
+      selectedStationIndex.value = previous;
       final station = currentStation;
       if (station != null) {
         selectedStatusIndex.value = station.statuses.length - 1;
@@ -137,7 +196,12 @@ class StatusController extends GetxController {
     }
   }
 
-  Future<void> fetchFeed() async {
+  Future<void> fetchFeed({bool withMutes = false}) async {
+    if (withMutes || !_mutesLoaded) unawaited(fetchMutes());
+    if (_openViewers > 0 && stationStatuses.isNotEmpty) {
+      _refreshAfterViewer = true;
+      return;
+    }
     _countryId = SharedPrefs.getUserData()?['countryId'] ?? _countryId;
     if (_countryId == null) {
       debugPrint("fetchFeed skipped: countryId is not available");
@@ -180,6 +244,92 @@ class StatusController extends GetxController {
       feedState.value = LoadState.error;
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  // ─── Muted updates ────────────────────────────────────────────────────────
+
+  Future<void> fetchMutes() async {
+    try {
+      final result = ApiService.handleResponse(await ApiService.get(ApiEndpoints.statusMutes));
+      final data = result['data'];
+      if (data is! List) return;
+      _mutesLoaded = true;
+      // A mute or unmute sent meanwhile is newer than this answer
+      if (_muteInFlight.isNotEmpty) return;
+      mutedStations.value = data
+          .whereType<Map>()
+          .map((m) => MutedStation.fromJson(Map<String, dynamic>.from(m)))
+          .where((m) => m.station.id.isNotEmpty)
+          .toList();
+    } catch (e) {
+      // The feed already leaves muted stations out; only the "Muted updates" row is missing until the next try
+      debugPrint('Error loading muted stations: $e');
+    }
+  }
+
+  /// Mute or unmute a station's updates. Returns null when done, otherwise what to tell the listener.
+  Future<String?> setStationMuted(StationInfo station, bool muted) async {
+    if (!_muteInFlight.add(station.id)) return 'Please wait a moment.';
+    _applyMute(station, muted);
+    try {
+      final endpoint = ApiEndpoints.statusMute(station.id);
+      ApiService.handleResponse(
+        muted ? await ApiService.put(endpoint, {}) : await ApiService.delete(endpoint),
+      );
+    } catch (e) {
+      debugPrint('Error changing mute: $e');
+      _applyMute(station, !muted);
+      return ApiService.friendlyError(e);
+    } finally {
+      _muteInFlight.remove(station.id);
+    }
+    // The server left this station out of the feed while it was muted
+    if (!muted) unawaited(fetchFeed());
+    return null;
+  }
+
+  void _applyMute(StationInfo station, bool muted) {
+    mutedStations.removeWhere((m) => m.station.id == station.id);
+    if (muted) mutedStations.insert(0, MutedStation(station));
+  }
+
+  // ─── Report ───────────────────────────────────────────────────────────────
+
+  /// Returns null when the report was sent, otherwise what to tell the listener.
+  Future<String?> reportStatus(String statusId, String reason, String note) async {
+    try {
+      ApiService.handleResponse(await ApiService.post(ApiEndpoints.statusReport(statusId), {
+        'reason': reason,
+        if (note.trim().isNotEmpty) 'note': note.trim(),
+      }));
+      return null;
+    } catch (e) {
+      debugPrint('Error reporting status: $e');
+      return ApiService.friendlyError(e);
+    }
+  }
+
+  // ─── Reply ────────────────────────────────────────────────────────────────
+
+  /// Where a reply would go and what it costs. Null when it could not be checked (no network): the
+  /// server then decides when the reply is sent.
+  Future<StatusReplyInfo?> loadReplyInfo(String stationId, {bool force = false}) async {
+    final at = _replyInfoAt[stationId];
+    if (!force && at != null && DateTime.now().difference(at) < _replyInfoTtl) return _replyInfo[stationId];
+    try {
+      final result = ApiService.handleResponse(await ApiService.get(ApiEndpoints.statusReplyInfo(stationId)));
+      final info = StatusReplyInfo.fromJson(Map<String, dynamic>.from(result['data'] as Map));
+      _replyInfo[stationId] = info;
+      _replyInfoAt[stationId] = DateTime.now();
+      return info;
+    } on ApiException catch (e) {
+      // The server does not offer replies for this station
+      if (e.statusCode == 404) return const StatusReplyInfo(canReply: false);
+      return null;
+    } catch (e) {
+      debugPrint('Error loading reply info: $e');
+      return null;
     }
   }
 

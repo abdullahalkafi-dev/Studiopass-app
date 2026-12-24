@@ -13,6 +13,8 @@ import 'package:studiopass/core/theme/chat_style.dart';
 import 'package:studiopass/core/widgets/full_screen_image_viewer.dart';
 import 'package:studiopass/features/profile/controllers/profile_controller.dart';
 import 'package:studiopass/features/chat/controllers/chat_controller.dart';
+import 'package:studiopass/core/utils/station_status_link.dart';
+import 'status_quote_strip.dart';
 import 'voice_note_player.dart';
 
 /// One message in the chat timeline. Compact WhatsApp-style bubble: the time (and ticks) sit inside the
@@ -87,6 +89,8 @@ class ChatBubble extends StatelessWidget {
       content = _stickerContent(context, style, mine);
     } else {
       content = _messageContent(context, style, mine, maxWidth);
+      final quote = message.replyToStatus;
+      if (quote != null) content = _withStatusQuote(content, quote, mine);
     }
 
     final body = bubbled
@@ -113,6 +117,48 @@ class ChatBubble extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Under a status strip the bubble is wider than the text: text on the left, time on its own line at the right
+  Widget _quotedText(BuildContext context, ChatStyle style, bool mine, Color textColor) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(message.text ?? '', style: TextStyle(color: textColor, fontSize: 15.sp, height: 1.4)),
+        Align(alignment: Alignment.centerRight, child: _meta(context, style, mine)),
+      ],
+    );
+  }
+
+  Widget _withStatusQuote(Widget content, StatusQuote quote, bool mine) {
+    final column = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StatusQuoteStrip(quote: quote, mine: mine, onTap: message.isFailed ? null : () => _openQuotedStatus(quote)),
+        content,
+      ],
+    );
+    // As wide as the longer of the two; a voice note or photo already has its own width
+    return _isPlainText ? IntrinsicWidth(child: column) : column;
+  }
+
+  bool get _isPlainText =>
+      !(message.imageUrl?.isNotEmpty ?? false) &&
+      !(message.audioUrl?.isNotEmpty ?? false) &&
+      !(message.localAudioPath?.isNotEmpty ?? false);
+
+  Future<void> _openQuotedStatus(StatusQuote quote) async {
+    final chat = Get.isRegistered<ChatController>() ? Get.find<ChatController>() : null;
+    // Replies that arrive while the status covers the chat are not read yet
+    chat?.setChatCovered(true);
+    await StationStatusLink.openStatus(
+      message.conversationId,
+      quote.statusId,
+      stationActive: chat?.activeStationActive.value ?? false,
+    );
+    chat?.setChatCovered(false);
   }
 
   // ─── Pieces ────────────────────────────────────────────────────────────────
@@ -337,7 +383,9 @@ class ChatBubble extends StatelessWidget {
         Padding(
           padding: EdgeInsets.fromLTRB(13.w, hasImage ? 6.h : 9.h, 11.w, 8.h),
           // Short text: the time sits on the same line; long text: it drops to the right of the last line
-          child: Wrap(
+          child: message.replyToStatus != null && !hasImage
+              ? _quotedText(context, style, mine, textColor)
+              : Wrap(
             alignment: WrapAlignment.end,
             crossAxisAlignment: WrapCrossAlignment.end,
             spacing: 10.w,

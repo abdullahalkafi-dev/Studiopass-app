@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:studiopass/core/utils/app_time.dart';
@@ -12,8 +13,11 @@ import 'package:studiopass/core/theme/app_colors.dart';
 import 'package:studiopass/core/models/status_model.dart';
 import 'package:studiopass/core/models/station_model.dart';
 import 'package:studiopass/core/routes/app_routes.dart';
+import 'package:studiopass/features/chat/controllers/chat_controller.dart';
 import 'package:studiopass/features/home/controllers/home_controller.dart';
 import '../controllers/status_controller.dart';
+import '../widgets/status_reply_bar.dart';
+import '../widgets/status_sheets.dart';
 
 class StatusViewerScreen extends StatefulWidget {
   const StatusViewerScreen({super.key});
@@ -39,14 +43,43 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
   bool _isPausedByLongPress = false;
   bool _isPausedByUser = false;
 
-  /// Held down or paused with the header button.
-  bool get _isPaused => _isPausedByLongPress || _isPausedByUser;
+  /// The menu or the report form is open
+  bool _isPausedBySheet = false;
+
+  /// Held down, paused with the header button, or the listener is busy with a reply or the menu.
+  bool get _isPaused =>
+      _isPausedByLongPress || _isPausedByUser || _isPausedBySheet || _replyFocus.hasFocus || _sendingReply;
   String? _currentLoadedStatusId;
+  bool _closing = false;
+
+  final _replyText = TextEditingController();
+  final _replyFocus = FocusNode();
+  bool _sendingReply = false;
+  String? _replyError;
+  StatusReplyInfo? _replyInfo;
+  String? _replyInfoStationId;
+  bool _keyboardOpen = false;
+
+  /// What was typed, per status: moving on must never send it to another one
+  final _replyDrafts = <String, String>{};
+
+  /// One id per text, so tapping send again after a lost answer is not a second paid message
+  ({String statusId, String text, String clientId})? _replyAttempt;
+
+  /// Short confirmation over the story (a snackbar would swallow the next close)
+  String? _notice;
+  Timer? _noticeTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    controller.onViewerOpened();
+    _replyFocus.addListener(_onReplyFocusChanged);
+    _replyText.addListener(() {
+      final id = _currentLoadedStatusId;
+      if (id != null) _replyDrafts[id] = _replyText.text;
+    });
 
     _animController = AnimationController(
       vsync: this,
@@ -123,13 +156,179 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
   }
 
   @override
+  void didChangeMetrics() {
+    if (!mounted) return;
+    final open = View.of(context).viewInsets.bottom > 0;
+    // The back key hides the keyboard but keeps the focus, which would leave the story paused
+    if (_keyboardOpen && !open) _replyFocus.unfocus();
+    _keyboardOpen = open;
+  }
+
+  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    // After this frame: other screens listen to the feed and cannot rebuild while this one is removed
+    Future.microtask(controller.onViewerClosed);
+    _noticeTimer?.cancel();
+    _replyFocus.removeListener(_onReplyFocusChanged);
+    _replyFocus.dispose();
+    _replyText.dispose();
     _animController?.dispose();
     _heartAnimController?.dispose();
     _centerHeartController?.dispose();
     _videoController?.dispose();
     super.dispose();
+  }
+
+  void _syncPlayback() {
+    if (_isPaused) {
+      _animController?.stop();
+      _videoController?.pause();
+    } else {
+      _animController?.forward();
+      _videoController?.play();
+    }
+  }
+
+  void _close() {
+    if (_closing || !mounted) return;
+    _closing = true;
+    Navigator.of(context).pop();
+  }
+
+  void _showNotice(String text) {
+    if (!mounted) return;
+    _noticeTimer?.cancel();
+    setState(() => _notice = text);
+    _noticeTimer = Timer(const Duration(milliseconds: 2800), () {
+      if (mounted) setState(() => _notice = null);
+    });
+  }
+
+  // ─── Menu: report, mute ───────────────────────────────────────────────────
+
+  Future<void> _openMenu(StationWithStatuses station, StatusModel status) async {
+    _replyFocus.unfocus();
+    _isPausedBySheet = true;
+    _syncPlayback();
+    final wasMuted = controller.isStationMuted(station.station.id);
+    final action = await showStatusMenu(context, stationName: station.station.name, muted: wasMuted);
+    if (!mounted) return;
+
+    if (action == StatusMenuAction.report) {
+      final sent = await showStatusReportSheet(
+        context,
+        onSend: (reason, note) => controller.reportStatus(status.id, reason, note),
+      );
+      if (!mounted) return;
+      if (sent) _showNotice('Thank you. Your report was sent.');
+    }
+    _isPausedBySheet = false;
+    _syncPlayback();
+
+    if (action == StatusMenuAction.toggleMute) {
+      final error = await controller.setStationMuted(station.station, !wasMuted);
+      final name = station.station.name;
+      _showNotice(error ?? (wasMuted ? 'Updates from $name are on again.' : 'Updates from $name are muted. You can still chat.'));
+    }
+  }
+
+  // ─── Reply ────────────────────────────────────────────────────────────────
+
+  void _onReplyFocusChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _syncPlayback();
+    if (_replyFocus.hasFocus) _refreshReplyInfo();
+  }
+
+  Future<void> _refreshReplyInfo({bool force = false}) async {
+    final stationId = controller.currentStation?.station.id;
+    if (stationId == null || !(controller.currentStatus?.acceptsReplies ?? false)) return;
+    if (_replyInfoStationId != stationId) {
+      _replyInfoStationId = stationId;
+      _replyInfo = null;
+    }
+    final info = await controller.loadReplyInfo(stationId, force: force);
+    if (!mounted || _replyInfoStationId != stationId) return;
+    setState(() => _replyInfo = info);
+  }
+
+  /// Automatic posts and channels without a chat take no replies.
+  bool _showsReplyBar(StatusModel status) {
+    final info = _replyInfo;
+    return status.acceptsReplies && (info == null || info.canReply || info.isOffAir);
+  }
+
+  Future<void> _sendReply(StationWithStatuses station, StatusModel status) async {
+    final text = _replyText.text.trim();
+    if (text.isEmpty || _sendingReply) return;
+    final stationId = station.station.id;
+    setState(() {
+      _sendingReply = true;
+      _replyError = null;
+    });
+
+    // Checked again before anything is charged: the show may have ended while the listener was typing
+    final info = await controller.loadReplyInfo(stationId);
+    if (info != null && !info.canReply) {
+      _finishReply(info: info);
+      return;
+    }
+
+    var attempt = _replyAttempt;
+    if (attempt == null || attempt.statusId != status.id || attempt.text != text) {
+      attempt = (statusId: status.id, text: text, clientId: ChatController.newClientMessageId());
+      _replyAttempt = attempt;
+    }
+    final chat = Get.find<ChatController>();
+    final outcome = await chat.sendStatusReply(
+      stationId: stationId,
+      statusId: status.id,
+      text: text,
+      clientMessageId: attempt.clientId,
+    );
+    if (!mounted) {
+      if (outcome == StatusReplyOutcome.unconfirmed) {
+        Get.snackbar('Reply not confirmed', 'The network did not answer. Check your chat with ${station.station.name} before sending again.');
+      } else if (outcome != StatusReplyOutcome.sent) {
+        Get.snackbar('Not sent', 'Your reply to ${station.station.name} was not sent.');
+      }
+      return;
+    }
+
+    switch (outcome) {
+      case StatusReplyOutcome.sent:
+        _replyAttempt = null;
+        _replyText.clear();
+        _finishReply();
+        _showNotice('Reply sent to ${station.station.name}');
+      case StatusReplyOutcome.noCredits:
+        // The story waits until the listener comes back from the top-up page and presses play
+        _isPausedByUser = true;
+        _finishReply(error: 'You have no Studio Credits left. Nothing was sent.');
+        chat.showQuotaModal();
+      case StatusReplyOutcome.offAir:
+        final now = await controller.loadReplyInfo(stationId, force: true);
+        _finishReply(info: now, error: 'No show is on air right now. Nothing was charged.');
+      case StatusReplyOutcome.unavailable:
+        _finishReply(error: 'This status takes no more replies. Nothing was charged.');
+      case StatusReplyOutcome.unconfirmed:
+        _finishReply(keepTyping: true, error: 'No answer from the network. Tap send again, you will not be charged twice.');
+      case StatusReplyOutcome.failed:
+        _finishReply(keepTyping: true, error: 'Your reply could not be sent. Please try again.');
+    }
+  }
+
+  void _finishReply({StatusReplyInfo? info, String? error, bool keepTyping = false}) {
+    if (!mounted) return;
+    setState(() {
+      _sendingReply = false;
+      _replyError = error;
+      if (info != null) _replyInfo = info;
+    });
+    if (!keepTyping) _replyFocus.unfocus();
+    _syncPlayback();
   }
 
   void _triggerHeartEffectAndLike(String statusId) {
@@ -176,15 +375,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
       AppRoutes.stationDetail,
       arguments: targetStation,
     )?.then((_) {
-      if (mounted) {
-        if (_isPaused) return;
-        if (_videoController != null && _videoController!.value.isInitialized) {
-          _videoController!.play();
-        }
-        if (_animController != null) {
-          _animController!.forward();
-        }
-      }
+      if (mounted) _syncPlayback();
     });
   }
 
@@ -193,9 +384,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     if (hasNext) {
       _startCurrentStatus();
     } else {
-      if (mounted) {
-        Get.back();
-      }
+      _close();
     }
   }
 
@@ -206,6 +395,10 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     _currentLoadedStatusId = status.id;
     // Each new update starts playing, like the client viewer.
     _isPausedByUser = false;
+    _replyError = null;
+    final draft = _replyDrafts[status.id] ?? '';
+    if (_replyText.text != draft) _replyText.text = draft;
+    _refreshReplyInfo();
     _animController?.stop();
     _animController?.reset();
 
@@ -230,7 +423,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
 
         _animController?.duration = effectiveDuration;
         vController.setVolume(controller.isMuted.value ? 0.0 : 1.0);
-        vController.play();
+        if (!_isPaused) vController.play();
 
         // Listen for playback completion and buffering
         vController.addListener(() {
@@ -250,20 +443,22 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
               (val.position >= (val.duration - const Duration(milliseconds: 250)) ||
                   (!val.isPlaying && val.position > Duration.zero && val.position >= (val.duration - const Duration(milliseconds: 500))));
 
-          if (isEnded) {
+          if (isEnded && !_isPaused) {
             _onStatusFinished();
           }
 
           setState(() {});
         });
 
-        _animController?.forward(from: 0.0);
+        _animController?.reset();
+        if (!_isPaused) _animController?.forward();
         setState(() {});
       }).catchError((err) {
         debugPrint("Video player initialize error: $err");
         if (!mounted) return;
         _animController?.duration = const Duration(seconds: 5);
-        _animController?.forward(from: 0.0);
+        _animController?.reset();
+        if (!_isPaused) _animController?.forward();
         setState(() {});
       });
     } else {
@@ -285,6 +480,8 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
 
     return Scaffold(
       backgroundColor: Colors.black,
+      // The keyboard covers the story; only the reply box moves up
+      resizeToAvoidBottomInset: false,
       body: Obx(() {
         final station = controller.currentStation;
         final status = controller.currentStatus;
@@ -324,6 +521,11 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapUp: (details) {
+            if (_sendingReply) return;
+            if (_replyFocus.hasFocus) {
+              _replyFocus.unfocus();
+              return;
+            }
             final tapX = details.localPosition.dx;
             if (tapX < screenWidth * 0.35) {
               // Tap Left -> Previous
@@ -335,7 +537,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
               if (hasNext) {
                 _startCurrentStatus();
               } else {
-                Get.back();
+                _close();
               }
             }
           },
@@ -347,15 +549,16 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
           },
           onLongPressEnd: (_) {
             _isPausedByLongPress = false;
-            if (_isPausedByUser) return;
-            _animController?.forward();
-            _videoController?.play();
+            _syncPlayback();
           },
           onVerticalDragEnd: (details) {
             // Swipe down (or back) to close — WhatsApp-style
             final dy = details.primaryVelocity ?? 0;
-            if (dy > 400) {
-              Get.back();
+            if (dy <= 400) return;
+            if (_replyFocus.hasFocus) {
+              _replyFocus.unfocus();
+            } else {
+              _close();
             }
           },
           child: SizedBox.expand(
@@ -417,7 +620,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
           right: 0,
           child: IgnorePointer(
             child: Container(
-              height: 140.h,
+              height: _showsReplyBar(status) ? 200.h : 140.h,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.bottomCenter,
@@ -448,27 +651,75 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
           child: _buildHeader(station, status),
         ),
 
-        // Bottom Controls: Views Count (Left) + Likes Button (Right)
-        Positioned(
-          bottom: MediaQuery.of(context).padding.bottom + 20.h,
-          left: 16.w,
-          right: 16.w,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // View count
-              _buildViewCount(status),
-
-              Row(
-                children: [
-                  // Heart like button
-                  _buildLikeButton(status),
-                ],
-              ),
-            ],
+        // The story steps back while a reply is being typed
+        if (_replyFocus.hasFocus)
+          Positioned.fill(
+            child: IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: 0.35))),
           ),
-        ),
+
+        _buildBottom(station, status),
       ],
+    );
+  }
+
+  /// Views, then "Reply to status" with the like button beside it (client viewer). Without replies: views and like.
+  Widget _buildBottom(StationWithStatuses station, StatusModel status) {
+    final media = MediaQuery.of(context);
+    final keyboard = _replyFocus.hasFocus ? media.viewInsets.bottom : 0.0;
+    final showsReply = _showsReplyBar(status);
+    return Positioned(
+      left: 14.w,
+      right: 14.w,
+      bottom: keyboard + media.padding.bottom + 12.h,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_notice != null)
+            Align(
+              child: Semantics(
+                liveRegion: true,
+                child: Container(
+                  margin: EdgeInsets.only(bottom: 14.h),
+                  padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
+                  decoration: BoxDecoration(color: const Color(0xF0171C20), borderRadius: BorderRadius.circular(14.r)),
+                  child: Text(
+                    _notice!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white, fontSize: 13.5.sp, fontWeight: FontWeight.w500),
+                  ),
+                ),
+              ),
+            ),
+          if (showsReply) ...[
+            if (!_replyFocus.hasFocus) ...[
+              _buildViewCount(status),
+              SizedBox(height: 10.h),
+            ],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: StatusReplyBar(
+                    controller: _replyText,
+                    focusNode: _replyFocus,
+                    info: _replyInfo,
+                    sending: _sendingReply,
+                    error: _replyError,
+                    onSend: () => _sendReply(station, status),
+                  ),
+                ),
+                SizedBox(width: 10.w),
+                _buildLikeButton(status),
+              ],
+            ),
+          ] else
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [_buildViewCount(status), _buildLikeButton(status)],
+            ),
+        ],
+      ),
     );
   }
 
@@ -596,7 +847,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
             Positioned(
               left: 20.w,
               right: 20.w,
-              bottom: MediaQuery.of(context).padding.bottom + 75.h,
+              bottom: MediaQuery.of(context).padding.bottom + (_showsReplyBar(status) ? 138.h : 75.h),
               child: Container(
                 padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
                 decoration: BoxDecoration(
@@ -742,7 +993,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     return Row(
       children: [
         GestureDetector(
-          onTap: () => Get.back(),
+          onTap: _close,
           behavior: HitTestBehavior.opaque,
           child: Container(
             padding: EdgeInsets.all(4.w),
@@ -819,6 +1070,12 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
             ),
           ),
         ),
+        SizedBox(width: 8.w),
+        _roundHeaderButton(
+          icon: LucideIcons.ellipsisVertical,
+          label: 'More',
+          onTap: () => _openMenu(station, status),
+        ),
         if (status.isVideo && _videoController != null) ...[
           SizedBox(width: 8.w),
           _roundHeaderButton(
@@ -839,13 +1096,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
 
   void _togglePause() {
     setState(() => _isPausedByUser = !_isPausedByUser);
-    if (_isPausedByUser) {
-      _animController?.stop();
-      _videoController?.pause();
-    } else if (!_isPausedByLongPress) {
-      _animController?.forward();
-      _videoController?.play();
-    }
+    _syncPlayback();
   }
 
   /// Client `.dark .round`: frosted white circle.
@@ -907,7 +1158,9 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     return GestureDetector(
       onTap: () => _triggerHeartEffectAndLike(status.id),
       child: Container(
-        padding: EdgeInsets.all(8.w),
+        width: 46.r,
+        height: 46.r,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: isLiked ? Colors.redAccent.withValues(alpha: 0.25) : Colors.black45,
           shape: BoxShape.circle,

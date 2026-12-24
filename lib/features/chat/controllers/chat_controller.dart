@@ -32,6 +32,22 @@ enum SendOutcome {
   failed,
 }
 
+/// What happened to a reply sent from the status viewer.
+enum StatusReplyOutcome {
+  sent,
+
+  /// Refused, nothing charged
+  noCredits,
+  offAir,
+
+  /// The status expired or takes no replies
+  unavailable,
+
+  /// No answer arrived: it may or may not have been saved. Sending again with the same id is safe.
+  unconfirmed,
+  failed,
+}
+
 class ChatController extends GetxController with WidgetsBindingObserver {
   var conversations = <ConversationModel>[].obs;
   var messages = <MessageModel>[].obs;
@@ -1262,6 +1278,47 @@ class ChatController extends GetxController with WidgetsBindingObserver {
     return outcome;
   }
 
+  /// A reply typed on a station's status: a normal paid message in that station's chat, tagged with the status.
+  /// The caller keeps [clientMessageId] for a retry of the same text, so it is saved and charged once.
+  /// Shows nothing itself: the status viewer tells the listener.
+  Future<StatusReplyOutcome> sendStatusReply({
+    required String stationId,
+    required String statusId,
+    required String text,
+    required String clientMessageId,
+  }) async {
+    try {
+      final response = await _postWithOneRetry(ApiEndpoints.messageSend, {
+        'stationId': stationId,
+        'content': text,
+        'mediaType': 'text',
+        'clientMessageId': clientMessageId,
+        'replyToStatus': statusId,
+      });
+      final data = ApiService.handleResponse(response)['data'];
+      final balance = data['remainingBalance'];
+      if (balance is num) remainingMessages.value = balance.toInt();
+      final message = MessageModel.fromJson(Map<String, dynamic>.from(data['message'] as Map));
+      if (activeStationId.value == stationId && !messages.any((m) => m.id == message.id)) {
+        messages.add(message);
+        messages.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+      }
+      _updateConversationLastMessage(message);
+      return StatusReplyOutcome.sent;
+    } catch (e) {
+      debugPrint('Error sending status reply: $e');
+      final reason = e.toString();
+      if (_isNetworkProblem(e)) return StatusReplyOutcome.unconfirmed;
+      if (reason.contains('Insufficient credits')) {
+        unawaited(fetchCreditBalance());
+        return StatusReplyOutcome.noCredits;
+      }
+      if (reason.contains('No active show')) return StatusReplyOutcome.offAir;
+      if (e is ApiException && (e.code ?? '').startsWith('STATUS_')) return StatusReplyOutcome.unavailable;
+      return StatusReplyOutcome.failed;
+    }
+  }
+
   /// Channels always allow messages; a station only during a live show. When the show state could not be
   /// checked (no network) the attempt is allowed: the server decides, and a failure can be retried.
   bool get _showAllowsMessaging {
@@ -1276,7 +1333,9 @@ class ChatController extends GetxController with WidgetsBindingObserver {
     }
   }
 
-  String _newClientMessageId() {
+  String _newClientMessageId() => newClientMessageId();
+
+  static String newClientMessageId() {
     final random = Random.secure();
     final suffix = List.generate(12, (_) => random.nextInt(36).toRadixString(36)).join();
     return '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-$suffix';

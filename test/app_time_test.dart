@@ -16,6 +16,11 @@ void main() {
     expect(formatDayTime(DateTime(2026, 11, 2, 8, 0), now: now), '2 Nov, 8:00 AM');
   });
 
+  test('the day after shows Tomorrow (next show times)', () {
+    expect(formatDayTime(DateTime(2026, 11, 5, 6, 0), now: now), 'Tomorrow, 6:00 AM');
+    expect(formatDayTime(DateTime(2026, 11, 6, 6, 0), now: now), '6 Nov, 6:00 AM');
+  });
+
   test('a UTC timestamp is shown in the phone\'s own time, not as its raw UTC hour', () {
     final utc = DateTime.utc(2026, 11, 4, 6, 4);
     final local = utc.toLocal();

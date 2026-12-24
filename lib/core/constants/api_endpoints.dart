@@ -81,6 +81,11 @@ class ApiEndpoints {
   static String statusFeed(String countryId) => '/status/feed?countryId=$countryId';
   static String statusView(String statusId) => '/status/$statusId/view';
   static String statusLike(String statusId) => '/status/$statusId/like';
+  static String statusById(String statusId) => '/status/$statusId';
+  static String statusReport(String statusId) => '/status/$statusId/report';
+  static const String statusMutes = '/status/mutes';
+  static String statusMute(String stationId) => '/status/mutes/$stationId';
+  static String statusReplyInfo(String stationId) => '/status/station/$stationId/reply-info';
 
   // Challenges
   static const String challenges = '/challenge';

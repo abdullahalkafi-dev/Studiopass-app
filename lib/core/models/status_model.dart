@@ -40,6 +40,9 @@ class StatusModel {
   });
 
   bool get isActive => DateTime.now().isBefore(expiresAt);
+
+  /// Posted by the station's staff. Automatic posts (weekly top fans) have nobody to answer a reply.
+  bool get acceptsReplies => type == 'manual';
   bool get hasMedia => media != null && media!.isNotEmpty;
   bool get isVideo => mediaType == 'video' || (media != null && media!.toLowerCase().contains('.mp4'));
 
@@ -109,6 +112,55 @@ class StatusModel {
       isLiked: json['isLiked'] ?? false,
       isViewed: json['isViewed'] ?? false,
       createdAt: DateTime.tryParse(json['createdAt'] ?? '') ?? DateTime.now(),
+    );
+  }
+}
+
+/// A station whose updates the listener muted.
+class MutedStation {
+  final StationInfo station;
+
+  const MutedStation(this.station);
+
+  factory MutedStation.fromJson(Map<String, dynamic> json) {
+    final station = json['station'];
+    return MutedStation(StationInfo.fromJson(station is Map ? Map<String, dynamic>.from(station) : const {}));
+  }
+}
+
+/// What the reply box tells the listener before anything is sent or charged.
+class StatusReplyInfo {
+  final bool canReply;
+
+  /// Radio / TV with no show on air: nothing can be sent until [nextShowStartsAt]
+  final bool isOffAir;
+  final int cost;
+
+  /// The show on air that will get the reply (null for channels)
+  final String? showName;
+  final String? nextShowName;
+  final DateTime? nextShowStartsAt;
+
+  const StatusReplyInfo({
+    required this.canReply,
+    this.isOffAir = false,
+    this.cost = 1,
+    this.showName,
+    this.nextShowName,
+    this.nextShowStartsAt,
+  });
+
+  factory StatusReplyInfo.fromJson(Map<String, dynamic> json) {
+    final show = json['show'];
+    final next = json['nextShow'];
+    final cost = json['cost'];
+    return StatusReplyInfo(
+      canReply: json['canReply'] == true,
+      isOffAir: json['reason'] == 'off_air',
+      cost: cost is num ? cost.toInt() : 1,
+      showName: show is Map ? show['name']?.toString() : null,
+      nextShowName: next is Map ? next['name']?.toString() : null,
+      nextShowStartsAt: next is Map ? DateTime.tryParse(next['startsAt']?.toString() ?? '') : null,
     );
   }
 }

@@ -64,15 +64,16 @@ class StatusListScreen extends GetView<StatusController> {
             child: Obx(() {
               return StateView(
                 state: controller.feedState.value,
-                hasContent: controller.stationStatuses.isNotEmpty,
+                // Muted stations keep the page, so they can be unmuted when nothing else is left
+                hasContent: controller.hasVisibleStations || controller.mutedStations.isNotEmpty,
                 skeleton: AppSkeletons.status(),
                 errorMessage: controller.feedError.value,
                 onRetry: () => controller.fetchFeed(),
                 empty: _buildEmptyFeed(context, colors),
                 content: RefreshIndicator(
-                onRefresh: () => controller.fetchFeed(),
+                onRefresh: () => controller.fetchFeed(withMutes: true),
                 color: AppColors.primary,
-                child: controller.stationStatuses.isEmpty
+                child: !controller.hasVisibleStations && controller.mutedStations.isEmpty
                     ? ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         children: [
@@ -119,6 +120,7 @@ class StatusListScreen extends GetView<StatusController> {
     final recent = <int>[];
     final viewed = <int>[];
     for (var i = 0; i < all.length; i++) {
+      if (controller.isStationMuted(all[i].station.id)) continue;
       (all[i].hasUnviewed ? recent : viewed).add(i);
     }
     Widget rows(List<int> indexes) => Column(
@@ -130,14 +132,25 @@ class StatusListScreen extends GetView<StatusController> {
               ),
           ],
         );
+    final latest = [...recent, ...viewed]..sort();
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(top: 8.h, bottom: 24.h),
       children: [
-        _LatestStrip(
-          itemCount: all.length,
-          itemBuilder: (context, index) => _buildLatestTile(context, colors, all[index], index),
-        ),
+        if (latest.isNotEmpty)
+          _LatestStrip(
+            itemCount: latest.length,
+            itemBuilder: (context, index) => _buildLatestTile(context, colors, all[latest[index]], latest[index]),
+          )
+        else
+          Padding(
+            padding: EdgeInsets.fromLTRB(18.w, 40.h, 18.w, 20.h),
+            child: const EmptyState(
+              icon: LucideIcons.circleDashed,
+              title: 'No status updates',
+              subtitle: 'Muted stations are listed below.',
+            ),
+          ),
         if (recent.isNotEmpty) ...[
           _sectionLabel(colors, 'Recent updates'),
           rows(recent),
@@ -146,6 +159,7 @@ class StatusListScreen extends GetView<StatusController> {
           _sectionLabel(colors, 'Viewed updates'),
           rows(viewed),
         ],
+        if (controller.mutedStations.isNotEmpty) ..._buildMuted(context, colors),
         // Client footer note under the feed
         Padding(
           padding: EdgeInsets.fromLTRB(18.w, 18.h, 18.w, 0),
@@ -156,6 +170,83 @@ class StatusListScreen extends GetView<StatusController> {
           ),
         ),
       ],
+    );
+  }
+
+  /// "Muted updates (2)": opens to the muted stations, each with Unmute.
+  List<Widget> _buildMuted(BuildContext context, AppColorScheme colors) {
+    final muted = controller.mutedStations;
+    final open = controller.showMutedStations.value;
+    return [
+      Semantics(
+        button: true,
+        expanded: open,
+        child: InkWell(
+          onTap: controller.showMutedStations.toggle,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(18.w, 14.h, 18.w, 12.h),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Muted updates (${muted.length})',
+                    style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w500, color: colors.textSecondary),
+                  ),
+                ),
+                Icon(open ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 18.sp, color: colors.textSecondary),
+              ],
+            ),
+          ),
+        ),
+      ),
+      if (open)
+        for (final m in muted)
+          Padding(
+            key: ValueKey('muted_${m.station.id}'),
+            padding: EdgeInsets.fromLTRB(18.w, 0, 18.w, 8.h),
+            child: _buildMutedRow(context, colors, m.station),
+          ),
+    ];
+  }
+
+  Widget _buildMutedRow(BuildContext context, AppColorScheme colors, StationInfo station) {
+    final logo = station.logo ?? '';
+    return Container(
+      padding: EdgeInsets.fromLTRB(13.w, 9.h, 6.w, 9.h),
+      decoration: vaGlass(context, radius: 18.r),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 42.w,
+            height: 42.w,
+            child: ClipOval(
+              child: logo.isNotEmpty
+                  ? CachedNetworkImage(
+                      imageUrl: _resolveMinioUrl(logo),
+                      fit: BoxFit.cover,
+                      errorWidget: (context, url, error) => _buildDefaultAvatar(colors),
+                    )
+                  : _buildDefaultAvatar(colors),
+            ),
+          ),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Text(
+              station.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w500, color: colors.textPrimary),
+            ),
+          ),
+          TextButton(
+            onPressed: () async {
+              final error = await controller.setStationMuted(station, false);
+              if (error != null) Get.snackbar('Could not unmute', error);
+            },
+            child: Text('Unmute', style: TextStyle(color: colors.accentText, fontSize: 14.sp, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
     );
   }
 
@@ -306,7 +397,7 @@ class StatusListScreen extends GetView<StatusController> {
           const EmptyState(
             icon: LucideIcons.circleDashed,
             title: 'No status updates',
-            subtitle: 'Follow stations to see their updates here. Pull down to refresh.',
+            subtitle: 'New updates from stations appear here. Pull down to refresh.',
           ),
         ],
       ),
