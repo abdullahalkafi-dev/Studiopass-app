@@ -107,7 +107,7 @@ class HomeController extends GetxController {
     }
   }
 
-  /// Retry for the "Following" tab: load all three categories again, even those that failed.
+  /// Retry for the Favourites tab: load all three categories again, even those that failed.
   Future<void> fetchAllRetry() async {
     await Future.wait([fetchRadios(), fetchTVs(), fetchChannels()]);
   }
@@ -122,8 +122,9 @@ class HomeController extends GetxController {
     }
   }
 
-  /// Toggle follow/unfollow for a station
-  Future<void> toggleFollow(String stationId) async {
+  /// Toggle follow/unfollow for a station. [known] is the station when it may not be in Home's lists (search results).
+  /// Returns the station as the server confirmed it, or null when nothing changed.
+  Future<StationModel?> toggleFollow(String stationId, {StationModel? known}) async {
     // Find the station in any list and update optimistically
     StationModel? station;
     for (final list in [radioList, tvList, channelsList]) {
@@ -133,10 +134,11 @@ class HomeController extends GetxController {
         break;
       }
     }
-    if (station == null) return;
+    station ??= known;
+    if (station == null) return null;
 
     // Already running for this station: two quick taps would send two toggles and end in a random state
-    if (!_followInFlight.add(stationId)) return;
+    if (!_followInFlight.add(stationId)) return null;
 
     final wasFollowing = station.isFollowing;
     final oldCount = station.followersCount;
@@ -167,6 +169,7 @@ class HomeController extends GetxController {
         if (data['following'] is bool && Get.isRegistered<ChatController>()) {
           Get.find<ChatController>().setFollowed(stationId, data['following'] as bool);
         }
+        return confirmedStation;
       }
     } catch (e) {
       debugPrint("Error toggling follow: $e");
@@ -175,6 +178,7 @@ class HomeController extends GetxController {
     } finally {
       _followInFlight.remove(stationId);
     }
+    return null;
   }
 
   void _updateStationInLists(String stationId, StationModel updated) {

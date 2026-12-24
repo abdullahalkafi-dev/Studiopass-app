@@ -12,7 +12,6 @@ import '../controllers/global_search_controller.dart';
 
 import '../../../core/models/station_model.dart';
 import '../../../features/chat/controllers/chat_controller.dart';
-import '../../../features/home/controllers/home_controller.dart';
 import '../../../features/channel_poll/screens/channel_poll_list_screen.dart';
 import '../../../features/challenge/screens/challenge_list_screen.dart';
 
@@ -108,11 +107,7 @@ class SearchScreen extends GetView<GlobalSearchController> {
                             AppRoutes.stationDetail,
                             arguments: results[index],
                           ),
-                          onFollowTap: () {
-                            if (Get.isRegistered<HomeController>()) {
-                              Get.find<HomeController>().toggleFollow(results[index].id);
-                            }
-                          },
+                          onFollowTap: () => controller.toggleFavourite(results[index]),
                           onMessageTap: () => _handleStationAction(results[index]),
                         );
                       },
@@ -152,7 +147,7 @@ class SearchScreen extends GetView<GlobalSearchController> {
                 isDense: true,
                 filled: false,
                 contentPadding: EdgeInsets.zero,
-                hintText: 'Radios, TVs or channels',
+                hintText: 'Radio, TV or channels',
                 hintStyle: TextStyle(color: muted, fontSize: 15.sp),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
@@ -166,7 +161,7 @@ class SearchScreen extends GetView<GlobalSearchController> {
   }
 
   Widget _buildCategoryChips(BuildContext context) {
-    const categories = ['All', 'Radios', 'TVs', 'Channels'];
+    const categories = ['All', 'Radio', 'TV', 'Channels'];
     return Obx(() {
       final selected = categories.indexOf(controller.selectedCategory.value);
       return PillTabs(

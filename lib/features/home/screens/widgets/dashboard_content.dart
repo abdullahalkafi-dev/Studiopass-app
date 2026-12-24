@@ -89,7 +89,7 @@ class DashboardContent extends GetView<HomeController> {
                 state: controller.radioState,
                 error: controller.radioError,
                 stations: controller.radioList,
-                emptyText: "No Radios found",
+                emptyText: "No radio stations found",
                 onRefresh: () => controller.fetchRadios(),
               ),
               _buildStationList(
@@ -97,7 +97,7 @@ class DashboardContent extends GetView<HomeController> {
                 state: controller.tvState,
                 error: controller.tvError,
                 stations: controller.tvList,
-                emptyText: "No TVs found",
+                emptyText: "No TV stations found",
                 onRefresh: () => controller.fetchTVs(),
               ),
               _buildStationList(
@@ -185,7 +185,7 @@ class DashboardContent extends GetView<HomeController> {
         return AppSkeletons.stationList();
       }
 
-      // Every list failed and nothing is known to be followed: an error, not "no followed stations"
+      // Every list failed and nothing is known to be followed: an error, not "no favourites yet"
       final allFailed = controller.radioState.value == LoadState.error &&
           controller.tvState.value == LoadState.error &&
           controller.channelState.value == LoadState.error;
@@ -216,7 +216,7 @@ class DashboardContent extends GetView<HomeController> {
                           ),
                           SizedBox(height: 12.h),
                           Text(
-                            "No followed stations yet",
+                            "No favourites yet",
                             style: TextStyle(
                               color: colors.textPrimary,
                               fontFamily: AppFonts.display,
@@ -226,7 +226,7 @@ class DashboardContent extends GetView<HomeController> {
                           ),
                           SizedBox(height: 6.h),
                           Text(
-                            "Follow your favorite Radio, TV, or Channels to access them quickly here.",
+                            "Tap the heart on a radio station, TV station or channel to keep it here.",
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: colors.textSecondary,

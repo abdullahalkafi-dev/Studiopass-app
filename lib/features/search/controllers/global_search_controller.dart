@@ -45,8 +45,8 @@ class GlobalSearchController extends GetxController {
                           item.stationCode.toLowerCase().contains(query);
 
       bool matchesCategory = selectedCategory.value == 'All' ||
-                             (selectedCategory.value == 'Radios' && item.category == 'radio') ||
-                             (selectedCategory.value == 'TVs' && item.category == 'tv') ||
+                             (selectedCategory.value == 'Radio' && item.category == 'radio') ||
+                             (selectedCategory.value == 'TV' && item.category == 'tv') ||
                              (selectedCategory.value == 'Channels' && item.category == 'channel');
 
       return matchesQuery && matchesCategory;
@@ -98,6 +98,14 @@ class GlobalSearchController extends GetxController {
     } finally {
       if (id == _searchId) isSearchingRemote.value = false;
     }
+  }
+
+  /// The heart on a result. A station that only the search found is not in Home's lists, so its card is updated here.
+  Future<void> toggleFavourite(StationModel station) async {
+    final updated = await homeController.toggleFollow(station.id, known: station);
+    if (updated == null) return;
+    final i = remoteResults.indexWhere((s) => s.id == station.id);
+    if (i != -1) remoteResults[i] = updated;
   }
 
   void updateCategory(String category) {
