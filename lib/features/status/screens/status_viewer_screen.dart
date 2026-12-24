@@ -651,11 +651,17 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
           child: _buildHeader(station, status),
         ),
 
-        // The story steps back while a reply is being typed
-        if (_replyFocus.hasFocus)
-          Positioned.fill(
-            child: IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: 0.35))),
+        // The story steps back while a reply is being typed. Always in the tree: adding it on focus would shift
+        // the reply box to a new place in the list, rebuild it and close the keyboard that just opened.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 160),
+              opacity: _replyFocus.hasFocus ? 1 : 0,
+              child: ColoredBox(color: Colors.black.withValues(alpha: 0.35)),
+            ),
           ),
+        ),
 
         _buildBottom(station, status),
       ],
@@ -668,6 +674,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     final keyboard = _replyFocus.hasFocus ? media.viewInsets.bottom : 0.0;
     final showsReply = _showsReplyBar(status);
     return Positioned(
+      key: const ValueKey('status-bottom'),
       left: 14.w,
       right: 14.w,
       bottom: keyboard + media.padding.bottom + 12.h,
@@ -697,6 +704,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
               SizedBox(height: 10.h),
             ],
             Row(
+              key: const ValueKey('status-reply-row'),
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(

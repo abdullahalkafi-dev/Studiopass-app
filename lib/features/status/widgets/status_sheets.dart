@@ -149,7 +149,12 @@ class _StatusReportFormState extends State<StatusReportForm> {
                 filled: true,
                 fillColor: colors.inputBackground,
                 contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14.r), borderSide: BorderSide.none),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14.r)),
+                // In dark mode the field has the colour of the sheet; the line shows where it is
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14.r),
+                  borderSide: BorderSide(color: colors.border),
+                ),
               ),
             ),
             if (_error != null)

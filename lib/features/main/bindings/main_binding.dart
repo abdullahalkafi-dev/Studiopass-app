@@ -15,10 +15,12 @@ class MainBinding extends Bindings {
     Get.lazyPut<MainController>(() => MainController());
     Get.lazyPut<HomeController>(() => HomeController());
     Get.lazyPut<ProfileController>(() => ProfileController());
-    Get.lazyPut<ChatController>(() => ChatController());
+    // fenix: a tab's controller can be used first by a page on top (status reply, call, wallet). Closing that page
+    // removes it, so it must be possible to create it again when its tab opens.
+    Get.lazyPut<ChatController>(() => ChatController(), fenix: true);
     Get.lazyPut<CallController>(() => CallController());
-    Get.lazyPut<CallHistoryController>(() => CallHistoryController());
-    Get.lazyPut<StatusController>(() => StatusController());
+    Get.lazyPut<CallHistoryController>(() => CallHistoryController(), fenix: true);
+    Get.lazyPut<StatusController>(() => StatusController(), fenix: true);
     Get.lazyPut<NotificationController>(() => NotificationController(), fenix: true);
     Get.put<ShowService>(ShowService(), permanent: true);
   }
