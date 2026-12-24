@@ -9,7 +9,7 @@ Client reference screens are kept locally (not in git): `dev/client/va1-design-f
 |---|---|---|
 | D1 | Mobile app first; dashboard later; client-clarification items after that | Dashboard changes are bigger and partly need client answers |
 | D2 | Login, OTP and phone screens: colour theme only, no layout change | Client said a new login design is coming |
-| D3 | Home tabs keep our names (Radios, TVs, Channels, Followed); no "Creators" tab | We have no creators category; renaming waits for the client |
+| D3 | (names replaced on 2026-12-24, see 5.1) Home tabs keep our names (Radios, TVs, Channels, Followed); no "Creators" tab | We have no creators category; renaming waits for the client |
 | D4 | Keep the follower count, shown small and compact under the heart (e.g. 1.3K); full number on station details | Our feature; the client design has no count, so keep it quiet to keep rows compact |
 | D5 | Station row: remove "Details" and "Message" buttons. Tap row = open chat. Tap name = station details. Tap logo = station status if it has an active one (ring shows it), otherwise station details. Chat header tap = station details | Client asked for one clear message action; the logo rule matches the status ring pattern |
 | D6 | Add filter tabs: Chats (All / Unread / Favourites), Calls (All / Connected / No answer), Notifications (All / Unread) | Better UX, matches client; filters existing data in the app, no API change |
@@ -465,3 +465,44 @@ Owner decisions for this phase: Quick call is skipped (same as the existing call
 - **Live waveform while locked:** it already drew real microphone levels; it now redraws on every reading (10 per second) instead of every 250 ms, so it moves smoothly. On the emulator it stays flat because the emulator microphone sends silence. [e1020c8]
 - **Sticker preview:** the chat list showed an empty line when the last message was a sticker. Backend (`message.repository.ts`, listener thread list) and app (`chat_controller.dart`) now show "Sticker". [app ec32eed; backend `9fb4be9`, branch `design/va1-station-profile`]
 - **Undo:** revert the commits.
+
+## Phase 10: client answers of 2026-12-24
+Client answers received 2026-12-24. Build now: what he explained fully. Later: what still has no clear flow (list at the end of this phase).
+
+### 5.1 Tabs renamed, heart stays on the same screen (18:25) [6339485]
+- **What:** Home and Search tabs are now **Radio, TV, Channels, Favourites** (were Radios, TVs, Channels, Followed). This replaces decision D3. The empty Favourites tab explains the heart. The heart on a search result now updates that card in place; before, a station found only by search did not change until the next search.
+- **Files:** `home_categories.dart`, `dashboard_content.dart`, `home_controller.dart`, `global_search_controller.dart`, `search_screen.dart`
+- **Why:** client answer: "Tapping the heart should leave the user on the same screen."
+- **Undo:** revert the commit.
+
+### 5.2 Status: report, mute updates, reply (18:26) [8a293f4]
+- **What:**
+  - New ⋮ menu in the status viewer: **Report status** (reason, optional note) and **Mute updates / Unmute updates**. Muted stations leave the status list and are kept under "Muted updates", each with Unmute. Muting does not touch the chat.
+  - New **Reply to status** box. The reply goes to the show on air, in the normal chat, for the normal message price. The box says "Uses 1 credit" before sending (status reply box only; the chat itself still shows no price, owner decision).
+  - **Off air:** the box is replaced by "Off air, replies are closed" and the next show time. Nothing is sent and nothing is charged.
+  - A lost answer can be retried safely: the same reply is saved and charged once.
+  - In the chat, a reply shows which status it answers. Tapping that strip opens the status, or says it is no longer available.
+  - The story pauses while the listener types, reports or uses the menu.
+- **Files:** `status_viewer_screen.dart`, `status_list_screen.dart`, `status_controller.dart`, `status_reply_bar.dart` (new), `status_sheets.dart` (new), `status_quote_strip.dart` (new), `chat_bubble.dart`, `chat_controller.dart`, `station_status_link.dart`, models, `app_time.dart`
+- **Backend:** branch `design/va4-backend`, `0f4a325`. The app needs this backend version first.
+- **Tests:** `test/status_interactions_test.dart` (14 tests).
+- **Why:** client answer 7. This finishes the items left open in 4.28.
+- **Undo:** revert the commit.
+
+### 5.3 Found and fixed while testing on the phone (19:41) [b4886d0]
+- **Reply box closed its own keyboard:** the first tap opened the keyboard for a moment, then it closed. The dark layer behind the box was added on focus, which rebuilt the box. The layer is now always there and only changes its opacity.
+- **Chats tab broke after a status reply:** if Chats had not been opened yet, the reply created the chat controller inside the status page and it was removed with that page. The Chats, Status and Calls controllers can now be created again. The same could happen after opening the wallet or a call first.
+- **Report sheet in dark mode:** the note field had no visible edge; it has a thin line now.
+- **Checked on the phone (local server):** four tabs, heart, status list, viewer menu, report, mute and unmute, reply (1 credit, quoted in the chat), dark mode.
+- **Tests:** `test/status_viewer_test.dart`, `test/tab_controllers_test.dart` (both fail without the fix).
+- **Files:** `status_viewer_screen.dart`, `status_sheets.dart`, `main_binding.dart`
+- **Undo:** revert the commit.
+
+### Later: needs more details from the client
+| Item | Why it waits |
+|---|---|
+| Creators tab and creator profiles | No clear flow yet: who creates them, how they differ from channels, how existing accounts move over |
+| KaTip | Depends on Creators; we also need a KaTip test link and a check that its page opens inside the app |
+| Google sign-in, code by WhatsApp | Needs provider accounts and keys |
+| Cloudflare Turnstile (staff login) | Needs keys, planned for the meeting |
+| TV connection | Client asked to wait for his instructions |
